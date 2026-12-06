@@ -6,10 +6,9 @@ const CH := 32
 
 
 static func build(w: WorldGen, parent: Node3D, mat: Material) -> void:
-	var chunks_x := (WorldGen.NX - 1) / CH
-	var chunks_z := (WorldGen.NZ - 1) / CH
-	for cj in chunks_z:
-		for ci in chunks_x:
+	var chunks := (WorldGen.N - 1) / CH
+	for cj in chunks:
+		for ci in chunks:
 			parent.add_child(_chunk(w, ci, cj, mat))
 
 	# Colisão: um único HeightMapShape3D com escala uniforme (espaçamento RES).
@@ -17,8 +16,8 @@ static func build(w: WorldGen, parent: Node3D, mat: Material) -> void:
 	body.name = "TerrainCollision"
 	var cs := CollisionShape3D.new()
 	var shape := HeightMapShape3D.new()
-	shape.map_width = WorldGen.NX
-	shape.map_depth = WorldGen.NZ
+	shape.map_width = WorldGen.N
+	shape.map_depth = WorldGen.N
 	var data := w.heights.duplicate()
 	for k in data.size():
 		data[k] /= WorldGen.RES
@@ -36,21 +35,20 @@ static func _chunk(w: WorldGen, ci: int, cj: int, mat: Material) -> MeshInstance
 	var colors := PackedColorArray()
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
-	var NXX := WorldGen.NX
-	var NZZ := WorldGen.NZ
+	var N := WorldGen.N
 	var R := WorldGen.RES
 	for lj in n:
 		var j := cj * CH + lj
-		var z := -WorldGen.HALF_Z + j * R
+		var z := -WorldGen.HALF + j * R
 		for li in n:
 			var i := ci * CH + li
-			var x := -WorldGen.HALF_X + i * R
-			var id := j * NXX + i
+			var x := -WorldGen.HALF + i * R
+			var id := j * N + i
 			verts.append(Vector3(x, w.heights[id], z))
-			var hl := w.heights[j * NXX + maxi(i - 1, 0)]
-			var hr := w.heights[j * NXX + mini(i + 1, NXX - 1)]
-			var hd := w.heights[maxi(j - 1, 0) * NXX + i]
-			var hu := w.heights[mini(j + 1, NZZ - 1) * NXX + i]
+			var hl := w.heights[j * N + maxi(i - 1, 0)]
+			var hr := w.heights[j * N + mini(i + 1, N - 1)]
+			var hd := w.heights[maxi(j - 1, 0) * N + i]
+			var hu := w.heights[mini(j + 1, N - 1) * N + i]
 			normals.append(Vector3(hl - hr, 2.0 * R, hd - hu).normalized())
 			colors.append(Color(w.trail_mask[id], w.clearing[id], w.forest[id], 1.0))
 			uvs.append(Vector2(x, z))
@@ -78,9 +76,9 @@ static func _chunk(w: WorldGen, ci: int, cj: int, mat: Material) -> MeshInstance
 
 static func build_water(w: WorldGen, parent: Node3D, mat: Material) -> MeshInstance3D:
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(WorldGen.SIZE_X, WorldGen.SIZE_Z)
-	plane.subdivide_width = 12
-	plane.subdivide_depth = 80
+	plane.size = Vector2(WorldGen.SIZE, WorldGen.SIZE)
+	plane.subdivide_width = 32
+	plane.subdivide_depth = 32
 	plane.material = mat
 	var mi := MeshInstance3D.new()
 	mi.name = "Water"

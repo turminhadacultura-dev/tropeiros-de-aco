@@ -13,7 +13,6 @@ var env: Environment
 var sky_mat: ShaderMaterial
 var night := 0.0       # 0..1
 var sun_dir := Vector3.UP
-var moon_dir := Vector3.DOWN
 
 
 func setup(p_sun: DirectionalLight3D, p_moon: DirectionalLight3D, p_env: Environment, p_sky: ShaderMaterial) -> void:
@@ -39,7 +38,7 @@ func clock_text() -> String:
 func apply() -> void:
 	var a := (hour - 6.0) / 12.0 * PI
 	sun_dir = Vector3(cos(a), sin(a) * 0.9, -sin(a) * 0.42).normalized()
-	moon_dir = Vector3(-sun_dir.x * 0.85, -sun_dir.y, -0.35 - sun_dir.z * 0.3).normalized()
+	var moon_dir := Vector3(-sun_dir.x * 0.85, -sun_dir.y, -0.35 - sun_dir.z * 0.3).normalized()
 	if moon_dir.y < 0.25 and sun_dir.y < 0.0:
 		moon_dir.y = lerpf(moon_dir.y, 0.25, 0.6)
 		moon_dir = moon_dir.normalized()

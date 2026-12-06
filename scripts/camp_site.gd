@@ -293,20 +293,6 @@ func _add_fire(shared: Dictionary) -> void:
 	sparks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sparks)
 
-	# Coluna alta de fumaça: sobe acima das araucárias, é a pista vista da trilha.
-	if shared.has("plume_pm"):
-		var plume := GPUParticles3D.new()
-		plume.name = "Coluna"
-		plume.amount = 60
-		plume.lifetime = 16.0
-		plume.preprocess = 16.0
-		plume.position = Vector3(0, 2.5, 0)
-		plume.process_material = shared["plume_pm"]
-		plume.draw_pass_1 = shared["plume_quad"]
-		plume.visibility_aabb = AABB(Vector3(-30, -3, -30), Vector3(60, 80, 60))
-		plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(plume)
-
 	var smoke := GPUParticles3D.new()
 	smoke.amount = 14
 	smoke.lifetime = 5.0

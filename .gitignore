@@ -1,0 +1,19 @@
+# Cache e pasta de import do Godot (reconstrói sozinho)
+.godot/
+*.translation
+
+# O EXE gerado e o APK (100+ MB cada; o GerarEXE.bat refaz)
+build/
+*.tpz
+
+# Python (ferramentas da oficina e do gerador de EXE)
+__pycache__/
+*.pyc
+
+# Blender: backup automático do Blender e fotos de conferência (não são fonte)
+*.blend1
+art/blender/oficina/fotos/
+art/blender/oficina/fila/
+
+# Desenhos e fontes do Blender agora SÃO versionados (art/desenhos, art/blender).
+# Só o que é gerado fica de fora; ver o comentário no fim.

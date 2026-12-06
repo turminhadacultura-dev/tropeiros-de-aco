@@ -61,12 +61,11 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 
 	# Araucárias: grade com jitter; probabilidade segue a densidade dos capões.
 	var spacing := 7.0
-	var cnt_x := int(WorldGen.SIZE_X / spacing)
-	var cnt_z := int(WorldGen.SIZE_Z / spacing)
-	for gj in cnt_z:
-		for gi in cnt_x:
-			var x := -WorldGen.HALF_X + (gi + rng.randf()) * spacing
-			var z := -WorldGen.HALF_Z + (gj + rng.randf()) * spacing
+	var cnt := int(WorldGen.SIZE / spacing)
+	for gj in cnt:
+		for gi in cnt:
+			var x := -WorldGen.HALF + (gi + rng.randf()) * spacing
+			var z := -WorldGen.HALF + (gj + rng.randf()) * spacing
 			var roll := rng.randf()
 			var young_roll := rng.randf()
 			var dens := w.sample(w.forest, x, z)
@@ -86,12 +85,11 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 
 	# Arbustos: sub-bosque dos capões e bordas da mata.
 	spacing = 5.0
-	cnt_x = int(WorldGen.SIZE_X / spacing)
-	cnt_z = int(WorldGen.SIZE_Z / spacing)
-	for gj in cnt_z:
-		for gi in cnt_x:
-			var x := -WorldGen.HALF_X + (gi + rng.randf()) * spacing
-			var z := -WorldGen.HALF_Z + (gj + rng.randf()) * spacing
+	cnt = int(WorldGen.SIZE / spacing)
+	for gj in cnt:
+		for gi in cnt:
+			var x := -WorldGen.HALF + (gi + rng.randf()) * spacing
+			var z := -WorldGen.HALF + (gj + rng.randf()) * spacing
 			var roll := rng.randf()
 			var dens := w.sample(w.forest, x, z)
 			var edge := 1.0 - absf(dens - 0.35) * 2.5
@@ -105,12 +103,11 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 
 	# Pedras: mais comuns nas encostas.
 	spacing = 12.0
-	cnt_x = int(WorldGen.SIZE_X / spacing)
-	cnt_z = int(WorldGen.SIZE_Z / spacing)
-	for gj in cnt_z:
-		for gi in cnt_x:
-			var x := -WorldGen.HALF_X + (gi + rng.randf()) * spacing
-			var z := -WorldGen.HALF_Z + (gj + rng.randf()) * spacing
+	cnt = int(WorldGen.SIZE / spacing)
+	for gj in cnt:
+		for gi in cnt:
+			var x := -WorldGen.HALF + (gi + rng.randf()) * spacing
+			var z := -WorldGen.HALF + (gj + rng.randf()) * spacing
 			var roll := rng.randf()
 			var slope := 1.0 - w.normal_at(x, z).y
 			if roll > 0.05 + slope * 1.2:
@@ -135,8 +132,6 @@ func _free_spot(x: float, z: float, trail_clear: float, max_slope: float) -> boo
 		return false
 	if world.sample(world.clearing, x, z) > 0.02:
 		return false
-	if world.path_dist_at(x, z) < trail_clear * 0.45:
-		return false
 	if 1.0 - world.normal_at(x, z).y > max_slope:
 		return false
 	return true
@@ -160,7 +155,7 @@ func _add_trunk(p: Vector3, s: float) -> void:
 func _spawn_cells(near: Mesh, far: Mesh, list: Array[Transform3D], near_end: float, far_end: float, shadows: bool) -> void:
 	var buckets := {}
 	for t in list:
-		var key := Vector2i(floori((t.origin.x + WorldGen.HALF_X) / CELL), floori((t.origin.z + WorldGen.HALF_Z) / CELL))
+		var key := Vector2i(floori((t.origin.x + WorldGen.HALF) / CELL), floori((t.origin.z + WorldGen.HALF) / CELL))
 		if not buckets.has(key):
 			buckets[key] = [] as Array[Transform3D]
 		(buckets[key] as Array[Transform3D]).append(t)

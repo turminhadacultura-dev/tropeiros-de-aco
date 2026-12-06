@@ -8,11 +8,6 @@ const RUN := 7.5
 const JUMP := 4.4
 const GRAVITY := 14.0
 const EYE := 1.6
-## Montado na mula: olhos mais altos e passo mais largo.
-const EYE_RIDE := 2.4
-const RIDE_WALK := 6.5
-const RIDE_RUN := 11.0
-const RIDE_TURN := 1.9
 
 var enabled := false
 var mouse_sens := 0.0022
@@ -22,9 +17,6 @@ var camera: Camera3D
 var lantern: SpotLight3D
 var steps: Dictionary = {}
 
-var riding := false
-var _eye := EYE
-var _body_col: CollisionShape3D
 var _lantern_on := false
 var _bob := 0.0
 var _last_step_phase := 0.0
@@ -40,15 +32,6 @@ func _ready() -> void:
 	col.shape = cap
 	col.position.y = 0.875
 	add_child(col)
-	# Corpo da mula (só ativo quando montado): cápsula deitada, à frente e acima do chão.
-	_body_col = CollisionShape3D.new()
-	var body_cap := CapsuleShape3D.new()
-	body_cap.radius = 0.3
-	body_cap.height = 2.1
-	_body_col.shape = body_cap
-	_body_col.transform = Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 1.3, -0.35))
-	_body_col.disabled = true
-	add_child(_body_col)
 	floor_snap_length = 0.5
 	floor_max_angle = deg_to_rad(50.0)
 
@@ -85,13 +68,6 @@ func set_lantern(on: bool) -> void:
 	tw.tween_property(lantern, "light_energy", 3.2 if on else 0.0, 0.25)
 
 
-func set_riding(on: bool) -> void:
-	riding = on
-	_body_col.disabled = not on
-	var tw := create_tween()
-	tw.tween_property(self, "_eye", EYE_RIDE if on else EYE, 0.35).set_trans(Tween.TRANS_SINE)
-
-
 func lantern_on() -> bool:
 	return _lantern_on
 
@@ -118,20 +94,13 @@ func _physics_process(delta: float) -> void:
 	if enabled:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		running = Input.is_action_pressed("sprint")
-		if Input.is_action_just_pressed("jump") and is_on_floor() and not riding:
+		if Input.is_action_just_pressed("jump") and is_on_floor():
 			velocity.y = JUMP
 
 	var in_water := world != null and global_position.y < world.water_level - 0.15
 	var speed := RUN if running else WALK
-	if riding:
-		# A mula não anda de lado: A/D viram, W/S andam (de ré, devagar).
-		rotate_y(-input.x * RIDE_TURN * delta)
-		input.x = 0.0
-		speed = RIDE_RUN if running else RIDE_WALK
-		if input.y > 0.0:
-			input.y *= 0.35
 	if in_water:
-		speed *= 0.8 if riding else 0.55
+		speed *= 0.55
 	var dir := (transform.basis * Vector3(input.x, 0.0, input.y))
 	dir.y = 0.0
 	dir = dir.normalized() * minf(input.length(), 1.0)
@@ -141,8 +110,9 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	# Limite do mundo.
-	global_position.x = clampf(global_position.x, -WorldGen.HALF_X + 25.0, WorldGen.HALF_X - 25.0)
-	global_position.z = clampf(global_position.z, -WorldGen.HALF_Z + 40.0, WorldGen.HALF_Z - 40.0)
+	var lim := WorldGen.HALF - 40.0
+	global_position.x = clampf(global_position.x, -lim, lim)
+	global_position.z = clampf(global_position.z, -lim, lim)
 	if world and global_position.y < world.height_at(global_position.x, global_position.z) - 2.0:
 		global_position.y = world.height_at(global_position.x, global_position.z) + 0.5
 		velocity = Vector3.ZERO
@@ -150,21 +120,16 @@ func _physics_process(delta: float) -> void:
 	# Balanço da cabeça e passos.
 	var hspeed := Vector2(velocity.x, velocity.z).length()
 	if is_on_floor() and hspeed > 0.5:
-		_bob += delta * hspeed * (0.75 if riding else 1.7)
+		_bob += delta * hspeed * 1.7
 		var phase := sin(_bob)
-		if _last_step_phase > -0.95 and phase <= -0.95 and not riding:
+		if _last_step_phase > -0.95 and phase <= -0.95:
 			_play_step(in_water, running)
 		_last_step_phase = phase
 	else:
 		_bob = lerpf(_bob, roundf(_bob / PI) * PI, clampf(delta * 6.0, 0.0, 1.0))
 	var amp := 0.045 if hspeed > 5.0 else 0.03
-	var ref := WALK
-	if riding:
-		# No lombo o balanço é mais lento e suave.
-		amp = 0.035
-		ref = RIDE_WALK * 1.6
-	head.position.y = _eye + sin(_bob) * amp * clampf(hspeed / ref, 0.0, 1.3)
-	head.position.x = cos(_bob * 0.5) * amp * 0.6 * clampf(hspeed / ref, 0.0, 1.3)
+	head.position.y = EYE + sin(_bob) * amp * clampf(hspeed / WALK, 0.0, 1.3)
+	head.position.x = cos(_bob * 0.5) * amp * 0.6 * clampf(hspeed / WALK, 0.0, 1.3)
 
 
 func _play_step(in_water: bool, running: bool) -> void:

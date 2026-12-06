@@ -1,12 +1,8 @@
 # Caminho das Tropas
 
 Exploração 3D em primeira pessoa por uma floresta de araucárias nos Campos Gerais.
-Campos Gerais, 1871. O velho tropeiro **Joaquim** sumiu na trilha, perseguido pelo
-bando do **Corvo**, e escondeu as páginas do seu diário e as pinturas da viagem nos dez
-pousos escondidos na mata. O jogador começa com uma carta dele e segue as pistas: cada
-página diz onde está o próximo pouso. Em cada pouso cumpre um desafio, descobre a pintura
-(ilustração da Turminha da Cultura) e recupera uma página. No fim, monta a rota do Joaquim
-no Pouso do Iapó. Pensado para jovens e adolescentes (12+).
+O jogador segue a antiga trilha dos tropeiros, encontra pousos abandonados e descobre,
+em cada um, uma ilustração da Turminha da Cultura. Enquanto isso o dia vira noite.
 
 Feito em **Godot 4.7** (GDScript + shaders). Quase tudo é gerado por código: relevo,
 árvores, grama, céu e sons.
@@ -21,70 +17,12 @@ Feito em **Godot 4.7** (GDScript + shaders). Quase tudo é gerado por código: r
 | WASD / setas | andar |
 | Shift | correr |
 | Espaço | pular |
-| E | pegar, olhar, escutar, descobrir a obra, descansar junto ao fogo |
+| E | descobrir / ver obra |
 | F | lanterna |
-| R | assobiar para a mula vir (depois do 3º acampamento) |
-| Tab ou J | diário: pinturas, conquistas e a pista atual |
+| Tab ou J | caderno de viagem |
 | Esc | pausa (sensibilidade, volume, sair) |
 
-O progresso é salvo sozinho a cada descoberta e a cada 30 s. A narração em voz alta
-(voz do Windows em português) pode ser desligada na pausa.
-
-## A mula
-
-Ao completar o desafio do **3º acampamento** (O Riacho), os tropeiros emprestam uma mula
-para a viagem. Ela aparece ao lado do jogador:
-
-- olhar para ela e apertar **E** monta; montado, **E** desce;
-- em cima dela: **W** anda, **A/D** viram (mula não anda de lado), **Shift** galopa (~11 m/s), **S** dá ré devagar;
-- atravessa o riacho quase sem perder velocidade e acompanha a ladeira;
-- quando fica para trás, **R** assobia e ela vem trotando até o jogador;
-- onde ela ficou, e se o jogador estava montado, também é salvo.
-
-Antes disso, **R** só avisa que ainda não há mula.
-
-## Encontrando os acampamentos
-
-Os acampamentos ficam escondidos na mata, a 20–40 m da trilha. O jogo não aponta o
-caminho: quem acha o pouso é o jogador, lendo a pista.
-
-- **carta e páginas do diário**: a carta (no começo) dá a pista do 1º pouso; a página
-  achada com a pintura de cada pouso dá a pista do seguinte. A pista é calculada a partir
-  do mundo (`_clue_long` em `scripts/main.gd`): trecho entre dois marcos, lado da trilha
-  (nascente/leste ou poente/oeste), antes ou depois do vau, e quantos passos de picada;
-- **painel no canto da tela** e **diário [Tab]**: mostram a pista atual;
-- **marcos de pedra**: numerados, a cada 100 m de trilha, do lado direito de quem vai para o norte;
-- **fita vermelha**: marca a entrada da picada. Mas há **14 fitas falsas** do Corvo, iguais,
-  sem picada, nunca no mesmo trecho e lado de uma verdadeira. Só a pista decide;
-- **picada**: da fita sai um caminho estreito e meio apagado, com uma curva, até o pouso;
-- **bússola**: só mostra o rumo (N, L, S, O), sem marcar o pouso;
-- **fumaça alta**: só sobe dos pousos já encontrados (serve de referência na volta);
-- **boatos**: os tropeiros das tropas às vezes contam um pedaço da pista (o lado ou o marco).
-
-## A história e os desafios
-
-A história fica em `data/historia.json`: a `carta` do começo, um capítulo por pouso
-(narração, desafio, texto de conclusão, conquista, página educativa e a página do
-`diario` do Joaquim) e o final (`final_completion`). No texto da carta e das páginas,
-`{pista}` é trocado pela pista do pouso seguinte. O pouso *n* usa a obra *n* de `data/obras.json`.
-
-| # | Pouso | Desafio | Como funciona no jogo |
-|---|---|---|---|
-| 1 | A Partida | Rastro do Saque | achar sela, ferradura e saco de mantimentos |
-| 2 | Terra Vermelha | Rastro de Bota | 5 pegadas de bota na trilha, perto da entrada do pouso |
-| 3 | O Riacho | Água Boa | sapo na margem, libélula e peixe pulando no riacho |
-| 4 | As Araucárias | Comida da Mata | 5 pinhões em volta do pouso |
-| 5 | O Entardecer | Ler o Céu | olhar fixo para uma nuvem, o Sol e a araucária gigante |
-| 6 | A Fogueira | Objetos Esquecidos | achar cuia, lampião e panela |
-| 7 | Mata Fechada | Ouvido de Tropeiro | seguir o som do vento, do grilo e da gralha-azul |
-| 8 | Sinais de Pedra | Sinais de Pedra | 2 pilhas de pedras e um marco antigo |
-| 9 | A Noite Chegou | O Céu do Sul | olhar a Lua e o Cruzeiro do Sul (ao sul) e pegar 5 vaga-lumes |
-| 10 | Pouso do Iapó | A Rota do Joaquim | pôr as 10 pinturas na ordem da viagem |
-
-Os objetos brilham em dourado enquanto não são achados. Se o desafio precisa da noite
-(ou do Sol) e não é a hora certa, dá para **descansar junto ao fogo** e passar o tempo.
-A obra do cavalete só pode ser descoberta depois do desafio. Os tipos de desafio
-reconhecidos estão em `scripts/challenge.gd`; um objeto desconhecido vira um caixote.
+O progresso é salvo sozinho a cada descoberta e a cada 30 s.
 
 ## Tropas
 
@@ -92,16 +30,6 @@ Duas tropas percorrem a trilha em sentidos opostos: a do Seu Bento (guia a pé, 
 e um cavaleiro na retaguarda) e a da Dona Firmina (guia montado na frente). A composição, o ponto de
 partida e o sentido ficam em `_build_caravans()` no `scripts/main.gd`. As falas ficam em `FALAS` no
 `scripts/npc/caravan.gd`.
-
-### Pouso noturno das tropas
-
-Quando a noite cai, cada tropa faz um **pouso curto** (uma vez por noite):
-
-1. procura, perto de onde está, um lugar plano, seco e aberto a ~10 m da trilha (longe dos acampamentos das obras);
-2. sai da fila: as mulas vão para a corda de amarrar, dos dois lados; quem vinha montado desce;
-3. acende o fogo (chamas, faíscas, fumaça, luz tremulando, estalos) e os tropeiros sentam em troncos em volta, de frente para a trilha;
-4. ali eles têm falas próprias ("Senta aí, vivente! O café já está passando.");
-5. depois de ~75 s (≈ 45 min do relógio do jogo), ou se amanhecer, apagam o fogo (fica a brasa), montam, voltam à fila e seguem viagem.
 
 ## Editar as obras
 
@@ -115,22 +43,19 @@ o jogo cria a mesma quantidade de pousos.
 
 | Arquivo | O que faz |
 |---|---|
-| `scripts/worldgen.gd` | Vale estreito e comprido (384 × 2560 m) de sul a norte: encostas de mata, lagoas, riacho com vau, trilha em spline Catmull-Rom (~2,5 km) com terreno aplainado, acampamentos escondidos na mata com picadas |
-| `scripts/terrain_builder.gd` | Malha em 6 × 40 blocos, colisão HeightMapShape3D, água |
+| `scripts/worldgen.gd` | Relevo com ruído fractal + ridged, lagos rasos, capões de mata, trilha em spline Catmull-Rom com terreno aplainado, clareiras |
+| `scripts/terrain_builder.gd` | Malha em 256 blocos, colisão HeightMapShape3D, água |
 | `scripts/flora.gd` + `mesh_buf.gd` | Geração procedural das araucárias (candelabro e jovem), arbustos, pedras, capim |
 | `scripts/vegetation.gd` | Distribui ~milhares de instâncias em MultiMesh por célula, com LOD por distância e colisão nos troncos |
 | `shaders/grass.gdshader` | Grama 100% na GPU: lê altura e máscaras de texturas, vento em rajadas, o jogador amassa o capim |
 | `shaders/sky.gdshader` | Céu dinâmico: crepúsculo, nuvens, estrelas cintilantes, lua |
 | `shaders/water.gdshader` | Água com cor por profundidade e espuma na margem |
 | `scripts/day_cycle.gd` | Sol e lua (hemisfério sul), neblina volumétrica, luz ambiente (1 h de jogo = 100 s) |
-| `scripts/challenge.gd` | Desafio de cada acampamento: cria e posiciona os alvos, foco, olhar fixo, progresso |
-| `scripts/props.gd` | Objetos dos desafios gerados por código (sela, pinhão, sapo, gralha-azul, marco...) |
 | `scripts/camp_site.gd` | Pouso: fogueira com partículas e luz tremulando, barraca, cavalete com pano que cai |
-| `scripts/npc/caravan.gd` | Tropas na trilha (e o pouso noturno curto): o guia segue um alvo que corre pela trilha (pela "mão" direita, para tropas que se cruzam passarem lado a lado), a fila segue o rastro dele, para diante do jogador, descansa e volta nas pontas |
-| `scripts/montaria.gd` | A mula do jogador: parada, vindo ao assobio ou montada (presa ao jogador, inclinando na ladeira) |
+| `scripts/npc/caravan.gd` | Tropas na trilha: o guia segue um alvo que corre pela trilha (pela "mão" direita, para tropas que se cruzam passarem lado a lado), a fila segue o rastro dele, para diante do jogador, descansa e volta nas pontas |
 | `scripts/npc/mule.gd`, `tropeiro.gd`, `rig.gd` | Mulas e tropeiros sapo montados por peças, com passada procedural, cabeça que acompanha o jogador, lampião à noite e balões de fala |
 | `scripts/audio.gd` | Vento e grilos sintetizados em tempo real; passos, cascos, cincerro, assobio e fogueira gerados por código |
-| `scripts/game_ui.gd`, `compass.gd` | Título, HUD com bússola e lista do desafio, narração, medalha, visualizador, caderno com medalhas, montagem das memórias, pausa, certificado |
+| `scripts/game_ui.gd`, `compass.gd` | Título, HUD com bússola, visualizador, caderno, pausa, final |
 | `scripts/main.gd` | Orquestra tudo, estados do jogo, salvamento, autoteste e capturas |
 
 ## Ferramentas de desenvolvimento
@@ -143,21 +68,8 @@ godot_console --headless --path . -- --selftest
 
 # Captura de tela de qualquer situação
 godot_console --path . -- --shot=C:/temp/foto.png --hour=18.5 --site=3 [--reveal] [--lantern]
-godot_console --path . -- --shot=C:/temp/aerea.png --pos=0,800 --height=120 --pitch=-30
-godot_console --path . -- --shot=C:/temp/trilha.png --trail=0.5      # fração da viagem
-godot_console --path . -- --shot=C:/temp/vau.png --stream            # travessia do riacho
+godot_console --path . -- --shot=C:/temp/aerea.png --pos=0,300 --height=160 --pitch=-35
 godot_console --path . -- --shot=C:/temp/tropa.png --hour=16.5 --tropa=0 --member=1 --dist=5
-godot_console --path . -- --shot=C:/temp/sapo.png --target=2,0       # alvo 0 do desafio 3
-godot_console --path . -- --shot=C:/temp/narr.png --site=2 --story=2 # também --reward=i, --sorter, --cert
-godot_console --path . -- --shot=C:/temp/fita.png --gate=3 --back=8   # da trilha, olhando a entrada
-godot_console --path . -- --shot=C:/temp/picada.png --picada=1       # da fita, picada adentro
-godot_console --path . -- --shot=C:/temp/mula.png --trail=0.3 --mula     # a mula parada à frente
-godot_console --path . -- --shot=C:/temp/pouso.png --hour=21 --pouso=0  # tropa 0 acampada (--frac, --cx, --cz)
-godot_console --path . -- --shot=C:/temp/montado.png --trail=0.3 --montado --walk=150   # montado, andando
-godot_console --path . -- --shot=C:/temp/carta.png --carta              # carta do Joaquim (1ª pista)
-godot_console --path . -- --shot=C:/temp/pagina.png --page=3            # página do diário do pouso 4
-godot_console --path . -- --shot=C:/temp/marco.png --marco=14 --hour=10 # marco de pedra 14, visto da trilha
-godot_console --path . -- --shot=C:/temp/pista.png --pista=4 --trail=0.42  # painel com a pista do pouso 5
 ```
 
 Para exportar um `.exe`: no editor, Projeto → Exportar → Windows. Em *Recursos*, inclua
