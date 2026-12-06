@@ -60,6 +60,47 @@ var _reward_index := -1
 ## Acampamento cujo desafio libera a mula (o 3º).
 const MULE_CAMP := 2
 
+## Caminho de Viamão: os pousos de tropeiros deste trecho, de sul a norte
+## (o jogador vem de Viamão e segue rumo a Sorocaba). O do vau é Santana do Iapó.
+const POUSOS := [
+	{"nome": "Pouso de Ponta Grossa", "frac": 0.09},
+	{"nome": "Pouso de Santana do Iapó", "ford": true},
+	{"nome": "Pouso do Piraí", "frac": 0.55},
+	{"nome": "Pouso de Jaguariaíva", "frac": 0.84},
+]
+var ranchos: Array[Rancho] = []
+var enchente: Enchente
+var esperas: Array[Espera] = []
+var _flood_warn_t := 0.0
+## Quanto tempo o jogador está procurando o esconderijo da pista atual.
+var _search_t := 0.0
+var _search_for := -1
+var _search_hint_given := false
+
+# Etapa 7: fauna, perigos, vida e caderno de campo.
+const VIDA_MAX := 5
+const OBS_TIME := 1.5
+const CADERNO := {
+	"garca": ["Garça-branca", "Pesca parada na beira d'água, imóvel, e dá um bote rápido com o bico. Voa com o pescoço dobrado em S. Chega perto demais e ela vai embora para outra margem."],
+	"curucaca": ["Curucaca", "Anda em bando pelo campo, comendo insetos, minhocas e até cobras pequenas. O grito alto, \"curucacá\", acorda o campo de manhã e avisa todo mundo quando chega gente."],
+	"queroquero": ["Quero-quero", "Faz o ninho no chão do campo e o defende com gritos e rasantes. Tem um esporão vermelho na dobra da asa. Os gaúchos o chamam de sentinela dos pampas."],
+	"jararaca": ["Jararaca", "Cobra venenosa que se esconde no capim e na mata. Antes do bote ela se enrola e chia: dê a volta, de longe. Picada de cobra é caso de hospital: o soro antiofídico do Instituto Butantan (Vital Brazil, 1901) salva vidas até hoje."],
+	"marimbondo": ["Marimbondo", "Vespas que fazem a casa de papel, mastigando fibra de madeira. Defendem a casa em enxame. Se atacarem, saia correndo e não fique abanando os braços."],
+}
+var fauna: Fauna
+var vegetation: Vegetation
+var perigos: Perigos
+var vida := VIDA_MAX
+var dangers_on := true
+var _invuln := 0.0
+var _poison_t := 0.0
+var _since_hurt := 99.0
+var _regen_t := 0.0
+var _fainting := false
+var _obs_kind := ""
+var _obs_t := 0.0
+var _hurt_snd: AudioStreamWAV
+
 ## Pistas do diário: marcos de pedra a cada MARCO_STEP metros de trilha,
 ## fitas verdadeiras (entrada da picada) e fitas falsas do bando do Corvo.
 const MARCO_STEP := 100.0
@@ -74,11 +115,20 @@ var _story_kind := ""
 var _pending_page := -1
 const RUMORES := [
 	"Faz uma semana que ninguém vê o velho Joaquim.",
-	"Dizem que o Joaquim leva um mapa que vale mais que ouro.",
+	"Dizem que o Corvo pegou o Joaquim e leva ele de toca em toca.",
 	"Viu um homem de poncho preto? Se vir, não pare pra prosear.",
-	"Fita vermelha na beira da trilha era sinal de pouso. Agora já não sei.",
-	"O Joaquim mede o caminho pelos marcos de pedra. Velho teimoso.",
-	"O bando do Corvo anda perguntando por um diário. Diário de quê?",
+	"O bando do Corvo amarra fita vermelha na beira do caminho pra enganar os outros.",
+	"Marca de facão em mourão, mato adentro? É trilha do bando. Cuidado.",
+	"Saímos de Viamão faz quase dois meses. Até Sorocaba, mais um tanto.",
+	"Na feira de Sorocaba mula boa vale dinheiro. Por isso tem tanto ladrão no caminho.",
+	"No Registro cobram imposto por cabeça de animal. Ninguém escapa.",
+	"Dormir no rancho de pouso é mais seguro. No mato, só o bando dorme.",
+	"Em Santana do Iapó tem rancho bom e água boa. Quando o rio deixa.",
+	"O Joaquim conta o caminho pelos marcos de pedra. Velho teimoso.",
+	"Cuidado com a jararaca no capim: ela chia antes do bote. Ouviu chiado, dê a volta.",
+	"Quero-quero gritando no campo é ninho por perto. Passe longe, que ele bica.",
+	"Os vigias do Corvo enxergam longe de dia. De noite, só quem anda de lanterna acesa.",
+	"Marimbondo atrás de você? Corra, ou pule no rio. Abanar os braços só piora.",
 ]
 
 
@@ -127,6 +177,7 @@ func _generate() -> void:
 	world.gen_stream()
 	world.gen_trail()
 	world.gen_sites(obras.size())
+	world.gen_pousos(POUSOS)
 	await _step("Moldando o terreno...")
 	_make_materials()
 	var terrain := Node3D.new()
@@ -139,6 +190,7 @@ func _generate() -> void:
 	veg.name = "Vegetation"
 	add_child(veg)
 	veg.build(world, _mats)
+	vegetation = veg
 	await _step("Acendendo as fogueiras...")
 	_build_sky()
 	_build_player()
@@ -146,10 +198,13 @@ func _generate() -> void:
 	_build_fireflies()
 	_build_sites()
 	_build_start_sign()
+	_build_pousos()
 	_build_challenges()
 	_build_clues()
 	await _step("Arreando as tropas...")
 	_build_caravans()
+	_build_enchente()
+	_build_fauna()
 	ambience = Ambience.new()
 	add_child(ambience)
 	var has_save := _load_progress()
@@ -553,13 +608,330 @@ func _build_caravans() -> void:
 		c.setup(world, player, t["comp"], float(t["ini"]), float(t["dir"]), 40 + i * 13, sounds)
 		c.set_fire(fire_res, crackle)
 		c.rumor = _rumor
+		c.ford_cum = world.trail_cum[world.ford_index()]
+		for r in world.pouso_points.size():
+			c.ranchos.append({"cum": world.pouso_cum[r], "pos": world.pouso_points[r], "facing": world.pouso_facing[r]})
 		caravans.append(c)
 
 
+## Enchente do Iapó e os tropeiros que se juntam nas duas margens esperando.
+func _build_enchente() -> void:
+	enchente = Enchente.new()
+	enchente.name = "Enchente"
+	add_child(enchente)
+	enchente.setup(world, player, _mats["water"], SEED + 5)
+	enchente.changed.connect(_on_flood_changed)
+	var fire_res := _fire_resources()
+	var crackle := Ambience.make_crackle(11)
+	var fk := world.ford_index()
+	# Uma roda grande no terreiro de Santana do Iapó (ao lado da casa, para as
+	# tropas que chegam pousarem no meio) e outra na margem de lá.
+	var spots: Array[Transform3D] = []
+	for r in ranchos:
+		if r.nome.contains("Iapó"):
+			spots.append(r.global_transform * Transform3D(Basis(), Vector3(6.5, 0, 8.0)))
+	var kn := mini(fk + 26, world.trail.size() - 1)
+	var dir := world.trail_direction(kn)
+	for sd: float in [1.0, -1.0]:
+		var nrm := Vector3(-dir.z, 0, dir.x) * sd
+		var cand: Vector3 = world.trail[kn] + nrm * 12.0
+		if world.height_at(cand.x, cand.z) > world.water_level + 1.6:
+			spots.append(Transform3D(Basis.looking_at(-nrm, Vector3.UP), cand))
+			break
+	for i in spots.size():
+		var e := Espera.new()
+		e.name = "Espera%d" % (i + 1)
+		add_child(e)
+		var xf := spots[i]
+		xf.origin.y = world.height_at(xf.origin.x, xf.origin.z)
+		e.global_transform = xf
+		e.build(6 if i == 0 else 4, 5 if i == 0 else 3, 700 + i * 29, _npc_sounds, fire_res, crackle)
+		e.player = player
+		e.news = _rumor
+		esperas.append(e)
+
+
+func _on_flood_changed(s: String) -> void:
+	for e in esperas:
+		e.set_active(s != "calmo")
+	if state != State.PLAYING:
+		return
+	var near := enchente.player_dist() < 260.0
+	match s:
+		"subindo":
+			if near:
+				ui.show_toast("O rio Iapó está subindo depressa!\nSaia da beira da água.", 5.0)
+		"cheio":
+			if near:
+				ui.show_toast("O Iapó encheu. O vau está intransponível.\nAs tropas vão esperar em Santana do Iapó.", 6.0)
+		"calmo":
+			if near:
+				ui.show_toast("A água do Iapó baixou. O vau está livre de novo.", 4.0)
+
+
+# ================================================================ fauna e perigos
+
+func _build_fauna() -> void:
+	var avoid: Array[Vector3] = []
+	for s in sites:
+		avoid.append(s.global_position)
+	for p in world.pouso_points:
+		avoid.append(p)
+	fauna = Fauna.new()
+	fauna.name = "Fauna"
+	add_child(fauna)
+	fauna.build(world, player, SEED + 21, avoid)
+	fauna.bicada.connect(func() -> void: _hurt(1, "queroquero"))
+	fauna.aviso_ninho.connect(func() -> void:
+		if state == State.PLAYING:
+			ui.show_toast("Um quero-quero passou raspando na sua cabeça!\nEle está defendendo o ninho: saia de perto.", 4.0))
+	fauna.revoada.connect(func(kind: String, _p: Vector3) -> void:
+		if kind == "curucaca" and state == State.PLAYING and not bool(_get_flag("dica_curucaca")):
+			_set_flag("dica_curucaca", true)
+			ui.show_toast("Curucacá! Curucacá!\nAs curucacas levantam voo gritando e avisam o campo inteiro que chegou gente.", 5.0))
+	perigos = Perigos.new()
+	perigos.name = "Perigos"
+	add_child(perigos)
+	perigos.vegetation = vegetation
+	perigos.build(world, player, day, SEED + 33, sites, avoid)
+	perigos.ferido.connect(_hurt)
+	perigos.pego.connect(_on_pego)
+	perigos.vigia_desconfiou.connect(func() -> void:
+		if state == State.PLAYING and not bool(_get_flag("dica_agachar")):
+			_set_flag("dica_agachar", true)
+			ui.show_toast("Um vigia do bando do Corvo desconfiou de algo!\nAgache com [C] e saia da vista dele. De lanterna acesa, ele te vê de longe.", 6.0))
+	_hurt_snd = Ambience.make_hurt()
+	ui.set_vida(vida, VIDA_MAX)
+	# Para medir desempenho: --sem=fauna,perigos,obs
+	var sem := str(_args.get("sem", ""))
+	if sem.contains("fauna"):
+		fauna.set_process(false)
+	if sem.contains("perigos"):
+		perigos.set_process(false)
+
+
+func _hurt(n: int, causa: String) -> void:
+	if not dangers_on or state != State.PLAYING or _fainting or _invuln > 0.0:
+		return
+	vida = maxi(vida - n, 0)
+	_invuln = 1.2
+	_since_hurt = 0.0
+	ui.set_vida(vida, VIDA_MAX)
+	ui.flash_hurt()
+	_play(_hurt_snd)
+	var first := not bool(_get_flag("ferido_" + causa))
+	if first:
+		_set_flag("ferido_" + causa, true)
+	match causa:
+		"jararaca":
+			_poison_t = 25.0
+			ui.show_toast("Uma jararaca deu o bote! O veneno deixa você lento por um tempo.\nNa mata, olhe onde pisa e escute: ela chia antes de atacar." if first else "Picada de jararaca! Você está lento.", 6.0 if first else 3.0)
+		"marimbondo":
+			ui.show_toast("Marimbondos! Corra para longe, ou pule na água, até o enxame desistir." if first else "Ai! Mais uma ferroada!", 4.5 if first else 2.0)
+		"queroquero":
+			ui.show_toast("Bicada de quero-quero! Saia de perto do ninho.", 3.0)
+	if vida <= 0:
+		_desmaio()
+
+
+## Sem vida: tropeiros acham o jogador e o levam para o rancho mais perto.
+func _desmaio() -> void:
+	if _fainting:
+		return
+	_fainting = true
+	player.enabled = false
+	var tw := create_tween()
+	tw.tween_property(ui.fade, "color:a", 1.0, 1.2)
+	await tw.finished
+	var pp := player.global_position
+	var best: Rancho = null
+	for r in ranchos:
+		if best == null or r.global_position.distance_to(pp) < best.global_position.distance_to(pp):
+			best = r
+	if montaria != null and montaria.ridden():
+		montaria.dismount()
+	if best != null:
+		var dest := best.global_transform * Vector3(2.5, 0, -4.0)
+		dest.y = world.height_at(dest.x, dest.z) + 0.1
+		player.global_position = dest
+		player.velocity = Vector3.ZERO
+		var to := best.global_position - dest
+		player.rotation.y = atan2(-to.x, -to.z)
+		if montaria != null:
+			montaria.place(best.global_transform * Vector3(5.0, 0, -3.0), -best.global_basis.z)
+	day.hour = fmod(day.hour + 3.0, 24.0)
+	day.apply()
+	vida = VIDA_MAX
+	_poison_t = 0.0
+	player.speed_mult = 1.0
+	player.set_crouching(false)
+	perigos.calm_down()
+	ui.set_vida(vida, VIDA_MAX)
+	await get_tree().create_timer(0.8).timeout
+	var tw2 := create_tween()
+	tw2.tween_property(ui.fade, "color:a", 0.0, 1.4)
+	var nome := best.nome if best != null else "pouso"
+	ui.show_toast("Você desmaiou...\nUns tropeiros te acharam e te trouxeram para o %s." % nome, 6.0)
+	_fainting = false
+	if state == State.PLAYING:
+		player.enabled = true
+	_save_progress()
+
+
+## Pego por um vigia: é arrastado de volta até a fita, na beira da estrada.
+func _on_pego(i: int) -> void:
+	if not dangers_on or state != State.PLAYING or _fainting:
+		return
+	_fainting = true
+	player.enabled = false
+	var tw := create_tween()
+	tw.tween_property(ui.fade, "color:a", 1.0, 0.8)
+	await tw.finished
+	if montaria != null and montaria.ridden():
+		montaria.dismount()
+	var g: Vector3 = world.site_gate[i]
+	var k := world.nearest_trail_index(g)
+	var tp := world.trail[k]
+	var dest := g.lerp(tp, 0.5)
+	dest.y = world.height_at(dest.x, dest.z) + 0.1
+	player.global_position = dest
+	player.velocity = Vector3.ZERO
+	var dir := world.trail_direction(k)
+	player.rotation.y = atan2(-dir.x, -dir.z)
+	player.set_crouching(false)
+	if montaria != null:
+		montaria.place(dest + Vector3(-dir.z, 0, dir.x) * 2.5, dir)
+	perigos.calm_down()
+	await get_tree().create_timer(0.5).timeout
+	var tw2 := create_tween()
+	tw2.tween_property(ui.fade, "color:a", 0.0, 1.0)
+	_fainting = false
+	if state == State.PLAYING:
+		player.enabled = true
+	if not bool(_get_flag("ferido_vigia")):
+		_set_flag("ferido_vigia", true)
+		ui.show_toast("O vigia do Corvo te pegou e te arrastou de volta para a estrada.\nAgache [C], fique atrás das árvores e longe da vista dele.", 7.0)
+	else:
+		ui.show_toast("Pego pelo vigia! De volta à estrada.", 3.0)
+	_hurt(1, "vigia")
+
+
+func _update_dangers(delta: float) -> void:
+	_invuln = maxf(_invuln - delta, 0.0)
+	_since_hurt += delta
+	if _poison_t > 0.0:
+		_poison_t = maxf(_poison_t - delta, 0.0)
+		player.speed_mult = 0.6
+		ui.set_poison((0.1 + 0.05 * sin(Time.get_ticks_msec() * 0.004)) * minf(_poison_t / 4.0, 1.0))
+	else:
+		player.speed_mult = 1.0
+		ui.set_poison(0.0)
+	# Vida volta devagar; no rancho de pouso volta depressa.
+	if vida < VIDA_MAX and _since_hurt > 15.0:
+		var fast := false
+		for r in ranchos:
+			if r.global_position.distance_to(player.global_position) < 18.0:
+				fast = true
+		_regen_t += delta
+		if _regen_t > (4.0 if fast else 45.0):
+			_regen_t = 0.0
+			vida += 1
+			ui.set_vida(vida, VIDA_MAX)
+	else:
+		_regen_t = 0.0
+	perigos.enabled = dangers_on and state == State.PLAYING and not _fainting
+	for v in perigos.vigias:
+		var si := int(v["site"])
+		perigos.set_vigia_active(si, stage[si] == 0)
+	ui.set_detect(perigos.detect if state == State.PLAYING else 0.0)
+
+
+## Observar bichos (aves, cobra, casa de marimbondo) para o caderno de campo.
+func _update_observation(delta: float, cam: Vector3, fwd: Vector3) -> Dictionary:
+	var known := _caderno()
+	var cands: Array[Dictionary] = []
+	for o in fauna.observables():
+		cands.append(o)
+	for c in perigos.cobras:
+		cands.append({"kind": "jararaca", "pos": (c["n"] as Node3D).global_position + Vector3(0, 0.1, 0)})
+	for w in perigos.ninhos:
+		cands.append({"kind": "marimbondo", "pos": w["nest"]})
+	var best := ""
+	var best_d := INF
+	for o in cands:
+		var kind: String = o["kind"]
+		if known.has(kind):
+			continue
+		var to: Vector3 = o["pos"] - cam
+		var d := to.length()
+		var max_d := 12.0 if kind == "jararaca" else (25.0 if kind == "marimbondo" else 55.0)
+		if d > max_d or d < 0.5:
+			continue
+		var ang := clampf(0.9 / d, 0.03, 0.25)   # quanto mais longe, mais preciso o olhar
+		var tol := ang * ang * 0.5
+		if 1.0 - fwd.dot(to / d) < tol and d < best_d:
+			best = kind
+			best_d = d
+	if best == "":
+		_obs_t = maxf(_obs_t - delta * 2.0, 0.0)
+		if _obs_t <= 0.0:
+			_obs_kind = ""
+		return {}
+	if best != _obs_kind:
+		_obs_kind = best
+		_obs_t = 0.0
+	_obs_t += delta
+	var nome: String = CADERNO[best][0]
+	if _obs_t >= OBS_TIME:
+		_obs_t = 0.0
+		_obs_kind = ""
+		var list := _caderno()
+		list.append(best)
+		_set_flag("caderno", list)
+		_play(_chime)
+		var msg := "Caderno de campo: %s  (%d/%d)\n%s" % [nome, list.size(), CADERNO.size(), CADERNO[best][1]]
+		if list.size() == CADERNO.size():
+			msg += "\nCaderno completo! Conquista: Naturalista 🪶"
+		ui.show_toast(msg, 9.0)
+		return {}
+	return {"label": nome, "progress": _obs_t / OBS_TIME}
+
+
+func _caderno() -> Array:
+	var c: Variant = _flags.get("caderno", [])
+	return (c as Array).duplicate() if c is Array else []
+
+
+func _caderno_text() -> String:
+	var list := _caderno()
+	var names := PackedStringArray()
+	for k: String in CADERNO:
+		names.append(str(CADERNO[k][0]) if list.has(k) else "?")
+	return "Caderno de campo (%d/%d):  %s      Olhe fixo para um bicho para anotá-lo." % [list.size(), CADERNO.size(), "  ·  ".join(names)]
+
+
 func _build_start_sign() -> void:
-	var p := world.trail[2]
-	var dir := world.trail_direction(2)
-	var side := Vector3(-dir.z, 0, dir.x)
+	_trail_sign(2, "Caminho de Viamão\n↓ Viamão     Sorocaba ↑", 1.0)
+	_trail_sign(world.trail.size() - 8, "Caminho de Viamão\nRumo a Itararé e Sorocaba ↑", -1.0)
+
+
+## Ranchos de pouso ao longo do caminho (posições escolhidas no WorldGen).
+func _build_pousos() -> void:
+	for i in world.pouso_points.size():
+		var r := Rancho.new()
+		r.name = "Rancho%d" % (i + 1)
+		add_child(r)
+		r.global_position = world.pouso_points[i]
+		r.basis = Basis.looking_at(world.pouso_facing[i], Vector3.UP)
+		r.build(world.pouso_names[i], 300 + i * 11)
+		ranchos.append(r)
+
+
+## Placa de madeira na beira da trilha, de frente para quem vem do sul.
+func _trail_sign(k: int, text: String, side_sign: float) -> void:
+	var p := world.trail[k]
+	var dir := world.trail_direction(k)
+	var side := Vector3(-dir.z, 0, dir.x) * side_sign
 	var pos := p + side * 3.2 + dir * 3.0
 	pos.y = world.height_at(pos.x, pos.z)
 	var buf := MeshBuf.new()
@@ -571,12 +943,12 @@ func _build_start_sign() -> void:
 	mi.global_position = pos
 	mi.basis = Basis.looking_at(-dir, Vector3.UP)
 	var label := Label3D.new()
-	label.text = "Caminho das Tropas\nPouso do Iapó →"
-	label.font_size = 44
+	label.text = text
+	label.font_size = 40
 	label.modulate = Color(0.12, 0.07, 0.03)
 	label.outline_size = 0
 	label.pixel_size = 0.0045
-	label.position = Vector3(0, 1.6, -0.05)
+	label.position = Vector3(0, 1.6, -0.1)
 	label.rotation.y = PI
 	label.double_sided = false
 	mi.add_child(label)
@@ -726,6 +1098,47 @@ func _build_clues() -> void:
 		_place_fita(pos, east * side)
 		decoys.append(pos)
 		decoy_cum.append(cum)
+		# Rastro falso: duas ou três marcas mato adentro, que não levam a nada.
+		var into := east * side
+		into = into.rotated(Vector3.UP, rng.randf_range(-0.6, 0.6))
+		var p := pos
+		for m in rng.randi_range(2, 3):
+			p += into * rng.randf_range(10.0, 14.0)
+			into = into.rotated(Vector3.UP, rng.randf_range(-0.4, 0.4))
+			_place_marca(p, into, decoys.size() * 7 + m)
+	# Rastro verdadeiro: marcas de facão ao longo da linha do esconderijo.
+	for i in sites.size():
+		var path := world.site_path[i]
+		var walked := 0.0
+		var step := clampf((_path_len(i) - 18.0) / 4.0, 7.0, 12.0)
+		var next_at := step * 0.8
+		var n_m := 0
+		for k in range(1, path.size()):
+			walked += path[k].distance_to(path[k - 1])
+			if walked >= next_at and path[k].distance_to(sites[i].global_position) > 12.0:
+				var fwd := path[mini(k + 1, path.size() - 1)] - path[k - 1]
+				fwd.y = 0.0
+				var off := Vector3(-fwd.z, 0, fwd.x).normalized() * (1.1 if n_m % 2 == 0 else -1.1)
+				_place_marca(path[k] + off, fwd, i * 31 + n_m)
+				n_m += 1
+				next_at = walked + step
+		marcas_por_pouso.append(n_m)
+
+
+var marcas: Array[Node3D] = []
+var marcas_por_pouso: Array[int] = []
+
+
+func _place_marca(p: Vector3, facing: Vector3, seed_value: int) -> void:
+	if not world.in_bounds(p.x, p.z, 20.0):
+		return
+	var m := Props.marca_facao(seed_value)
+	add_child(m)
+	m.global_position = Vector3(p.x, world.height_at(p.x, p.z), p.z)
+	facing.y = 0.0
+	if facing.length() > 0.01:
+		m.rotation.y = atan2(-facing.x, -facing.z)
+	marcas.append(m)
 
 
 ## O acampamento i já tem pista: o 1º pela carta, os outros pela página anterior.
@@ -762,13 +1175,23 @@ func _clue_parts(i: int) -> Dictionary:
 	var vau := ""
 	if _stream_cum > 0.0:
 		vau = "antes do vau do riacho" if _gate_cum[i] < _stream_cum else "depois do vau do riacho"
+	var to := sites[i].global_position - world.site_gate[i]
+	var rumo := _rumo(atan2(to.x, -to.z))
 	return {
 		"a": a, "trecho": trecho, "vau": vau,
 		"lado": "nascente (leste)" if key.y > 0 else "poente (oeste)",
 		"lado_curto": "leste (L)" if key.y > 0 else "oeste (O)",
 		"lado_prosa": "nascente" if key.y > 0 else "poente",
-		"passos": maxi(int(round(_path_len(i) / 0.75 / 5.0)) * 5, 20),
+		"rumo": rumo[0], "rumo_curto": rumo[1],
+		"passos": maxi(int(round(_path_len(i) / 0.75 / 10.0)) * 10, 30),
 	}
+
+
+## Rumo da bússola (0 = norte, sentido horário): [por extenso, sigla].
+func _rumo(bearing: float) -> Array:
+	var nomes := [["norte", "N"], ["nordeste", "NE"], ["leste", "L"], ["sudeste", "SE"], ["sul", "S"], ["sudoeste", "SO"], ["oeste", "O"], ["noroeste", "NO"]]
+	var k := int(round(fposmod(rad_to_deg(bearing), 360.0) / 45.0)) % 8
+	return nomes[k]
 
 
 ## A pista por extenso, como o Joaquim escreveria.
@@ -779,36 +1202,76 @@ func _clue_long(i: int) -> String:
 	var onde := str(p["trecho"])
 	if str(p["vau"]) != "":
 		onde += ", " + str(p["vau"])
-	return "O próximo pouso fica %s, do lado do %s. Amarrei uma fita vermelha na beira da trilha; dali são uns %d passos de picada, mata adentro." % [onde, p["lado"], p["passos"]]
+	return "A entrada do próximo esconderijo fica %s, do lado do %s: uma fita vermelha na beira da trilha. Dali, entre na mata rumo ao %s, uns %d passos, seguindo as marcas de facão nos mourões." % [onde, p["lado"], p["rumo"], p["passos"]]
 
 
 ## A pista resumida para o painel do HUD.
 func _clue_lines(i: int) -> Array[String]:
 	var p := _clue_parts(i)
 	var t := str(p["trecho"])
-	var lines: Array[String] = [t.substr(0, 1).to_upper() + t.substr(1), "Lado %s da trilha" % p["lado_curto"]]
+	var lines: Array[String] = [t.substr(0, 1).to_upper() + t.substr(1), "Fita vermelha do lado %s" % p["lado_curto"]]
 	if str(p["vau"]) != "":
 		lines.append(str(p["vau"]).substr(0, 1).to_upper() + str(p["vau"]).substr(1))
-	lines.append("Fita vermelha, %d passos de picada" % p["passos"])
+	lines.append("Mata adentro: rumo %s (%s), ~%d passos" % [p["rumo"], p["rumo_curto"], p["passos"]])
+	lines.append("Siga as marcas de facão")
 	return lines
 
 
-## A fumaça alta só sobe dos pousos que o jogador já encontrou.
+## Esconderijo não achado: só brasa, nada visível de longe. Achado: o fogo
+## acende e a fumaça alta sobe (serve de referência para voltar).
 func _update_plumes() -> void:
 	for i in sites.size():
 		var c := sites[i].get_node_or_null("Coluna") as GPUParticles3D
 		if c:
 			c.emitting = stage[i] >= 1
+		if sites[i].lit != (stage[i] >= 1):
+			sites[i].set_found(stage[i] >= 1)
 
 
-## O que os tropeiros contam: às vezes um pedaço verdadeiro da próxima pista.
-func _rumor() -> String:
+## Conta o tempo de busca do esconderijo atual (as notícias ficam mais certeiras)
+## e avisa quem chega na beira do Iapó cheio.
+func _update_search(delta: float, flood_block: bool) -> void:
+	if state != State.PLAYING:
+		return
 	var k := _next_clue()
-	if k >= 0 and randf() < 0.5:
+	if k != _search_for:
+		_search_for = k
+		_search_t = 0.0
+		_search_hint_given = false
+	elif k >= 0:
+		_search_t += delta
+		if _search_t > 600.0 and not _search_hint_given:
+			_search_hint_given = true
+			ui.show_toast("Releia a pista do diário [Tab]: conte os marcos de pedra,\nache a fita do lado certo e siga as marcas de facão.\nOs tropeiros da trilha também sabem das coisas.", 8.0)
+	_flood_warn_t -= delta
+	if flood_block and _flood_warn_t <= 0.0 and enchente.player_dist() < 22.0:
+		_flood_warn_t = 12.0
+		ui.show_toast("A correnteza do Iapó não deixa passar.\nEspere a água baixar no pouso de Santana do Iapó.", 5.0)
+
+
+## Notícias dos tropeiros. Quanto mais tempo o jogador procura o esconderijo
+## da pista atual, mais certeira fica a notícia (ninguém fica perdido).
+func _rumor() -> String:
+	if enchente != null and enchente.flooding():
+		var cheia := [
+			"O Iapó encheu de madrugada. Já são três tropas esperando aqui.",
+			"Com o rio assim, nem a madrinha atravessa. É esperar baixar.",
+			"Toda cheia é isso: junta tropeiro de tudo quanto é lado em Santana.",
+			"Já vi o Iapó levar mula com carga e tudo. Respeite o rio, vivente.",
+		]
+		if randf() < 0.6:
+			return cheia[randi() % cheia.size()]
+	var k := _next_clue()
+	if k >= 0:
 		var p := _clue_parts(k)
-		if randf() < 0.5:
-			return "Vi um velho entrar na mata do lado do %s, dias atrás." % p["lado_prosa"]
-		return "Ouvi um assobio no mato, lá pelo marco %d." % clampi(int(p["a"]) + 1, 1, maxi(marcos.size(), 1))
+		var r := randf()
+		if _search_t > 420.0 and r < 0.8:
+			var mk := clampi(int(p["a"]), 1, maxi(marcos.size(), 1))
+			return "Vi o rastro do bando: entraram na mata perto do marco %d, do lado do %s, rumo ao %s." % [mk, p["lado_prosa"], p["rumo"]]
+		if _search_t > 180.0 and r < 0.6:
+			return "Ouvi gente no mato do lado do %s, depois do marco %d. Não era tropeiro, não." % [p["lado_prosa"], maxi(int(p["a"]), 1)]
+		if r < 0.35:
+			return "Vi uns homens entrarem na mata do lado do %s. Gente do Corvo, aposto." % p["lado_prosa"]
 	return RUMORES[randi() % RUMORES.size()]
 
 
@@ -847,7 +1310,7 @@ func _arrive(i: int) -> void:
 	_save_progress()
 	var c := _camp(i)
 	var ch := _challenge_spec(i)
-	ui.show_story("Pouso %d de %d" % [i + 1, sites.size()], str(c.get("title", "")), str(c.get("narration", "")),
+	ui.show_story("Esconderijo %d de %d" % [i + 1, sites.size()], str(c.get("title", "")), str(c.get("narration", "")),
 		"Desafio: " + str(ch.get("title", "")), str(ch.get("instruction", "")), "Vamos lá   [E]")
 	_story_kind = "camp"
 	_set_state(State.NARRATION)
@@ -931,7 +1394,7 @@ func _complete(i: int) -> void:
 	if bool(r.get("certificate_unlock", false)):
 		next = "Descubra a última pintura no cavalete."
 	if i == MULE_CAMP and montaria == null:
-		next = "Os tropeiros de rio abaixo mandaram uma mula para a busca. Depois, descubra a pintura no cavalete."
+		next = "Os tropeiros de Santana do Iapó mandaram uma mula para a busca. Depois, descubra a pintura no cavalete."
 	ui.show_reward(str(b.get("icon", "🏅")), str(b.get("title", "")), str(c.get("completion_text", "")), page, next)
 	_set_state(State.REWARD)
 	_say(str(c.get("completion_text", "")) + " " + str(page.get("text", "")))
@@ -993,6 +1456,7 @@ func _badges() -> Array[String]:
 	var out: Array[String] = []
 	for i in sites.size():
 		out.append(str(_badge(i).get("icon", "🏅")) if stage[i] >= 2 else "")
+	out.append("🪶" if _caderno().size() >= CADERNO.size() else "")
 	return out
 
 
@@ -1031,6 +1495,9 @@ func _rest(need: String) -> void:
 	await tw.finished
 	day.hour = 20.0 if need == "night" else 15.5
 	day.apply()
+	vida = VIDA_MAX
+	_poison_t = 0.0
+	ui.set_vida(vida, VIDA_MAX)
 	await get_tree().create_timer(0.6).timeout
 	var tw2 := create_tween()
 	tw2.tween_property(ui.fade, "color:a", 0.0, 1.2)
@@ -1055,7 +1522,7 @@ func _update_objective() -> void:
 	if _current < 0 or _current >= sites.size() or stage[_current] >= 3:
 		var k := _next_clue()
 		if k >= 0:
-			ui.set_objective("Pista do diário: pouso %d" % (k + 1), _clue_lines(k))
+			ui.set_objective("Pista: esconderijo %d" % (k + 1), _clue_lines(k))
 		else:
 			ui.set_objective("", [])
 		return
@@ -1107,7 +1574,7 @@ func _setup_input() -> void:
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"jump": [KEY_SPACE], "sprint": [KEY_SHIFT], "interact": [KEY_E],
 		"journal": [KEY_TAB, KEY_J], "lantern": [KEY_F], "pause": [KEY_ESCAPE],
-		"whistle": [KEY_R],
+		"whistle": [KEY_R], "crouch": [KEY_C, KEY_CTRL],
 	}
 	for action: String in map:
 		if InputMap.has_action(action):
@@ -1178,7 +1645,7 @@ func _input(event: InputEvent) -> void:
 			elif event.is_action_pressed("pause"):
 				_set_state(State.PAUSED)
 			elif event.is_action_pressed("journal"):
-				ui.fill_journal(obras, textures, collected, _badges(), _journal_clue())
+				ui.fill_journal(obras, textures, collected, _badges(), _journal_clue(), _caderno_text())
 				_set_state(State.JOURNAL)
 			elif event.is_action_pressed("interact"):
 				_interact()
@@ -1291,10 +1758,10 @@ func _close_viewer() -> void:
 func _journal_clue() -> String:
 	var k := _next_clue()
 	if k >= 0:
-		return "Pista para o pouso %d:  %s" % [k + 1, _clue_long(k)]
+		return "Pista para o esconderijo %d:  %s" % [k + 1, _clue_long(k)]
 	if collected.count(false) == 0:
 		return "Todas as páginas recuperadas."
-	return "Encontre o próximo pouso para achar mais uma página."
+	return "Encontre o próximo esconderijo para achar mais uma página."
 
 
 ## Depois da última pintura (e da página dela), o final da jornada.
@@ -1327,9 +1794,16 @@ func _process(delta: float) -> void:
 	_fireflies.global_position = pp + Vector3(0, 1.5, 0)
 	_fireflies.emitting = day.night > 0.55
 	ambience.night = day.night
+	var flood_block := enchente != null and enchente.blocked()
 	for c in caravans:
 		c.night = day.night
 		c.hour = day.hour
+		c.flood = flood_block
+	for r in ranchos:
+		r.set_night(day.night)
+	_update_search(delta, flood_block)
+	if perigos != null:
+		_update_dangers(delta)
 	ui.clock.text = day.clock_text()
 	ui.counter.text = "Páginas  %d / %d" % [collected.count(true), obras.size()]
 
@@ -1392,6 +1866,8 @@ func _process(delta: float) -> void:
 				gz = ch.update_gaze(cam, fwd, delta)
 				if not gz.is_empty():
 					break
+		if gz.is_empty() and _focus_kind == "" and fauna != null and not str(_args.get("sem", "")).contains("obs"):
+			gz = _update_observation(delta, cam, fwd)
 	if gz.is_empty():
 		ui.set_gaze("", 0.0)
 	elif str(gz.get("hint", "")) != "":
@@ -1504,6 +1980,7 @@ func _check(ok: bool, what: String) -> bool:
 
 func _run_selftest() -> void:
 	var all_ok := true
+	dangers_on = false   # perigos só no teste próprio (não atrapalham os outros)
 	print("Autoteste:")
 	state = State.TITLE
 	_start_game()
@@ -1593,8 +2070,8 @@ func _run_selftest() -> void:
 			built = false
 			print("    desafio sem alvos: ", i + 1, " ", ch.type)
 		for t in ch.targets:
-			if t["kind"] == "gaze":
-				continue
+			if t["kind"] == "gaze" or t["id"] == "pegada":
+				continue   # pegadas ficam na trilha, na entrada da toca (teste próprio)
 			var b: Vector3 = t["base"]
 			var far := Vector2(b.x - sites[i].global_position.x, b.z - sites[i].global_position.z).length()
 			var wet: bool = world.height_at(b.x, b.z) < world.water_level - 0.05 and t["id"] != "peixe" and t["id"] != "libelula"
@@ -1677,11 +2154,12 @@ func _run_selftest() -> void:
 	var ordered := true
 	for i in sites.size():
 		var sp := sites[i].global_position
-		if world.trail_dist_at(sp.x, sp.z) < 16.0:
+		if world.trail_dist_at(sp.x, sp.z) < 35.0 or Vector2(sp.x - world.site_access[i].x, sp.z - world.site_access[i].z).length() < 36.0:
 			hidden = false
+			print("    esconderijo %d perto da trilha" % (i + 1))
 		if i > 0 and sp.z > sites[i - 1].global_position.z:
 			ordered = false
-	all_ok = _check(hidden, "pousos afastados da trilha (escondidos)") and all_ok
+	all_ok = _check(hidden, "esconderijos fundo na mata, longe da trilha") and all_ok
 	all_ok = _check(ordered, "pousos em ordem ao longo da viagem") and all_ok
 
 	# Pistas: picada da trilha até o acampamento, fita na entrada e fumaça.
@@ -1693,12 +2171,15 @@ func _run_selftest() -> void:
 			clues_ok = false
 			print("    picada ruim no acampamento ", i + 1)
 		var mid := path[path.size() / 2]
-		if world.sample(world.forest, mid.x, mid.z) > 0.25 or world.sample(world.trail_mask, mid.x, mid.z) < 0.2:
+		if world.sample(world.trail_mask, mid.x, mid.z) > 0.15:
 			clues_ok = false
-			print("    picada fechada no acampamento ", i + 1)
+			print("    rastro visível no chão no esconderijo ", i + 1)
+		if marcas_por_pouso[i] < 3:
+			clues_ok = false
+			print("    só %d marcas de facão no esconderijo %d" % [marcas_por_pouso[i], i + 1])
 		if sites[i].get_node_or_null("Coluna") == null or i >= _fitas.size():
 			clues_ok = false
-	all_ok = _check(clues_ok, "cada acampamento tem picada, fita vermelha e coluna de fumaça") and all_ok
+	all_ok = _check(clues_ok, "cada esconderijo: fita na trilha, rastro sem picada aberta, 3+ marcas de facão") and all_ok
 
 	# Tropas: andam pela trilha, mantêm a fila e param diante do jogador (de dia).
 	day.hour = 12.0
@@ -1754,8 +2235,11 @@ func _run_selftest() -> void:
 	var back := (c0.cs - cs_rest) * c0.dir
 	all_ok = _check(back > 3.0, "depois do descanso, volta pelo caminho (%.1f m)" % back) and all_ok
 
+	all_ok = await _test_caminho() and all_ok
 	all_ok = await _test_pouso() and all_ok
 	all_ok = await _test_mule() and all_ok
+	all_ok = await _test_fauna() and all_ok
+	all_ok = await _test_perigos() and all_ok
 
 	var trail_len := 0.0
 	for k in range(1, world.trail.size()):
@@ -1769,6 +2253,7 @@ func _run_selftest() -> void:
 ## Uso: godot --path . -- --bench [--hour=10] [--secs=40]
 func _run_bench() -> void:
 	ui.loading.visible = false
+	dangers_on = false
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_set_state(State.PLAYING)
 	player.enabled = false
@@ -1854,12 +2339,395 @@ func _test_clues() -> bool:
 	return ok
 
 
+## Caminho de Viamão: ranchos de pouso, esconderijos sem nada visível de
+## longe, e a enchente do Iapó (bloqueia o vau, tropas esperam, gente junta).
+func _test_caminho() -> bool:
+	var ok := true
+	var ranchos_ok := ranchos.size() == POUSOS.size()
+	for i in world.pouso_points.size():
+		var rp := world.pouso_points[i]
+		var tq := world.trail[world.nearest_trail_index(rp)]
+		var td := Vector2(tq.x - rp.x, tq.z - rp.z).length()
+		if td < 10.0 or td > 24.0 or rp.y < world.water_level + 1.5:
+			ranchos_ok = false
+			print("    rancho fora do lugar: ", world.pouso_names[i], " trilha a %.1f m" % td)
+		for sp in world.site_points:
+			if sp.distance_to(rp) < 50.0:
+				ranchos_ok = false
+	ok = _check(ranchos_ok, "%d ranchos de pouso na beira do Caminho de Viamão" % ranchos.size()) and ok
+	var iapo := -1
+	for i in world.pouso_names.size():
+		if world.pouso_names[i].contains("Santana do Iapó"):
+			iapo = i
+	var fcum := world.trail_cum[world.ford_index()]
+	ok = _check(iapo >= 0 and fcum - world.pouso_cum[iapo] > 25.0 and fcum - world.pouso_cum[iapo] < 110.0, "Santana do Iapó fica na margem, antes do vau") and ok
+	# Esconderijos ainda não achados: só brasa, sem chama, e não aparecem de longe.
+	var unlit := true
+	for i in range(1, sites.size()):
+		if stage[i] == 0:
+			var fl := sites[i].get_node_or_null("Chamas") as GPUParticles3D
+			if sites[i].lit or fl == null or fl.emitting:
+				unlit = false
+	ok = _check(unlit and sites[0].lit, "esconderijo não achado: sem chama; achado: fogo aceso") and ok
+	# Enchente: força a cheia.
+	enchente.force("cheio")
+	await get_tree().physics_frame
+	var esp_ok := esperas.size() >= 2
+	for e in esperas:
+		if not e.visible:
+			esp_ok = false
+	ok = _check(enchente.blocked() and enchente.barrier.collision_layer == 1 and enchente.water.visible, "cheia do Iapó: água alta e vau bloqueado") and ok
+	ok = _check(esp_ok, "na cheia, tropeiros se juntam esperando nas duas margens (%d rodas)" % esperas.size()) and ok
+	# O jogador não atravessa: anda reto pelo vau e para antes do meio do rio.
+	var fk := world.ford_index()
+	var kb := maxi(fk - 12, 0)
+	var tp := world.trail[kb]
+	player.global_position = Vector3(tp.x, world.height_at(tp.x, tp.z) + 0.2, tp.z)
+	var to := world.trail[mini(fk + 12, world.trail.size() - 1)] - tp
+	player.rotation.y = atan2(-to.x, -to.z)
+	player.velocity = Vector3.ZERO
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	for f in 720:
+		await get_tree().physics_frame
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	var gap := player.global_position.z - enchente.stream_center(player.global_position.x)
+	ok = _check(gap > 0.0 and gap < 5.0, "na cheia o jogador chega na correnteza e não atravessa (%.1f m do leito)" % gap) and ok
+	# Tropa que vem para o vau para antes e espera.
+	var c := caravans[0]
+	c.end_camp_now()
+	var dir0 := c.dir
+	var start := fcum - dir0 * (Caravan.FORD_HOLD + 25.0)
+	c.place_at(start / world.trail_length())
+	player.global_position = _far_point(c.leader().global_position)
+	day.hour = 12.0
+	day.apply()
+	for f in 1500:
+		await get_tree().physics_frame
+	var lead_cum := world.trail_cum[world.nearest_trail_index(c.leader().global_position)]
+	var held := (fcum - lead_cum) * dir0 > Caravan.FORD_HOLD - 15.0 and c.speed < 0.1
+	ok = _check(held, "tropa para antes do vau e espera a água baixar") and ok
+	enchente.force("calmo")
+	await get_tree().physics_frame
+	for f in 600:
+		await get_tree().physics_frame
+	var lead_cum2 := world.trail_cum[world.nearest_trail_index(c.leader().global_position)]
+	ok = _check(not enchente.blocked() and enchente.barrier.collision_layer == 0 and (lead_cum2 - lead_cum) * dir0 > 3.0 and not esperas[0].visible, "água baixou: vau livre, tropa segue, roda se desfaz") and ok
+	var news_ok := true
+	for k in 10:
+		if _rumor() == "":
+			news_ok = false
+	ok = _check(news_ok, "tropeiros sempre trazem notícia") and ok
+	return ok
+
+
+func _frames(n: int) -> void:
+	for f in n:
+		await get_tree().physics_frame
+
+
+func _put_player(p: Vector3) -> void:
+	if montaria != null and montaria.ridden():
+		montaria.dismount()
+	player.global_position = Vector3(p.x, world.height_at(p.x, p.z) + 0.1, p.z)
+	player.velocity = Vector3.ZERO
+
+
+## Garças, curucacas e quero-queros: onde ficam e como reagem ao jogador.
+func _test_fauna() -> bool:
+	var ok := true
+	state = State.PLAYING
+	player.set_crouching(false)
+	var shore_ok := fauna.count("garca") >= 6
+	for b in fauna.birds:
+		if b["kind"] == "garca" and b["state"] == "chao":
+			var gp: Vector3 = (b["n"] as Node3D).global_position
+			if absf(gp.y - world.water_level) > 0.7:
+				shore_ok = false
+				print("    garça fora da beira: y=%.2f água=%.2f" % [gp.y, world.water_level])
+	ok = _check(shore_ok, "%d garças na beira d'água" % fauna.count("garca")) and ok
+	ok = _check(fauna.count("curucaca") >= 9, "%d curucacas em bandos no campo" % fauna.count("curucaca")) and ok
+	ok = _check(fauna.nests.size() >= 4 and fauna.count("queroquero") == fauna.nests.size() * 2, "%d casais de quero-quero com ninho" % fauna.nests.size()) and ok
+	# Garça: voa quando o jogador chega perto, e pousa em outra beira d'água.
+	var g: Dictionary = {}
+	for b in fauna.birds:
+		if b["kind"] == "garca" and b["state"] == "chao":
+			g = b
+			break
+	var g0: Vector3 = (g["n"] as Node3D).global_position
+	var dirg := Vector3(1, 0, 0)
+	var stand := g0 + dirg * 30.0
+	_put_player(stand)
+	await _frames(20)
+	var calm: bool = g["state"] == "chao"
+	_put_player(g0 + dirg * 7.0)
+	await _frames(20)
+	var flew: bool = g["state"] == "voo"
+	_put_player(_far_point(g0))
+	await _frames(1200)
+	var g1: Vector3 = (g["n"] as Node3D).global_position
+	ok = _check(calm and flew and g["state"] == "chao" and g0.distance_to(g1) > 40.0 and absf(g1.y - world.water_level) < 0.6,
+		"garça voa quando o jogador chega perto e pousa em outra margem (%.0f m)" % g0.distance_to(g1)) and ok
+	# Curucacas: o bando inteiro levanta voo junto.
+	var grp := -1
+	var cp := Vector3.ZERO
+	for b in fauna.birds:
+		if b["kind"] == "curucaca" and b["state"] == "chao":
+			grp = int(b["group"])
+			cp = (b["n"] as Node3D).global_position
+			break
+	var flushed := [false]
+	var cb := func(kind: String, _p: Vector3) -> void:
+		if kind == "curucaca":
+			flushed[0] = true
+	fauna.revoada.connect(cb)
+	_put_player(cp + Vector3(6, 0, 0))
+	await _frames(10)
+	var all_up := true
+	for b in fauna.birds:
+		if b["kind"] == "curucaca" and int(b["group"]) == grp and b["state"] != "voo":
+			all_up = false
+	fauna.revoada.disconnect(cb)
+	ok = _check(all_up and flushed[0], "bando de curucacas levanta voo junto, gritando") and ok
+	# Quero-quero: grita de longe, dá rasante e bica quem fica perto do ninho.
+	var nest: Vector3 = fauna.nests[0]
+	_put_player(nest + Vector3(24, 0, 0))
+	await _frames(30)
+	var alert := false
+	for b in fauna.birds:
+		if b["kind"] == "queroquero" and b["nest"] == nest and b["state"] == "alerta":
+			alert = true
+	ok = _check(alert, "quero-quero fica alerta e grita quando o jogador se aproxima do ninho") and ok
+	dangers_on = true
+	vida = VIDA_MAX
+	var warned := [false]
+	var wcb := func() -> void: warned[0] = true
+	fauna.aviso_ninho.connect(wcb)
+	_put_player(nest + Vector3(2, 0, 0))
+	var hit := false
+	for f in 900:
+		await get_tree().physics_frame
+		_put_player(nest + Vector3(2, 0, 0))
+		if vida < VIDA_MAX:
+			hit = true
+			break
+	fauna.aviso_ninho.disconnect(wcb)
+	ok = _check(warned[0] and hit, "rasante de aviso e depois bicada de quero-quero (vida %d/%d)" % [vida, VIDA_MAX]) and ok
+	_put_player(nest + Vector3(60, 0, 0))
+	await _frames(900)
+	var back := true
+	for b in fauna.birds:
+		if b["kind"] == "queroquero" and b["nest"] == nest:
+			var bp: Vector3 = (b["n"] as Node3D).global_position
+			if b["state"] == "ataque" or Vector2(bp.x - nest.x, bp.z - nest.z).length() > 9.0:
+				back = false
+	ok = _check(back, "longe do ninho, os quero-queros voltam para ele") and ok
+	dangers_on = false
+	vida = VIDA_MAX
+	# Caderno de campo: olhar fixo para uma garça a 20 m, agachado (ela não foge).
+	var gg: Dictionary = {}
+	for b in fauna.birds:
+		if b["kind"] == "garca" and b["state"] == "chao":
+			gg = b
+	var gpos: Vector3 = (gg["n"] as Node3D).global_position
+	var spot := gpos + Vector3(14, 0, 14)
+	player.set_crouching(true)
+	await _frames(20)
+	_put_player(spot)
+	var before := _caderno().size()
+	for f in 1200:
+		if _caderno().has("garca"):
+			break
+		var eye := player.camera.global_position
+		var target := gpos + Vector3(0, 0.71, 0)
+		var look := target - eye
+		player.rotation.y = atan2(-look.x, -look.z)
+		player.head.rotation.x = atan2(look.y, Vector2(look.x, look.z).length())
+		await get_tree().process_frame
+	player.set_crouching(false)
+	if not _caderno().has("garca"):
+		print("    obs: kind=%s t=%.2f foco=%s dist=%.1f estado=%s caderno=%s" % [_obs_kind, _obs_t, _focus_kind, player.camera.global_position.distance_to(gpos), gg["state"], str(_caderno())])
+	ok = _check(_caderno().has("garca") and _caderno().size() == before + 1 and gg["state"] == "chao", "olhar fixo para a garça anota no caderno de campo (agachado, ela não foge)") and ok
+	return ok
+
+
+## Jararaca, marimbondos, vigias do Corvo e o desmaio (volta no rancho).
+func _test_perigos() -> bool:
+	var ok := true
+	state = State.PLAYING
+	day.running = false
+	day.hour = 12.0
+	day.apply()
+	ok = _check(perigos.cobras.size() >= 12 and perigos.ninhos.size() >= 8 and perigos.vigias.size() == sites.size() - 3,
+		"%d jararacas, %d casas de marimbondo, %d vigias" % [perigos.cobras.size(), perigos.ninhos.size(), perigos.vigias.size()]) and ok
+	var td_ok := true
+	for c in perigos.cobras:
+		var cpos: Vector3 = (c["n"] as Node3D).global_position
+		if world.trail_dist_at(cpos.x, cpos.z) < 6.0:
+			td_ok = false
+	ok = _check(td_ok, "nenhuma cobra em cima da estrada") and ok
+	# Moita esconde: a linha que passa por dentro dela é bloqueada; por cima, não.
+	var sp0 := sites[4].global_position
+	var bush := Vector4.ZERO
+	for key in vegetation._bushes:
+		for bu: Vector4 in vegetation._bushes[key]:
+			if bu.z > 1.4 and Vector2(bu.x - sp0.x, bu.y - sp0.z).length() < 30.0:
+				bush = bu
+	var base_y := world.height_at(bush.x, bush.y)
+	var through := vegetation.bush_blocks(Vector3(bush.x - 6.0, base_y + 0.7, bush.y), Vector3(bush.x + 6.0, base_y + 0.7, bush.y))
+	var over := vegetation.bush_blocks(Vector3(bush.x - 1.0, bush.w + 0.5, bush.y), Vector3(bush.x + 1.0, bush.w + 0.5, bush.y))
+	if not (bush.z > 0.0 and through and not over):
+		print("    moita: %s base=%.2f através=%s por cima=%s células=%d" % [str(bush), base_y, str(through), str(over), vegetation._bushes.size()])
+	ok = _check(bush.z > 0.0 and through and not over, "moitas tapam a visão dos vigias (por cima, não)") and ok
+	dangers_on = true
+	# Jararaca: avisa (chia) e, bem perto, dá o bote; o veneno deixa lento.
+	vida = VIDA_MAX
+	var sn: Dictionary = perigos.cobras[0]
+	var spos: Vector3 = (sn["n"] as Node3D).global_position
+	_put_player(spos + Vector3(4.5, 0, 0))
+	await _frames(40)
+	var warned := float(sn["alert"]) > 0.5 and vida == VIDA_MAX
+	_put_player(spos + Vector3(1.0, 0, 0))
+	await _frames(60)
+	ok = _check(warned and vida == VIDA_MAX - 1 and _poison_t > 0.0, "jararaca chia de perto e dá o bote em quem chega demais (vida %d)" % vida) and ok
+	await _frames(5)
+	ok = _check(player.speed_mult < 0.7, "picada deixa o jogador lento") and ok
+	_poison_t = 0.0
+	_put_player(_far_point(spos))
+	await _frames(10)
+	# Marimbondos: o enxame ataca e persegue; correndo para longe, ele desiste.
+	vida = VIDA_MAX
+	_invuln = 0.0
+	var w: Dictionary = perigos.ninhos[0]
+	var npos: Vector3 = w["nest"]
+	_put_player(npos + Vector3(2.0, 0, 0))
+	await _frames(240)
+	ok = _check(w["state"] == "ataque" and vida < VIDA_MAX, "enxame de marimbondos ataca quem chega perto (vida %d)" % vida) and ok
+	_put_player(npos + Vector3(45, 0, 0))
+	await _frames(400)
+	ok = _check(w["state"] != "ataque", "longe da casa, o enxame desiste") and ok
+	# Vigia do Corvo: de dia vê o jogador de pé a 8 m e o leva de volta à estrada.
+	vida = VIDA_MAX
+	_invuln = 0.0
+	var cv := _clear_vigia(8.0)
+	ok = _check(not cv.is_empty(), "vigia com visão livre para o teste") and ok
+	if not cv.is_empty():
+		var v: Dictionary = cv["v"]
+		var vt: Tropeiro = v["n"]
+		var si := int(v["site"])
+		var caught := [false]
+		var pcb := func(_i: int) -> void: caught[0] = true
+		perigos.pego.connect(pcb)
+		player.set_crouching(false)
+		await _frames(15)
+		_put_player(cv["pos"])
+		for f in 300:
+			await get_tree().physics_frame
+			if caught[0]:
+				break
+		await _frames(150)
+		var gate: Vector3 = world.site_gate[si]
+		ok = _check(caught[0] and Vector2(player.global_position.x - gate.x, player.global_position.z - gate.z).length() < 15.0 and vida == VIDA_MAX - 1,
+			"vigia vê o jogador de pé e o arrasta de volta para a fita na estrada") and ok
+		# Agachado a 12 m, de dia: passa sem ser visto.
+		caught[0] = false
+		var cv2 := _clear_vigia(12.0)
+		var crouch_ok := false
+		if not cv2.is_empty():
+			v = cv2["v"]
+			player.set_crouching(true)
+			await _frames(15)
+			_put_player(cv2["pos"])
+			await _frames(240)
+			crouch_ok = not caught[0] and float(v["meter"]) < 0.3
+			player.set_crouching(false)
+		ok = _check(crouch_ok, "agachado [C] a 12 m, o vigia não vê") and ok
+		# De noite: no escuro passa a 14 m; de lanterna acesa, é visto.
+		day.hour = 23.0
+		day.apply()
+		var cv3 := _clear_vigia(14.0)
+		var night_ok := false
+		if not cv3.is_empty():
+			v = cv3["v"]
+			player.set_lantern(false)
+			_put_player(cv3["pos"])
+			await _frames(150)
+			var dark_ok: bool = not caught[0] and float(v["meter"]) < 0.2
+			player.set_lantern(true)
+			for f in 300:
+				await get_tree().physics_frame
+				if caught[0]:
+					break
+			player.set_lantern(false)
+			night_ok = dark_ok and caught[0]
+		ok = _check(night_ok, "de noite, no escuro passa; de lanterna acesa, o vigia vê") and ok
+		perigos.pego.disconnect(pcb)
+		await _frames(150)
+		day.hour = 12.0
+		day.apply()
+		v = cv["v"]
+		vt = v["n"]
+		# Toca achada: o vigia some.
+		var old := stage[si]
+		stage[si] = 1
+		await _frames(150)
+		ok = _check(not bool(v["active"]) and not vt.visible, "quando a toca é achada, o vigia foge") and ok
+		stage[si] = old
+		await _frames(2)
+	# Desmaio: sem vida, acorda no rancho mais perto, com a vida cheia.
+	_invuln = 0.0
+	vida = 1
+	_put_player(world.trail[world.trail.size() / 3] + Vector3(5, 0, 0))
+	_hurt(1, "marimbondo")
+	await get_tree().create_timer(4.5).timeout
+	var near_r := INF
+	for r in ranchos:
+		near_r = minf(near_r, r.global_position.distance_to(player.global_position))
+	ok = _check(vida == VIDA_MAX and near_r < 12.0 and not _fainting and player.enabled, "sem vida: desmaia e acorda no rancho mais perto (%.1f m)" % near_r) and ok
+	dangers_on = false
+	day.running = true
+	return ok
+
+
+## Um vigia ativo e um ponto a `dist` metros dele com chão firme e visão livre
+## (sem tronco nem moita no meio). O vigia fica parado, olhando para o ponto.
+## Devolve {"v": vigia, "pos": ponto} ou {} se nenhum serve.
+func _clear_vigia(dist: float) -> Dictionary:
+	var space := get_world_3d().direct_space_state
+	for v in perigos.vigias:
+		if not bool(v["active"]) or stage[int(v["site"])] != 0:
+			continue
+		var vt: Tropeiro = v["n"]
+		var eye := vt.global_position + Vector3(0, 1.6, 0)
+		for k in 16:
+			var a := TAU * k / 16.0
+			var p := vt.global_position + Vector3(cos(a), 0, sin(a)) * dist
+			var gh := world.height_at(p.x, p.z)
+			if gh < world.water_level + 0.2:
+				continue
+			var target := Vector3(p.x, gh + 1.0, p.z)
+			var q := PhysicsRayQueryParameters3D.create(eye, target)
+			q.exclude = [player.get_rid()]
+			if space.intersect_ray(q).is_empty() and not vegetation.bush_blocks(eye, target):
+				var to := p - vt.global_position
+				v["wait"] = 1000.0
+				v["meter"] = 0.0
+				v["face"] = atan2(-to.x, -to.z)
+				vt.rotation.y = v["face"]
+				return {"v": v, "pos": p}
+	return {}
+
+
 ## Pouso noturno: à noite a tropa sai da trilha, acende o fogo, senta,
 ## e depois de pouco tempo apaga e segue.
 func _test_pouso() -> bool:
 	var ok := true
 	var c := caravans[0]
-	c.place_at(0.45)
+	# Começa uns 20 m antes do rancho do Piraí (no sentido em que a tropa anda).
+	var ri := 2
+	var rcum := world.pouso_cum[ri]
+	c.place_at((rcum - c.dir * 20.0) / world.trail_length())
 	c.camped_tonight = false
 	player.global_position = _far_point(c.leader().global_position)
 	c.camp_time = 20.0
@@ -1872,6 +2740,8 @@ func _test_pouso() -> bool:
 			camped = true
 			break
 	ok = _check(camped, "à noite a tropa para num pouso") and ok
+	var at_rancho := camped and Vector2(c.camp_center.x - world.pouso_points[ri].x, c.camp_center.z - world.pouso_points[ri].z).length() < 1.0
+	ok = _check(at_rancho, "a tropa pousa no terreiro do rancho (%s)" % world.pouso_names[ri]) and ok
 	if not camped:
 		day.hour = 12.0
 		day.apply()
@@ -1986,11 +2856,13 @@ func _test_mule() -> bool:
 		await get_tree().physics_frame
 	_whistle_mule()
 	var came := false
-	for f in 720:
+	for f in 1500:
 		await get_tree().physics_frame
 		if montaria.estado == "parada" and montaria.mule.global_position.distance_to(player.global_position) < 4.0:
 			came = true
 			break
+	if not came:
+		print("    mula: estado=%s dist=%.1f pos=%s jogador=%s" % [montaria.estado, montaria.mule.global_position.distance_to(player.global_position), montaria.mule.global_position, player.global_position])
 	ok = _check(came, "assobio [R]: a mula vem até o jogador") and ok
 	# Salva montado e recarrega.
 	_look_from(player.global_position, montaria.body_point())
@@ -2097,6 +2969,66 @@ func _run_shot() -> void:
 		var chs := _challenge_spec(si)
 		ui.show_story("Acampamento %d de %d" % [si + 1, sites.size()], str(c.get("title", "")), str(c.get("narration", "")), str(chs.get("title", "")), str(chs.get("instruction", "")))
 		ui.story.visible = true
+	dangers_on = _args.has("perigo")
+	if _args.has("bicho"):
+		# --bicho=garca|curucaca|queroquero|ninho|jararaca|marimbondo|vigia [--dist=m] [--n=i]
+		var kind := str(_args["bicho"])
+		var nth := int(_args.get("n", "0"))
+		var tgt := Vector3.INF
+		var look_h := 0.5
+		var list: Array[Vector3] = []
+		match kind:
+			"jararaca":
+				for c in perigos.cobras:
+					list.append((c["n"] as Node3D).global_position)
+				look_h = 0.1
+			"marimbondo":
+				for w in perigos.ninhos:
+					list.append((w["home"] as Vector3))
+				look_h = 1.8
+			"vigia":
+				for v in perigos.vigias:
+					list.append((v["n"] as Node3D).global_position)
+				look_h = 1.3
+			"ninho":
+				list.append_array(fauna.nests)
+				look_h = 0.0
+			_:
+				for b in fauna.birds:
+					if b["kind"] == kind:
+						list.append((b["n"] as Node3D).global_position)
+				look_h = 0.9 if kind == "garca" else (0.5 if kind == "curucaca" else 0.3)
+		if list.size() > 0:
+			tgt = list[nth % list.size()]
+			var dist := float(_args.get("dist", "4"))
+			var ang := float(_args.get("ang", "0.6"))
+			var cp := tgt + Vector3(cos(ang), 0, sin(ang)) * dist
+			if kind == "vigia":
+				var cvs := _clear_vigia(dist)
+				if not cvs.is_empty():
+					cp = cvs["pos"]
+					tgt = (cvs["v"]["n"] as Node3D).global_position
+			cp.y = world.height_at(cp.x, cp.z)
+			if fauna:
+				fauna.set_process(false)   # parados para a foto
+			player.global_position = cp
+			_look_from(cp, tgt + Vector3(0, look_h, 0))
+			if kind == "vigia":
+				perigos.set_process(false)
+	if _args.has("hud"):
+		vida = int(_args["hud"])
+		ui.set_vida(vida, VIDA_MAX)
+		ui.set_detect(0.6)
+	if _args.has("cheio"):
+		enchente.force("cheio")
+		_on_flood_changed("cheio")
+	if _args.has("rancho"):
+		# Da trilha, olhando o rancho i (--dist, --side para afastar/virar).
+		var r := ranchos[int(_args["rancho"])]
+		var cp := r.global_transform * Vector3(float(_args.get("side", "-6")), 0, -float(_args.get("dist", "16")))
+		cp.y = world.height_at(cp.x, cp.z)
+		player.global_position = cp
+		_look_from(cp, r.global_transform * Vector3(0, 1.5, 4.0))
 	if _args.has("carta"):
 		_show_letter()
 		ui.story.visible = true

@@ -477,6 +477,29 @@ static func marco_trilha(n: int) -> Node3D:
 	return root
 
 
+## Marca de facão: mourão fino com um X talhado (madeira clara aparecendo).
+## Só é vista de perto: é o rastro que leva da trilha até o esconderijo.
+const MARCA_RANGE := 22.0
+
+static func marca_facao(seed_value: int) -> Node3D:
+	var b := MeshBuf.new()
+	var bark := Color(0.32, 0.23, 0.15)
+	var cut := Color(0.86, 0.74, 0.52)
+	var lean := Basis(Vector3.FORWARD, sin(seed_value * 1.7) * 0.12)
+	box(b, Vector3(0, 0.55, 0), Vector3(0.08, 0.62, 0.08), bark, lean)
+	for sd in [1.0, -1.0]:
+		box(b, lean * Vector3(0, 0.82, 0.085), Vector3(0.012, 0.13, 0.012), cut, lean * Basis(Vector3.BACK, 0.75 * sd))
+		box(b, lean * Vector3(0, 0.82, -0.085), Vector3(0.012, 0.13, 0.012), cut, lean * Basis(Vector3.BACK, 0.75 * sd))
+	# Galho quebrado caído ao pé.
+	box(b, Vector3(0.25, 0.04, 0.1), Vector3(0.28, 0.025, 0.025), bark.darkened(0.2), Basis(Vector3.UP, seed_value * 0.9))
+	var n := _node(b)
+	var mi := n.get_child(0) as MeshInstance3D
+	mi.visibility_range_end = MARCA_RANGE
+	mi.visibility_range_end_margin = 4.0
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	return n
+
+
 static func caixote() -> Node3D:
 	var b := MeshBuf.new()
 	box(b, Vector3(0, 0.2, 0), Vector3(0.3, 0.2, 0.22), Color(0.45, 0.33, 0.2))

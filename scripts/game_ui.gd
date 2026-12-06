@@ -57,6 +57,11 @@ var objective: PanelContainer
 var gaze: GazeRing
 var gaze_label: Label
 var voice_check: CheckButton
+var hearts: Array[Label] = []
+var hurt_flash: ColorRect
+var poison_tint: ColorRect
+var eye_label: Label
+var journal_caderno: Label
 
 var _toast_tw: Tween
 var _story_labels := {}
@@ -208,7 +213,7 @@ func _build_title() -> void:
 	title.add_child(box)
 	box.add_child(_label("CAMINHO", 96, INK, HORIZONTAL_ALIGNMENT_LEFT))
 	box.add_child(_label("DAS TROPAS", 96, ACCENT, HORIZONTAL_ALIGNMENT_LEFT))
-	var sub := _label("Campos Gerais, 1871. Um velho tropeiro desapareceu na trilha.\nO diário dele está escondido nos pousos, e você não é o único atrás dele.", 24, Color(0.85, 0.8, 0.7), HORIZONTAL_ALIGNMENT_LEFT)
+	var sub := _label("Caminho de Viamão, 1871. O bando do Corvo levou o velho tropeiro Joaquim.\nAs páginas do diário dele estão escondidas nas tocas do bando, no meio da mata.", 24, Color(0.85, 0.8, 0.7), HORIZONTAL_ALIGNMENT_LEFT)
 	box.add_child(sub)
 	var sp := Control.new()
 	sp.custom_minimum_size = Vector2(0, 40)
@@ -219,7 +224,7 @@ func _build_title() -> void:
 	restart_btn.visible = false
 	restart_btn.pressed.connect(func() -> void: restart_pressed.emit())
 	box.add_child(restart_btn)
-	var keys := _label("WASD  andar      Shift  correr      Espaço  pular      E  interagir\nF  lanterna      R  assobiar para a mula      Tab  diário e pista      Esc  pausa", 18, Color(0.75, 0.7, 0.62), HORIZONTAL_ALIGNMENT_LEFT)
+	var keys := _label("WASD  andar      Shift  correr      Espaço  pular      C  agachar      E  interagir\nF  lanterna      R  assobiar para a mula      Tab  diário e pista      Esc  pausa", 18, Color(0.75, 0.7, 0.62), HORIZONTAL_ALIGNMENT_LEFT)
 	keys.position = Vector2(110, 0)
 	keys.anchor_top = 1.0
 	keys.anchor_bottom = 1.0
@@ -312,6 +317,46 @@ func _build_hud() -> void:
 	objective.visible = false
 	hud.add_child(objective)
 
+	# Vida: corações no canto, abaixo do contador.
+	var hb := HBoxContainer.new()
+	hb.anchor_left = 1.0
+	hb.anchor_right = 1.0
+	hb.offset_left = -360
+	hb.offset_right = -30
+	hb.offset_top = 62
+	hb.alignment = BoxContainer.ALIGNMENT_END
+	hb.add_theme_constant_override("separation", 4)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(hb)
+	for k in 5:
+		var h := _label("♥", 30, Color(0.85, 0.15, 0.12))
+		h.add_theme_constant_override("outline_size", 6)
+		h.add_theme_color_override("font_outline_color", Color(0.1, 0.03, 0.02, 0.8))
+		hb.add_child(h)
+		hearts.append(h)
+	# Olho do vigia: aparece quando alguém do bando desconfia do jogador.
+	eye_label = _label("", 24, Color(1.0, 0.85, 0.3))
+	eye_label.anchor_left = 0.5
+	eye_label.anchor_right = 0.5
+	eye_label.offset_left = -300
+	eye_label.offset_right = 300
+	eye_label.offset_top = 80
+	eye_label.add_theme_constant_override("outline_size", 8)
+	eye_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	hud.add_child(eye_label)
+	poison_tint = ColorRect.new()
+	poison_tint.color = Color(0.25, 0.45, 0.1, 0.0)
+	poison_tint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	poison_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(poison_tint)
+	hud.move_child(poison_tint, 0)
+	hurt_flash = ColorRect.new()
+	hurt_flash.color = Color(0.75, 0.05, 0.02, 0.0)
+	hurt_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hurt_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(hurt_flash)
+	hud.move_child(hurt_flash, 1)
+
 	gaze = GazeRing.new()
 	gaze.set_anchors_preset(Control.PRESET_FULL_RECT)
 	gaze.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -332,6 +377,30 @@ func set_objective(title_text: String, lines: Array[String]) -> void:
 	objective.visible = title_text != ""
 	_obj_title.text = title_text
 	_obj_lines.text = "\n".join(PackedStringArray(lines))
+
+
+func set_vida(v: int, max_v: int) -> void:
+	for k in hearts.size():
+		hearts[k].visible = k < max_v
+		hearts[k].modulate = Color(1, 1, 1, 1) if k < v else Color(0.35, 0.3, 0.3, 0.55)
+
+
+func flash_hurt() -> void:
+	hurt_flash.color.a = 0.45
+	create_tween().tween_property(hurt_flash, "color:a", 0.0, 0.7)
+
+
+func set_poison(a: float) -> void:
+	poison_tint.color.a = a
+
+
+## Desconfiança do vigia mais atento (0..1).
+func set_detect(m: float) -> void:
+	if m < 0.08:
+		eye_label.text = ""
+		return
+	eye_label.text = "👁  " + ("Um vigia do Corvo está olhando para cá!" if m > 0.35 else "Cuidado: um vigia por perto...")
+	eye_label.modulate = Color(1.0, lerpf(0.9, 0.2, m), lerpf(0.4, 0.1, m), clampf(m * 2.5, 0.3, 1.0))
 
 
 func set_gaze(label_text: String, progress: float) -> void:
@@ -406,6 +475,10 @@ func _build_journal() -> void:
 	journal_clue.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	journal_clue.custom_minimum_size = Vector2(1240, 0)
 	box.add_child(journal_clue)
+	journal_caderno = _label("", 19, Color(0.82, 0.9, 0.75))
+	journal_caderno.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	journal_caderno.custom_minimum_size = Vector2(1240, 0)
+	box.add_child(journal_caderno)
 	journal_grid = GridContainer.new()
 	journal_grid.columns = 5
 	journal_grid.add_theme_constant_override("h_separation", 16)
@@ -416,9 +489,11 @@ func _build_journal() -> void:
 	box.add_child(_label("Clique numa obra para vê-la de novo.   [Tab] ou [Esc] para fechar", 17, Color(0.7, 0.65, 0.55)))
 
 
-func fill_journal(obras: Array, textures: Array, collected: Array[bool], badges: Array[String] = [], clue: String = "") -> void:
+func fill_journal(obras: Array, textures: Array, collected: Array[bool], badges: Array[String] = [], clue: String = "", caderno: String = "") -> void:
 	journal_clue.text = clue
 	journal_clue.visible = clue != ""
+	journal_caderno.text = caderno
+	journal_caderno.visible = caderno != ""
 	var row := PackedStringArray()
 	for b in badges:
 		row.append(b if b != "" else "○")

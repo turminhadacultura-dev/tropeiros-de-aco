@@ -13,6 +13,9 @@ const EYE_RIDE := 2.4
 const RIDE_WALK := 6.5
 const RIDE_RUN := 11.0
 const RIDE_TURN := 1.9
+## Agachado: olhos baixos e passo lento (para passar sem ser visto).
+const EYE_CROUCH := 0.95
+const CROUCH := 2.0
 
 var enabled := false
 var mouse_sens := 0.0022
@@ -23,6 +26,10 @@ var lantern: SpotLight3D
 var steps: Dictionary = {}
 
 var riding := false
+var crouching := false
+## Multiplica a velocidade (o veneno da jararaca deixa o passo lento).
+var speed_mult := 1.0
+var _running := false
 var _eye := EYE
 var _body_col: CollisionShape3D
 var _lantern_on := false
@@ -87,6 +94,7 @@ func set_lantern(on: bool) -> void:
 
 func set_riding(on: bool) -> void:
 	riding = on
+	crouching = false
 	_body_col.disabled = not on
 	var tw := create_tween()
 	tw.tween_property(self, "_eye", EYE_RIDE if on else EYE, 0.35).set_trans(Tween.TRANS_SINE)
@@ -94,6 +102,29 @@ func set_riding(on: bool) -> void:
 
 func lantern_on() -> bool:
 	return _lantern_on
+
+
+func set_crouching(on: bool) -> void:
+	if on == crouching:
+		return
+	crouching = on and not riding
+	var tw := create_tween()
+	var target := EYE_RIDE if riding else (EYE_CROUCH if crouching else EYE)
+	tw.tween_property(self, "_eye", target, 0.22).set_trans(Tween.TRANS_SINE)
+
+
+## Correndo de verdade (Shift e andando, de pé).
+func is_running() -> bool:
+	return _running and Vector2(velocity.x, velocity.z).length() > 5.0
+
+
+## Quanto o jogador chama atenção: agachado 0,55; correndo ou montado, mais.
+func noise_mult() -> float:
+	if riding:
+		return 1.4
+	if crouching:
+		return 0.55
+	return 1.5 if is_running() else 1.0
 
 
 func forward() -> Vector3:
@@ -118,8 +149,15 @@ func _physics_process(delta: float) -> void:
 	if enabled:
 		input = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		running = Input.is_action_pressed("sprint")
+		if Input.is_action_just_pressed("crouch") and not riding:
+			set_crouching(not crouching)
 		if Input.is_action_just_pressed("jump") and is_on_floor() and not riding:
-			velocity.y = JUMP
+			if crouching:
+				set_crouching(false)
+			else:
+				velocity.y = JUMP
+		if running and crouching and input.length() > 0.1:
+			set_crouching(false)
 
 	var in_water := world != null and global_position.y < world.water_level - 0.15
 	var speed := RUN if running else WALK
@@ -130,8 +168,12 @@ func _physics_process(delta: float) -> void:
 		speed = RIDE_RUN if running else RIDE_WALK
 		if input.y > 0.0:
 			input.y *= 0.35
+	if crouching and not riding:
+		speed = CROUCH
 	if in_water:
 		speed *= 0.8 if riding else 0.55
+	speed *= speed_mult
+	_running = running and input.length() > 0.1 and not crouching
 	var dir := (transform.basis * Vector3(input.x, 0.0, input.y))
 	dir.y = 0.0
 	dir = dir.normalized() * minf(input.length(), 1.0)

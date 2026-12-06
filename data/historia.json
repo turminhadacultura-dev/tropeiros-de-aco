@@ -4,44 +4,44 @@
   "target_age": "12+",
   "carta": {
     "titulo": "Uma carta sem remetente",
-    "texto": "Campos Gerais, outono de 1871.\n\nSe esta carta chegou até você, é porque eu não consegui voltar. Sou eu, Joaquim, o velho tropeiro que te ensinou a ler o caminho.\n\nCarrego uma coisa que muita gente quer, e o bando do Corvo está na minha cola. Antes que me alcançassem, escondi as páginas do meu diário nos pousos desta trilha, junto com os quadros que pintei da viagem. Cada página diz onde está a próxima.\n\nOs marcos de pedra da beira da trilha contam o caminho de cem em cem metros. Use-os. E desconfie de fita vermelha: os homens do Corvo andam amarrando fitas falsas para enganar quem vem atrás de mim.\n\n{pista}"
+    "texto": "Caminho de Viamão, outono de 1871.\n\nSe esta carta chegou até você, é porque eu não voltei. Sou eu, Joaquim, o velho tropeiro que te ensinou a ler o caminho.\n\nO bando do Corvo está na minha cola. Eles se escondem em tocas no meio da mata, longe da estrada, e mudam de toca toda noite. Se me pegarem, vou deixar em cada toca uma página deste diário e uma das pinturas que fiz da viagem. Cada página vai dizer onde fica a toca seguinte.\n\nOs marcos de pedra da beira do caminho contam a estrada de cem em cem metros. Use-os. O bando marca a entrada das tocas com fita vermelha e o caminho com marcas de facão, mas também amarra fitas falsas para enganar quem vem atrás. Só a pista certa separa uma da outra.\n\n{pista}"
   },
   "acampamentos": [
     {
       "id": 1,
-      "title": "A Partida",
-      "narration": "O pouso está revirado. Cangalhas tombadas, cinza espalhada com o pé, tudo fora do lugar. Alguém chegou aqui antes de você, e procurava alguma coisa. Mas o quadro no cavalete continua coberto: quem revirou o pouso não sabia o que estava procurando.",
+      "title": "A Primeira Toca",
+      "narration": "No meio do mato fechado, uma clareira que ninguém da estrada enxerga. Cinza ainda morna, cangalhas tombadas, uma barraca remendada: é uma toca do bando do Corvo, deixada às pressas. E no cavalete, coberto por um pano, um quadro que bandido nenhum pintaria.",
       "challenge": {
         "title": "Rastro do Saque",
-        "instruction": "Os equipamentos do Joaquim foram jogados no mato. Recupere a sela, a ferradura e o saco de mantimentos. Sem eles, ninguém atravessa os Campos Gerais.",
+        "instruction": "O bando revirou as coisas do Joaquim e largou o que não quis no mato. Recupere a sela, a ferradura e o saco de mantimentos.",
         "type": "find_objects",
         "required_items": ["sela", "ferradura", "saco_de_mantimentos"],
         "required_count": 3
       },
-      "completion_text": "Tudo recuperado. A sela tem as iniciais J.A. gravadas no couro: é mesmo do Joaquim. Ele passou por aqui, e não faz muito tempo.",
+      "completion_text": "A sela tem as iniciais J.A. gravadas no couro: é mesmo do Joaquim. Ele esteve aqui, preso, e não faz muito tempo.",
       "reward": {
         "badge": {"id": "arrieiro", "title": "Arrieiro", "icon": "🏇"},
         "educational_page": {
-          "title": "O que viajava no lombo das mulas",
-          "text": "Nos séculos XVIII e XIX, as tropas levavam do Sul até a Feira de Sorocaba (SP) mulas, gado, charque, couro e erva-mate, e traziam de volta sal, tecidos, ferramentas e notícias. O arrieiro cuidava da carga: um lombo mal arrumado machucava a mula e podia perder a mercadoria no caminho."
+          "title": "O Caminho de Viamão",
+          "text": "Aberto na década de 1730, o Caminho de Viamão ligava os campos de Viamão, no Rio Grande do Sul, à feira de animais de Sorocaba, em São Paulo. As tropas levavam meses para percorrê-lo, conduzindo mulas e gado e carregando charque, couro e erva-mate. Ao longo dele nasceram dezenas de vilas, como Lages, Lapa e Castro."
         }
       },
       "diario": {
         "titulo": "Diário de Joaquim, página 1",
-        "texto": "Primeiro dia longe da tropa. Deixei os animais com o Seu Bento e segui sozinho, que assim faço menos barulho. Na descida da coxilha ouvi cascos atrás de mim. Pode ser ninguém. Pode ser o Corvo.\n\n{pista}"
+        "texto": "Me pegaram na descida da coxilha. São quatro, e o chefe usa poncho preto: o Corvo. Querem que eu leve eles até as tropas que carregam dinheiro da feira. Escrevo escondido, à luz da brasa. Ouvi eles falando da próxima toca.\n\n{pista}"
       }
     },
     {
       "id": 2,
       "title": "Terra Vermelha",
-      "narration": "O chão aqui é vermelho como tijolo, e guarda tudo o que passa por cima dele. Na trilha, perto da entrada deste pouso, há marcas frescas de bota com cravos de ferro. Não são marcas de tropeiro.",
+      "narration": "Outra toca, mais funda na mata. O chão aqui é vermelho como tijolo e guarda tudo o que passa por cima dele. Lá na trilha, perto de onde o bando entrou no mato, ficaram marcas frescas de bota com cravos de ferro.",
       "challenge": {
         "title": "Rastro de Bota",
-        "instruction": "Encontre as 5 pegadas de bota ferrada na trilha, perto da entrada do pouso. Elas mostram quantos são e para onde foram.",
+        "instruction": "Volte à trilha, perto da entrada desta toca, e encontre as 5 pegadas de bota ferrada. Elas mostram quantos são e para onde foram.",
         "type": "find_tracks",
         "required_count": 5
       },
-      "completion_text": "As pegadas não combinam entre si: são pelo menos dois homens, e um deles arrasta o pé. Seguiam para o norte, o mesmo rumo do Joaquim.",
+      "completion_text": "As pegadas não combinam entre si: são pelo menos dois homens, e um deles arrasta o pé. Entre elas, marcas menores e desencontradas: alguém sendo puxado. O Joaquim.",
       "reward": {
         "badge": {"id": "rastreador", "title": "Rastreador", "icon": "👣"},
         "educational_page": {
@@ -51,44 +51,44 @@
       },
       "diario": {
         "titulo": "Diário de Joaquim, página 2",
-        "texto": "Achei rastro de bota ferrada perto do meu pouso. São eles. Vou apertar o passo até o riacho: água corrente apaga cheiro e pegada.\n\n{pista}"
+        "texto": "Andamos de noite, longe da estrada. O Corvo não usa o caminho dos tropeiros: corta pela mata e marca as árvores com o facão para os homens dele não se perderem. Amanhã vamos para perto do Iapó.\n\n{pista}"
       }
     },
     {
       "id": 3,
-      "title": "O Riacho",
-      "narration": "O barulho da água cobre todos os outros: bom lugar para se esconder, ruim para perceber quem chega. O Joaquim dizia que um riacho conta como está a própria saúde para quem sabe olhar, e que água boa de beber é onde a bicharada também está.",
+      "title": "Rio Acima",
+      "narration": "A toca fica rio acima, escondida pelo barulho do Iapó. Bom lugar para se esconder, ruim para perceber quem chega. O Joaquim dizia que um rio conta como está a própria saúde para quem sabe olhar.",
       "challenge": {
         "title": "Água Boa",
-        "instruction": "Confirme se a água é boa: encontre o sapo na margem, a libélula e o peixe no riacho.",
+        "instruction": "Confirme se a água é boa: encontre o sapo na margem, a libélula e o peixe no rio.",
         "type": "find_animals",
         "required_animals": ["sapo", "libelula", "peixe"]
       },
-      "completion_text": "Sapo, libélula e peixe: a água é limpa. Os tropeiros que pousam rio abaixo ficaram sabendo que você procura o Joaquim, e mandaram ajuda para a busca.",
+      "completion_text": "Sapo, libélula e peixe: a água é limpa. Os tropeiros que pousam em Santana do Iapó ficaram sabendo que você procura o Joaquim, e mandaram ajuda para a busca.",
       "reward": {
         "badge": {"id": "guardiao_aguas", "title": "Guardião das Águas", "icon": "💧"},
         "educational_page": {
-          "title": "Bichos que medem a saúde da água",
-          "text": "Sapos respiram também pela pele, e as larvas de libélula vivem dentro da água: são os primeiros a sumir quando ela é poluída. Por isso a presença deles indica um riacho saudável. Os tropeiros não conheciam a palavra 'bioindicador', mas usavam a ideia todos os dias."
+          "title": "Santana do Iapó",
+          "text": "Na beira do rio Iapó havia um pouso de tropeiros, parada certa no Caminho de Viamão. No século XVIII o lugar virou a freguesia de Sant'Ana do Iapó, que deu origem à cidade de Castro, no Paraná. Quando o rio enchia, as tropas tinham de esperar a água baixar, e o pouso se enchia de gente."
         }
       },
       "diario": {
         "titulo": "Diário de Joaquim, página 3",
-        "texto": "Atravessei o vau com água pela cintura. A mula do Seu Bento teria passado sem molhar a carga. Se alguém lhe emprestar uma, monte nela: daqui para a frente o caminho é comprido.\n\n{pista}"
+        "texto": "O Iapó encheu de madrugada e o bando ficou preso deste lado, furioso. Vi as tropas paradas lá embaixo, em Santana, esperando. O Corvo olhava para elas como quem conta dinheiro. Quando a água baixar, atravessamos.\n\n{pista}"
       }
     },
     {
       "id": 4,
       "title": "As Araucárias",
-      "narration": "As araucárias aqui passam dos trinta metros. Lá em cima, gralhas-azuis brigam pelas pinhas; aqui embaixo, o chão está coberto de pinhões. O Joaquim dizia que tropeiro sem comida atravessa a mata com o que ela der.",
+      "narration": "As araucárias aqui passam dos trinta metros, e a toca fica entre as raízes delas. Lá em cima, gralhas-azuis brigam pelas pinhas; aqui embaixo, o chão está coberto de pinhões.",
       "challenge": {
         "title": "Comida da Mata",
-        "instruction": "Os mantimentos do pouso foram levados. Junte 5 pinhões para aguentar o resto da viagem.",
+        "instruction": "Os mantimentos acabaram e a próxima toca é longe. Junte 5 pinhões para aguentar a busca.",
         "type": "collect_items",
         "item": "pinhao",
         "required_count": 5
       },
-      "completion_text": "Cinco pinhões dão para chegar ao próximo pouso. Assados na brasa, rendem mais do que parece.",
+      "completion_text": "Cinco pinhões dão para chegar à próxima toca. Assados na brasa, rendem mais do que parece.",
       "reward": {
         "badge": {"id": "guardiao_araucarias", "title": "Guardião das Araucárias", "icon": "🌲"},
         "educational_page": {
@@ -98,20 +98,20 @@
       },
       "diario": {
         "titulo": "Diário de Joaquim, página 4",
-        "texto": "Comi pinhão assado e dormi pouco. Alguém acendeu fogo do outro lado do vale, e não era tropeiro: tropeiro não esconde a fogueira. Amanhã sigo olhando o Sol.\n\n{pista}"
+        "texto": "Eles me dão pinhão e água, e só. Um dos homens, o mais novo, me olha com pena. Acho que não está aqui porque quer. Amanhã a toca é mais longe ainda da estrada.\n\n{pista}"
       }
     },
     {
       "id": 5,
       "title": "O Entardecer",
-      "narration": "O Sol desce atrás das coxilhas e a mata muda de cor. Sem bússola, o Joaquim se orientava pelo céu: o Sol nasce do lado do nascente e se põe do lado do poente, e é ele que diz para onde fica cada coisa.",
+      "narration": "O Sol desce atrás das coxilhas e a mata muda de cor. Nesta toca o bando ficou pouco: só o bastante para esperar escurecer. Sem bússola, o Joaquim se orientava pelo céu.",
       "challenge": {
         "title": "Ler o Céu",
         "instruction": "Observe com atenção uma nuvem, o Sol e a araucária gigante: os três pontos que o Joaquim usava para se orientar daqui.",
         "type": "observe_objects",
         "required_targets": ["nuvem", "sol", "araucaria_gigante"]
       },
-      "completion_text": "De frente para o Sol que se põe, você está olhando para o oeste. O norte, para onde segue a trilha, fica à sua direita. Agora você não precisa que ninguém lhe diga o rumo.",
+      "completion_text": "De frente para o Sol que se põe, você está olhando para o oeste. O norte, rumo a Sorocaba, fica à sua direita. Agora você não precisa que ninguém lhe diga o rumo.",
       "reward": {
         "badge": {"id": "observador_ceu", "title": "Observador do Céu", "icon": "☀️"},
         "educational_page": {
@@ -121,20 +121,20 @@
       },
       "diario": {
         "titulo": "Diário de Joaquim, página 5",
-        "texto": "Vi o bando de longe, na luz do fim de tarde: quatro cavaleiros. O da frente usa poncho preto. É o Corvo. Saí da trilha e só voltei para ela quando escureceu.\n\n{pista}"
+        "texto": "O Corvo quer que eu diga em que pouso dormem as tropas que voltam da feira com dinheiro. Menti: falei Jaguariaíva. Ganho tempo. Que alguém leia isto antes que ele descubra.\n\n{pista}"
       }
     },
     {
       "id": 6,
       "title": "A Fogueira",
-      "narration": "Fogueira apagada, mas a cinza ainda está morna. Alguém pousou aqui ontem à noite e saiu com pressa, deixando para trás coisas que nenhum tropeiro deixa.",
+      "narration": "Fogueira apagada, mas a cinza ainda está morna. O bando saiu daqui com pressa, deixando para trás coisas que nenhum tropeiro deixa.",
       "challenge": {
         "title": "Objetos Esquecidos",
-        "instruction": "Encontre a cuia, o lampião e a panela. Descubra quem esteve aqui.",
+        "instruction": "Encontre a cuia, o lampião e a panela. Descubra o que aconteceu aqui.",
         "type": "find_objects",
         "required_items": ["cuia", "lampiao", "panela"]
       },
-      "completion_text": "A cuia tem as iniciais J.A., mas o lampião e a panela não são dele. O Joaquim dividiu o fogo com alguém. Amigo ou inimigo?",
+      "completion_text": "A cuia tem as iniciais J.A., e dentro dela, enrolado, um pedaço de pano vermelho: o Joaquim está deixando sinais de propósito.",
       "reward": {
         "badge": {"id": "contador_historias", "title": "Contador de Histórias", "icon": "🔥"},
         "story_unlock": {
@@ -144,13 +144,13 @@
       },
       "diario": {
         "titulo": "Diário de Joaquim, página 6",
-        "texto": "Dividi o fogo com um viajante que se dizia mascate. Fazia perguntas demais. Saí antes de clarear e deixei a panela dele para trás, junto com a minha pressa.\n\n{pista}"
+        "texto": "O moço que tem pena de mim me deixou ficar com a minha cuia. Escondi nela um pedaço da fita deles. Se alguém está seguindo, vai entender: estou vivo.\n\n{pista}"
       }
     },
     {
       "id": 7,
       "title": "Mata Fechada",
-      "narration": "A mata fecha e o caminho estreita. Tropeiro experiente anda com os ouvidos antes dos olhos: quando os grilos e os pássaros se calam de repente, é porque tem alguém, ou alguma coisa, por perto.",
+      "narration": "A mata fecha e a toca fica numa grota escura. Tropeiro experiente anda com os ouvidos antes dos olhos: quando os grilos e os pássaros se calam de repente, é porque tem alguém por perto.",
       "challenge": {
         "title": "Ouvido de Tropeiro",
         "instruction": "Fique quieto e localize os três sons da mata: o vento, o grilo e a gralha-azul.",
@@ -168,13 +168,13 @@
       },
       "diario": {
         "titulo": "Diário de Joaquim, página 7",
-        "texto": "Hoje a mata calou de repente, no meio da tarde. Fiquei parado atrás de uma araucária até os grilos voltarem. Três cavaleiros passaram pela trilha, a poucos metros. Não me viram.\n\n{pista}"
+        "texto": "Passou uma tropa pela estrada, perto daqui. Eu ouvia o cincerro da madrinha. O Corvo tapou a minha boca até ela ir embora. Faltam poucas tocas até a dele.\n\n{pista}"
       }
     },
     {
       "id": 8,
       "title": "Sinais de Pedra",
-      "narration": "Pilhas de pedra perto do pouso. Para quem não sabe, são só pedras. Para quem sabe, são mensagens: alguém marcou este trecho para quem viesse depois.",
+      "narration": "Pilhas de pedra em volta da toca. Para quem não sabe, são só pedras. Para quem sabe, são mensagens: o bando marca assim o caminho para a toca do chefe.",
       "challenge": {
         "title": "Sinais de Pedra",
         "instruction": "Encontre as duas pilhas de pedra e o marco antigo. Juntos, eles mostram o rumo.",
@@ -185,19 +185,19 @@
       "reward": {
         "badge": {"id": "mestre_trilha", "title": "Mestre da Trilha", "icon": "🧭"},
         "educational_page": {
-          "title": "Montes de pedra",
+          "title": "Marcos e montes de pedra",
           "text": "Viajantes do mundo todo empilharam pedras para marcar caminhos em campo aberto, onde a trilha some no capim. No Brasil, marcos de pedra também mostravam divisas de terras e distâncias nas estradas. Desde 1862 o país adotava o sistema métrico, e as distâncias passaram a ser contadas em metros e quilômetros."
         }
       },
       "diario": {
         "titulo": "Diário de Joaquim, página 8",
-        "texto": "Deixei recado no marco antigo, caso alguém da tropa venha atrás de mim. Se foi você quem leu: o Iapó está perto. Ande de noite. Olhe para o céu do sul.\n\n{pista}"
+        "texto": "Riscando no marco antigo, quase me pegaram. Se foi você quem leu: a toca do Corvo está perto, e ele já desconfia da minha mentira. Vá de noite. Olhe o céu do sul.\n\n{pista}"
       }
     },
     {
       "id": 9,
       "title": "A Noite Chegou",
-      "narration": "A noite nos Campos Gerais é escura de verdade. Quando a lua some, só as estrelas mostram o caminho, e o Joaquim conhecia o céu do sul como a palma da mão. No capim, os vaga-lumes piscam como se respondessem às estrelas.",
+      "narration": "A noite nos Campos Gerais é escura de verdade. Quando a lua some, só as estrelas mostram o caminho. No capim em volta desta toca, os vaga-lumes piscam como se respondessem às estrelas.",
       "challenge": {
         "title": "O Céu do Sul",
         "instruction": "Encontre a Lua e o Cruzeiro do Sul no céu e junte 5 vaga-lumes. Com o Cruzeiro você descobre onde fica o sul, mesmo sem bússola.",
@@ -205,7 +205,7 @@
         "required_targets": ["lua", "cruzeiro_do_sul"],
         "required_fireflies": 5
       },
-      "completion_text": "Com o Cruzeiro do Sul às suas costas, o Iapó fica bem à frente. Última etapa.",
+      "completion_text": "Com o Cruzeiro do Sul às suas costas, você está de frente para o norte, rumo a Sorocaba. A toca do Corvo é a próxima.",
       "reward": {
         "badge": {"id": "explorador_estrelas", "title": "Explorador das Estrelas", "icon": "⭐"},
         "educational_page": {
@@ -215,33 +215,33 @@
       },
       "diario": {
         "titulo": "Diário de Joaquim, página 9",
-        "texto": "Última página. O Corvo me espera no Pouso do Iapó, porque sabe que é para lá que eu vou. Escondi a última pintura ali mesmo, debaixo do nariz dele. Quem juntar todas as páginas vai entender o que eu carrego.\n\n{pista}"
+        "texto": "Última página. Amanhã o Corvo me leva para a toca dele, a mais funda de todas. Escondi lá a última pintura. Quem juntar todas as páginas vai entender o que eu carrego, e por que não posso deixar o Corvo ficar com isso.\n\n{pista}"
       }
     },
     {
       "id": 10,
-      "title": "Pouso do Iapó",
-      "narration": "O Pouso do Iapó: fogueiras, ranchos, tropas chegando de todos os lados. Ninguém aqui tem cara de Corvo, e qualquer um pode ser ele. No cavalete, a última pintura do Joaquim espera, ainda coberta.",
+      "title": "A Toca do Corvo",
+      "narration": "A toca do Corvo: a mais escondida de todas, num buraco da mata onde nem a lua entra. Ninguém à vista, mas a brasa está quente. No cavalete, a última pintura do Joaquim espera, ainda coberta.",
       "challenge": {
         "title": "A Rota do Joaquim",
         "instruction": "Organize as pinturas na ordem da viagem. Só quem fez o caminho inteiro sabe a sequência certa, e é ela que revela o segredo.",
         "type": "sort_images",
         "required_order": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
       },
-      "completion_text": "Na ordem certa, as pinturas formam o mapa do caminho, de pouso em pouso: as aguadas, os vaus, os atalhos. Era isso que o Joaquim carregava. Quem tem esse mapa manda no caminho, e o Corvo queria usá-lo para emboscar as tropas.",
+      "completion_text": "Na ordem certa, as pinturas formam o mapa do Caminho de Viamão, de pouso em pouso: as aguadas, os vaus, os atalhos e onde as tropas dormem. Era isso que o Corvo queria: com esse mapa, ele saberia onde emboscar cada tropa.",
       "reward": {
         "badge": {"id": "tropeiro", "title": "Tropeiro", "icon": "🏆"},
         "educational_page": {
           "title": "Do pouso à cidade",
-          "text": "Muitas cidades do Paraná nasceram de pousos de tropeiros no Caminho do Viamão, aberto no século XVIII entre o Rio Grande do Sul e Sorocaba, em São Paulo. O Pouso do Iapó deu origem à cidade de Castro. Lapa, Palmeira e Ponta Grossa também cresceram em volta das paradas das tropas."
+          "text": "Muitas cidades do Paraná nasceram de pousos de tropeiros no Caminho de Viamão. O pouso do Iapó deu origem a Castro; Lapa, Palmeira, Ponta Grossa e Jaguariaíva também cresceram em volta das paradas das tropas. A feira de Sorocaba, destino do caminho, funcionou de 1733 até o fim do século XIX."
         },
         "certificate_unlock": true
       }
     }
   ],
   "final_completion": {
-    "title": "Tropeiro dos Campos Gerais",
-    "message": "Junto ao fogo, um velho de chapéu desabado levanta a cabeça e sorri. \"Sabia que você vinha. O Corvo cansou de esperar e foi embora ontem, achando que eu tinha ficado pelo caminho. As páginas e as pinturas agora são suas.\" O Corvo ainda anda por essas bandas. Mas agora quem conhece o caminho é você.",
+    "title": "Tropeiro do Caminho de Viamão",
+    "message": "Atrás da barraca, amarrado a uma araucária, um velho de chapéu desabado levanta a cabeça e sorri. \"Sabia que você vinha.\" Você corta as cordas. O Corvo saiu de madrugada rumo a Jaguariaíva, atrás da mentira do Joaquim, e ainda anda por essas bandas. Mas o mapa do caminho agora está com quem sabe usá-lo: com você.",
     "rewards": []
   }
 }

@@ -22,6 +22,9 @@ var bubble: Label3D
 var riding := false
 var sitting := false
 var name_tag := ""
+## Cores forçadas (alfa > 0): o bando do Corvo veste poncho e chapéu pretos.
+var poncho_override := Color(0, 0, 0, 0)
+var hat_override := Color(0, 0, 0, 0)
 
 var _move := 0.0
 var _t := 0.0
@@ -36,6 +39,10 @@ func build(seed_value: int) -> void:
 	var skin: Color = SKINS[_rng.randi() % SKINS.size()]
 	var poncho: Color = PONCHOS[_rng.randi() % PONCHOS.size()]
 	var hat: Color = HATS[_rng.randi() % HATS.size()]
+	if poncho_override.a > 0.0:
+		poncho = poncho_override
+	if hat_override.a > 0.0:
+		hat = hat_override
 	var pants := Color(0.4, 0.33, 0.22).darkened(_rng.randf_range(0.0, 0.3))
 	var boots := Color(0.16, 0.1, 0.06)
 	var scarf: Color = [Color(0.75, 0.2, 0.15), Color(0.85, 0.7, 0.3), Color(0.25, 0.35, 0.6)][_rng.randi() % 3]

@@ -10,7 +10,7 @@ O Godot vem do winget (`winget install GodotEngine.GodotEngine`). O console fica
 
 - Autoteste (sem janela): `godot_console --headless --path . -- --selftest` → precisa terminar em `RESULTADO: TUDO OK`.
 - Desempenho: `godot_console --path . -- --bench` → FPS médio e 1% pior percorrendo a trilha.
-  Referência (notebook RTX 3050, 1600×900): 68.7 médio / 52 no 1% pior, antes da etapa 6.
+  Referência (notebook RTX 3050, 1600×900): 68.7 médio / 52 no 1% pior antes da etapa 6; 68.5 / 52.5 depois dela.
 - Capturas: ver `LEIAME.md` (`--shot=...`). Rode com Start-Process e tempo limite; o pipe direto pode travar.
 - Antes de cada etapa grande: copiar o projeto (sem `.godot`) para `..\backups\etapaN-...`.
 
@@ -36,11 +36,33 @@ O Godot vem do winget (`winget install GodotEngine.GodotEngine`). O console fica
 Ver a seção "Etapa 6" no fim deste arquivo (atualizada a cada passo concluído).
 
 ## Etapa 6
-- [ ] backup etapa6
-- [ ] acampamentos fundos na mata + rastro de sinais até eles + fitas/sinais falsos
-- [ ] mais arbustos (medir FPS depois)
-- [ ] Caminho de Viamão: placas, nomes dos pousos, roteiro
-- [ ] ranchos de sapé e barro; tropas dormem neles
-- [ ] enchente do Iapó (ciclo, travessia bloqueada, tropeiros reunidos)
-- [ ] notícias dos tropeiros
-- [ ] autoteste + bench + LEIAME
+- [x] backup etapa6 (`backups\etapa6-antes-do-caminho-de-viamao`)
+- [x] esconderijos do bando 55–95 m mata adentro (`worldgen.gd gen_sites`), sem picada visível;
+      só brasa e nada visível além de 34 m até serem achados (`camp_site.gd set_found`)
+- [x] rastro de marcas de facão até cada esconderijo + rastros falsos saindo das fitas falsas (`main.gd _build_clues`)
+- [x] mais arbustos + anel de mato fechado em volta dos esconderijos (`vegetation.gd`)
+- [x] Caminho de Viamão: placas, 4 ranchos (`rancho.gd`, `POUSOS` em `main.gd`), roteiro novo (`data/historia.json`)
+- [x] tropas dormem nos ranchos (`caravan.gd _try_rancho`)
+- [x] enchente do Iapó (`enchente.gd`), tropas param antes do vau, rodas de tropeiros esperando (`npc/espera.gd`)
+- [x] notícias sempre; ficam mais certeiras com o tempo de busca (`main.gd _rumor`, `_update_search`)
+- [x] autoteste TUDO OK
+- [x] bench depois das mudanças (68.5 médio / 52.5 no 1% pior: sem perda), capturas conferidas, LEIAME
+
+## Etapa 7 (pedido: "mais interações, garça, curucaca, quero-quero, mais perigos")
+- [x] aves com comportamento (`fauna.gd`): garça foge para outra margem, bando de curucacas
+      levanta voo gritando, quero-quero defende o ninho com rasantes e bicadas
+- [x] perigos (`perigos.gd`): jararaca (bote + veneno lento), marimbondos (enxame persegue),
+      vigias do Corvo nas tocas 4–10 (cone de visão, moitas e troncos tapam, lanterna denuncia)
+- [x] vida (5 corações), desmaio → acorda no rancho mais perto; agachar [C]
+- [x] caderno de campo (olhar fixo anota 5 bichos) → conquista Naturalista 🪶
+- [x] autoteste TUDO OK; bench 64.2 / 50.1 (antes 68.5 / 52.5)
+- Atenção: na versão Android (`..\caminho-das-tropas-android`) falta um botão de toque para
+  "crouch" (agachar); o `sincronizar.py` de lá avisa.
+- Os testes desligam os perigos (`dangers_on = false`) e só os ligam no `_test_perigos`.
+- Se o bench der FPS muito baixo também no backup antigo, é a máquina (aconteceu no notebook
+  em 04/12/2026: 37 FPS até no código antigo; depois voltou a 64).
+
+## Próximas ideias (não pedidas ainda)
+- Testar jogando se achar as tocas e passar pelos vigias ficou difícil ou fácil demais
+  (`HIDDEN_RANGE` em `camp_site.gd`, `VIGIA_RANGE_*` em `perigos.gd`, distâncias em `gen_sites`).
+- Onça-parda à noite (a lanterna espanta), tatu, seriema, veado-campeiro.

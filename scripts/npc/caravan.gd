@@ -27,12 +27,12 @@ const FALAS_POUSO := [
 	"Ouviu a coruja? É noite calma.",
 	"Fogo de pouso esquenta o corpo e a prosa.",
 	"As mulas também precisam de um descanso.",
-	"Amanhã a gente chega mais perto do Pouso do Iapó.",
+	"Rancho de pouso é sagrado: aqui todo mundo divide o fogo.",
 ]
 
 const FALAS := [
 	"Ôôô, tropa! Devagar, que o caminho é comprido.",
-	"O Pouso do Iapó fica mais adiante, vivente.",
+	"Santana do Iapó fica logo ali, na beira do rio.",
 	"Cuidado no vau, que a água sobe ligeiro.",
 	"Essa madrinha conhece o caminho melhor do que eu.",
 	"Procurando o velho Joaquim? Você e mais um monte de gente.",
@@ -47,8 +47,17 @@ var hour := 17.0
 var night := 0.0
 var label := ""
 var base_speed := 1.15
-## Boatos sobre o Joaquim (dados pelo jogo; às vezes trazem parte da pista).
+## Notícias do caminho (dadas pelo jogo; às vezes trazem parte da pista).
 var rumor: Callable
+## Pousos (ranchos) do Caminho de Viamão: [{"cum", "pos": Vector3, "facing": Vector3}].
+## À noite a tropa segue até o próximo rancho e pousa lá.
+var ranchos: Array = []
+## Enchente do Iapó: com o rio cheio, a tropa para antes do vau e espera.
+var flood := false
+var ford_cum := -1.0
+const FORD_HOLD := 38.0
+const RANCHO_REACH := 32.0
+var holding := false
 
 var members: Array[Dictionary] = []
 var tropeiros: Array[Tropeiro] = []
@@ -260,8 +269,10 @@ func _physics_process(dt: float) -> void:
 		target = 0.0
 
 	# Avança a cenoura; nas pontas da trilha, descansa e inverte.
+	# Com o Iapó cheio, a cenoura não passa do ponto de espera antes do vau.
 	var c := _carrot(cs)
 	var guard := 0
+	holding = false
 	while lead_pos.distance_to(c) < LOOK and guard < 64:
 		guard += 1
 		var ncs := cs + dir * 0.5
@@ -269,8 +280,13 @@ func _physics_process(dt: float) -> void:
 			dir = -dir
 			rest = 14.0
 			break
+		if flood and _would_enter_ford(ncs):
+			holding = true
+			break
 		cs = ncs
 		c = _carrot(cs)
+	if holding and lead_pos.distance_to(c) < LOOK * 0.7:
+		target = 0.0
 
 	var to_c := c - lead_pos
 	var desired := atan2(-to_c.x, -to_c.y)
@@ -388,11 +404,13 @@ func _fala(k: int) -> String:
 		elif hour >= 12.0:
 			return "Boa tarde! Vai pro pouso também?" if k == 0 else "Boa tarde, moço!"
 		return "Bom dia! Tempo bom pra tropear."
-	if pouso_state == "acampado":
+	if pouso_state == "acampado" and (_rng.randf() < 0.35 or not rumor.is_valid()):
 		return FALAS_POUSO[_rng.randi() % FALAS_POUSO.size()]
-	if blocked:
+	if blocked and _rng.randf() < 0.3:
 		return "Arreda um pouquinho, que a tropa vai passar!"
-	if rumor.is_valid() and _rng.randf() < 0.45:
+	if holding:
+		return "O Iapó encheu. Daqui ninguém passa até a água baixar."
+	if rumor.is_valid():
 		return str(rumor.call())
 	return FALAS[_rng.randi() % FALAS.size()]
 
@@ -509,8 +527,12 @@ func _update_pouso(dt: float) -> void:
 					pouso.visible = false
 			_camp_retry -= dt
 			if not camped_tonight and night > CAMP_NIGHT and rest <= 0.0 and _camp_retry <= 0.0:
-				if not _try_camp():
+				# Pousa no rancho onde estiver; se não houver rancho pela frente,
+				# acampa na beira da trilha mesmo.
+				if not _try_rancho() and _next_rancho() < 0 and not _try_camp():
 					_camp_retry = 6.0
+				elif pouso_state == "":
+					_camp_retry = 1.0
 		"indo":
 			if speed < 0.1:
 				camp_blend = minf(camp_blend + dt / CAMP_BLEND, 1.0)
@@ -533,6 +555,39 @@ func _update_pouso(dt: float) -> void:
 	if _fire_light and _fire_light.light_energy > 0.01 and pouso_state == "acampado":
 		var t := Time.get_ticks_msec() * 0.001
 		_fire_light.light_energy = 1.6 * (0.85 + sin(t * 9.0) * 0.06 + sin(t * 23.0 + 1.3) * 0.05 + sin(t * 3.1) * 0.05)
+
+
+func _would_enter_ford(ncs: float) -> bool:
+	if ford_cum < 0.0:
+		return false
+	if dir > 0.0:
+		var a := ford_cum - FORD_HOLD
+		return cs <= a and ncs > a
+	var b := ford_cum + FORD_HOLD
+	return cs >= b and ncs < b
+
+
+## Índice do próximo rancho no sentido da viagem (ou -1).
+func _next_rancho() -> int:
+	var best := -1
+	var bd := INF
+	for i in ranchos.size():
+		var d := (float(ranchos[i]["cum"]) - cs) * dir
+		if d > -RANCHO_REACH and d < bd:
+			bd = d
+			best = i
+	return best
+
+
+## Chegou a um rancho: a tropa pousa no terreiro dele.
+func _try_rancho() -> bool:
+	var i := _next_rancho()
+	if i < 0 or absf(float(ranchos[i]["cum"]) - cs) > RANCHO_REACH:
+		return false
+	var p: Vector3 = ranchos[i]["pos"]
+	var away := -(ranchos[i]["facing"] as Vector3)
+	_start_camp(Vector2(p.x, p.z), atan2(-away.x, -away.z))
+	return true
 
 
 ## Procura um lugar plano, seco e aberto ao lado da trilha, perto do meio da tropa.

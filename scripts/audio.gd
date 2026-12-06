@@ -293,3 +293,129 @@ static func _fade_loop(s: PackedFloat32Array) -> AudioStreamWAV:
 		s[k] *= f
 		s[n - 1 - k] *= f
 	return _wav(s, true)
+
+
+# ---------------------------------------------------------------- fauna e perigos
+
+## Garça: grasnado rouco e grave, "craaak".
+static func make_heron_call() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	var n := int(0.55 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var ph := 0.0
+	for k in n:
+		var u := float(k) / n
+		var f := lerpf(330.0, 210.0, u) + sin(u * 70.0) * 18.0
+		ph += f / RATE
+		var saw := fmod(ph, 1.0) * 2.0 - 1.0
+		var env := minf(u * 25.0, 1.0) * pow(1.0 - u, 1.4)
+		s[k] = (saw * 0.55 + (rng.randf() * 2.0 - 1.0) * 0.35) * env * 0.6
+	return _wav(s, false)
+
+
+## Curucaca: "cu-ru-ca-CÁ" metálico e anasalado, repetido (bem alto, ouve-se de longe).
+static func make_curucaca_call() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var n := int(1.9 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var notes := [[0.0, 0.13, 820.0], [0.17, 0.13, 900.0], [0.34, 0.13, 860.0], [0.52, 0.26, 1050.0],
+		[0.95, 0.13, 830.0], [1.12, 0.13, 910.0], [1.29, 0.13, 870.0], [1.47, 0.28, 1080.0]]
+	for nt in notes:
+		var na: Array = nt
+		var start := int(float(na[0]) * RATE)
+		var dur := int(float(na[1]) * RATE)
+		var f0 := float(na[2])
+		var ph := 0.0
+		for k in dur:
+			var u := float(k) / dur
+			var f := f0 * (1.0 + 0.12 * sin(PI * u)) - u * 120.0
+			ph += TAU * f / RATE
+			var v := sin(ph) * 0.4 + sin(ph * 2.0) * 0.35 + sin(ph * 3.0) * 0.25 + sin(ph * 5.0) * 0.12
+			v += (rng.randf() * 2.0 - 1.0) * 0.12
+			var env := sin(PI * minf(u * 1.3, 1.0)) * (1.0 - u * 0.3)
+			if start + k < n:
+				s[start + k] += v * env * 0.45
+	return _wav(s, false)
+
+
+## Quero-quero: "quéro-quéro" agudo e estridente.
+static func make_queroquero_call() -> AudioStreamWAV:
+	var n := int(0.95 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var notes := [[0.0, 0.11, 2600.0, 3300.0], [0.13, 0.16, 3200.0, 2300.0], [0.45, 0.11, 2650.0, 3350.0], [0.58, 0.18, 3250.0, 2250.0]]
+	for nt in notes:
+		var na: Array = nt
+		var start := int(float(na[0]) * RATE)
+		var dur := int(float(na[1]) * RATE)
+		var ph := 0.0
+		for k in dur:
+			var u := float(k) / dur
+			var f := lerpf(float(na[2]), float(na[3]), u) + sin(u * 160.0) * 120.0
+			ph += TAU * f / RATE
+			var env := sin(PI * u)
+			if start + k < n:
+				s[start + k] += (sin(ph) * 0.8 + sin(ph * 2.0) * 0.15) * env * 0.4
+	return _wav(s, false)
+
+
+## Jararaca: chiado de ar (sopro) com batidas do rabo no capim seco.
+static func make_hiss() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 53
+	var n := int(1.4 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var prev := 0.0
+	for k in n:
+		var u := float(k) / n
+		var w := rng.randf() * 2.0 - 1.0
+		var hp := w - prev
+		prev = w
+		var env := minf(u * 6.0, 1.0) * (1.0 - smoothstep(0.7, 1.0, u))
+		var rattle := 0.0
+		if fmod(u * 1.4 * 22.0, 1.0) < 0.12:
+			rattle = (rng.randf() * 2.0 - 1.0) * 0.5
+		s[k] = (hp * 0.35 + rattle * 0.4) * env
+	return _wav(s, false)
+
+
+## Marimbondos: zumbido grave e áspero de muitos insetos (loop de 2 s).
+static func make_buzz_loop() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 61
+	var n := int(2.0 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var voices: Array[Vector3] = []
+	for v in 7:
+		voices.append(Vector3(rng.randf_range(180.0, 260.0), rng.randf(), rng.randf_range(2.0, 7.0)))
+	for k in n:
+		var t := float(k) / RATE
+		var v := 0.0
+		for vo in voices:
+			var f := vo.x + sin(t * vo.z + vo.y * 9.0) * 14.0
+			var saw := fmod(t * f + vo.y, 1.0) * 2.0 - 1.0
+			v += saw * (0.6 + 0.4 * sin(t * vo.z * 1.7 + vo.y * 5.0))
+		s[k] = v * 0.07
+	return _fade_loop(s)
+
+
+## Pancada (quando o jogador se machuca): baque grave e curto.
+static func make_hurt() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 71
+	var n := int(0.35 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var lp := 0.0
+	for k in n:
+		var u := float(k) / n
+		var t := float(k) / RATE
+		lp += ((rng.randf() * 2.0 - 1.0) - lp) * 0.08
+		s[k] = (sin(TAU * lerpf(140.0, 60.0, u) * t) * 0.8 + lp * 0.9) * pow(1.0 - u, 2.5) * 0.8
+	return _wav(s, false)

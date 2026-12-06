@@ -292,44 +292,52 @@ func _stamp_path(pts: PackedVector2Array, th: PackedFloat32Array, radius: float,
 						theight[id] = th[k]
 
 
-## Acampamentos escondidos: afastados da trilha, dentro da mata.
-## (A etapa 2 refina com picadas, fumaça e marcos de pedra.)
+## Índice do ponto da trilha que cruza o riacho (o vau).
+func ford_index() -> int:
+	var best_k := 0
+	var best_d := INF
+	for q in trail.size():
+		var dd := absf(trail[q].z - stream_z)
+		if dd < best_d:
+			best_d = dd
+			best_k = q
+	return best_k
+
+
+## Esconderijos do bando do Corvo: fundo na mata, longe da trilha
+## (55–95 m), sem picada aberta: só os sinais levam até eles.
 func gen_sites(count: int) -> void:
 	var total := trail.size()
 	for s in count:
 		var f := lerpf(0.05, 0.97, float(s) / float(count - 1))
 		var k := int(f * (total - 1))
 		if s == 2:
-			# O acampamento 3 ("O Riacho") fica junto do riacho, antes do vau.
-			var best_k := k
-			var best_d := INF
-			for q in total:
-				var dd := absf(trail[q].z - stream_z)
-				if dd < best_d:
-					best_d = dd
-					best_k = q
-			k = maxi(best_k - 14, 0)
+			# O esconderijo 3 fica rio acima, perto do Iapó, antes do vau.
+			k = maxi(ford_index() - 14, 0)
 		var p := trail[k]
 		var tangent := trail_direction(k)
 		var best := Vector3.ZERO
 		var best_score := -INF
 		var best_side := Vector3.ZERO
-		# Procura um lugar plano, seco, longe da trilha e (se possível) na mata.
-		for attempt in 24:
+		# Procura um lugar plano, seco, longe da trilha e dentro da mata fechada.
+		for attempt in 48:
 			var side := Vector3(-tangent.z, 0.0, tangent.x) * (1.0 if (attempt + s) % 2 == 0 else -1.0)
-			var off := rng.randf_range(24.0, 42.0) if s != 2 else rng.randf_range(20.0, 28.0)
-			var along := rng.randf_range(-15.0, 15.0)
+			var off := rng.randf_range(55.0, 95.0) if s != 2 else rng.randf_range(38.0, 58.0)
+			var along := rng.randf_range(-20.0, 20.0)
 			var c := p + side * off + tangent * along
-			if absf(c.x) > HALF_X - 30.0:
+			if absf(c.x) > HALF_X - 38.0:
 				continue
 			var h := height_at(c.x, c.z)
-			if h < water_level + 1.0:
+			if h < water_level + 1.6:
 				continue
 			var slope := 1.0 - normal_at(c.x, c.z).y
 			var dens := sample(forest, c.x, c.z)
-			var score := dens * 2.0 - slope * 6.0 - absf(h - p.y) * 0.15
-			if trail_dist_at(c.x, c.z) < 18.0:
+			var score := dens * 3.0 - slope * 6.0 - absf(h - p.y) * 0.12
+			if trail_dist_at(c.x, c.z) < 45.0:
 				score -= 5.0
+			if s == 2:
+				# Precisa de água por perto (o desafio dos bichos do rio).
+				score -= _water_dist(c) * 0.15
 			if score > best_score:
 				best_score = score
 				best = c
@@ -347,8 +355,71 @@ func gen_sites(count: int) -> void:
 	_stamp_clearing(start, 8.0)
 
 
-## Picada: caminho estreito e meio apagado da beira da trilha até o acampamento,
-## com uma curva no meio para não dar para ver o acampamento direto da trilha.
+## Distância (aprox., em passos de 4 m) até água funda a partir de c; 99 se não houver.
+func _water_dist(c: Vector3) -> float:
+	var best := 99.0
+	for dz in range(-60, 61, 4):
+		for dx in range(-60, 61, 4):
+			if height_at(c.x + dx, c.z + dz) < water_level - 0.4:
+				best = minf(best, Vector2(dx, dz).length())
+	return best
+
+
+## Pousos de tropeiros (ranchos de sapé e barro) ao longo do Caminho de Viamão.
+## `specs`: [{"nome", "frac"}] ou {"nome", "ford": true} para o do vau.
+## Cada um ganha uma clareira plana ao lado da trilha.
+var pouso_points := PackedVector3Array()   # centro do terreiro (onde fica o fogo)
+var pouso_facing := PackedVector3Array()   # do terreiro para a trilha
+var pouso_cum := PackedFloat32Array()      # posição ao longo da trilha
+var pouso_names: Array[String] = []
+
+
+func gen_pousos(specs: Array) -> void:
+	var fk := ford_index()
+	for spec in specs:
+		var d := spec as Dictionary
+		var k := int(float(d.get("frac", 0.5)) * (trail.size() - 1))
+		if bool(d.get("ford", false)):
+			k = maxi(fk - 30, 0)   # margem sul, antes do vau
+		var best := Vector3.INF
+		var best_score := -INF
+		var best_k := k
+		for dk in [0, 4, -4, 8, -8, 12, -12]:
+			var kk := clampi(k + int(dk), 2, trail.size() - 3)
+			var p := trail[kk]
+			var tangent := trail_direction(kk)
+			for sd in [1.0, -1.0]:
+				var side := Vector3(-tangent.z, 0.0, tangent.x) * float(sd)
+				var c := p + side * 17.0
+				if not in_bounds(c.x, c.z, 40.0):
+					continue
+				var h := height_at(c.x, c.z)
+				if h < water_level + 2.0:
+					continue
+				var score := -(1.0 - normal_at(c.x, c.z).y) * 10.0 - absf(h - p.y) * 0.4 - absf(float(dk)) * 0.05
+				for sp in site_points:
+					if Vector2(sp.x - c.x, sp.z - c.z).length() < 60.0:
+						score -= 20.0
+				if score > best_score:
+					best_score = score
+					best = c
+					best_k = kk
+		if best == Vector3.INF:
+			continue
+		var tp := trail[best_k]
+		best.y = lerpf(height_at(best.x, best.z), tp.y, 0.5)
+		pouso_points.append(best)
+		var face := tp - best
+		face.y = 0.0
+		pouso_facing.append(face.normalized())
+		pouso_cum.append(trail_cum[best_k])
+		pouso_names.append(str(d.get("nome", "Pouso")))
+		_stamp_clearing(best, 15.0)
+
+
+## Rastro do esconderijo: da beira da trilha até ele, com uma curva no meio.
+## Não abre caminho visível: só guarda a linha (os sinais vão nela) e
+## evita árvore bem em cima dela, para o jogador conseguir passar.
 func _make_picada(s: int, access: Vector3, camp: Vector3) -> void:
 	var to := camp - access
 	to.y = 0.0
@@ -356,7 +427,7 @@ func _make_picada(s: int, access: Vector3, camp: Vector3) -> void:
 	var side := Vector3(-dir.z, 0.0, dir.x)
 	var gate := access + dir * 3.4
 	var end := camp - dir * 6.0
-	var mid := (gate + end) * 0.5 + side * rng.randf_range(4.0, 7.0) * (1.0 if s % 2 == 0 else -1.0)
+	var mid := (gate + end) * 0.5 + side * rng.randf_range(9.0, 16.0) * (1.0 if s % 2 == 0 else -1.0)
 	var pts := PackedVector3Array()
 	var n := int(maxf(gate.distance_to(end), 4.0))
 	for k in n + 1:
@@ -385,14 +456,6 @@ func _make_picada(s: int, access: Vector3, camp: Vector3) -> void:
 				var id := j * NX + i
 				if d < path_dist[id]:
 					path_dist[id] = d
-	for id in path_dist.size():
-		var d := path_dist[id]
-		if d > 4.5:
-			continue
-		# Chão meio apagado: menos terra que a trilha, com falhas (o shader usa ruído).
-		# (a grade tem 2 m: a faixa precisa ter ~2,5 m para não sumir entre os pontos)
-		trail_mask[id] = maxf(trail_mask[id], 0.62 * (1.0 - smoothstep(1.2, 2.2, d)))
-		forest[id] *= smoothstep(1.5, 4.0, d)
 
 
 func path_dist_at(x: float, z: float) -> float:

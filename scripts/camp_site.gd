@@ -1,6 +1,6 @@
 class_name CampSite
 extends Node3D
-## Um acampamento abandonado na beira da trilha: fogueira acesa, barraca,
+## Um esconderijo do bando do Corvo, no meio da mata: fogueira, barraca,
 ## tocos para sentar e um cavalete com uma obra coberta por um pano.
 ## O eixo -Z local aponta para a trilha.
 
@@ -100,6 +100,7 @@ func setup(i: int, d: Dictionary, tex: Texture2D, shared: Dictionary) -> void:
 
 	# --- Som do fogo
 	var snd := AudioStreamPlayer3D.new()
+	snd.name = "Som"
 	snd.stream = shared["crackle"]
 	snd.unit_size = 4.0
 	snd.max_distance = 35.0
@@ -273,7 +274,23 @@ func _add_fire(shared: Dictionary) -> void:
 	_fire_light.position = Vector3(0, 0.9, 0)
 	add_child(_fire_light)
 
+	var ember := MeshInstance3D.new()
+	ember.name = "Brasa"
+	var em := SphereMesh.new()
+	em.radius = 0.26
+	em.height = 0.12
+	var emat := StandardMaterial3D.new()
+	emat.albedo_color = Color(0.25, 0.08, 0.03)
+	emat.emission_enabled = true
+	emat.emission = Color(1.0, 0.32, 0.06)
+	emat.emission_energy_multiplier = 1.6
+	em.material = emat
+	ember.mesh = em
+	ember.position = Vector3(0, 0.06, 0)
+	add_child(ember)
+
 	var flames := GPUParticles3D.new()
+	flames.name = "Chamas"
 	flames.amount = 48
 	flames.lifetime = 0.9
 	flames.position = Vector3(0, 0.15, 0)
@@ -284,6 +301,7 @@ func _add_fire(shared: Dictionary) -> void:
 	add_child(flames)
 
 	var sparks := GPUParticles3D.new()
+	sparks.name = "Faiscas"
 	sparks.amount = 16
 	sparks.lifetime = 2.0
 	sparks.position = Vector3(0, 0.3, 0)
@@ -308,6 +326,7 @@ func _add_fire(shared: Dictionary) -> void:
 		add_child(plume)
 
 	var smoke := GPUParticles3D.new()
+	smoke.name = "Fumaca"
 	smoke.amount = 14
 	smoke.lifetime = 5.0
 	smoke.position = Vector3(0, 0.8, 0)
@@ -316,6 +335,44 @@ func _add_fire(shared: Dictionary) -> void:
 	smoke.visibility_aabb = AABB(Vector3(-5, -1, -5), Vector3(10, 12, 10))
 	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(smoke)
+
+
+## Esconderijo ainda não achado: só brasa (sem chama, luz fraca e curta) e o
+## acampamento só aparece de perto. Achado: fogo aceso, visto de qualquer lugar.
+const HIDDEN_RANGE := 34.0
+var lit := true
+
+
+func set_found(found: bool) -> void:
+	lit = found
+	for n in ["Chamas", "Faiscas", "Fumaca"]:
+		var gp := get_node_or_null(n) as GPUParticles3D
+		if gp:
+			gp.emitting = found
+	if _fire_light:
+		_light_base = 1.7 if found else 0.35
+		_fire_light.omni_range = 13.0 if found else 3.5
+		_fire_light.shadow_enabled = found
+		_fire_light.distance_fade_begin = 90.0 if found else 18.0
+		_fire_light.distance_fade_length = 30.0 if found else 8.0
+	var ember := get_node_or_null("Brasa") as MeshInstance3D
+	if ember:
+		ember.visible = true
+	var snd := get_node_or_null("Som") as AudioStreamPlayer3D
+	if snd:
+		snd.max_distance = 35.0 if found else 22.0
+		snd.volume_db = -4.0 if found else -12.0
+	_set_range(self, 0.0 if found else HIDDEN_RANGE)
+
+
+func _set_range(n: Node, end: float) -> void:
+	for c in n.get_children():
+		if c is GeometryInstance3D and not (c is GPUParticles3D) and c.name != "Coluna":
+			var g := c as GeometryInstance3D
+			g.visibility_range_end = end
+			g.visibility_range_end_margin = 6.0 if end > 0.0 else 0.0
+			g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		_set_range(c, end)
 
 
 ## Tira o pano da obra (com animação) e avisa o jogo.

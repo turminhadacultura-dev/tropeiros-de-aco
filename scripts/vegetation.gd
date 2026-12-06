@@ -12,6 +12,10 @@ const FAR_END := 1200.0
 var world: WorldGen
 var _colliders: StaticBody3D
 var _trunk_shape := CylinderShape3D.new()
+## Arbustos por célula de 8 m: Vector4(x, z, raio, topo em y). Os vigias do
+## Corvo não enxergam através deles (as moitas não têm colisão física).
+const BUSH_CELL := 8.0
+var _bushes := {}
 
 
 func build(w: WorldGen, mats: Dictionary) -> void:
@@ -95,13 +99,30 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 			var roll := rng.randf()
 			var dens := w.sample(w.forest, x, z)
 			var edge := 1.0 - absf(dens - 0.35) * 2.5
-			if roll > dens * 0.35 + maxf(edge, 0.0) * 0.15 + 0.008:
+			if roll > dens * 0.6 + maxf(edge, 0.0) * 0.2 + 0.01:
 				continue
 			if not _free_spot(x, z, 2.8, 0.5):
 				continue
 			var h := w.height_at(x, z)
 			var kind := adult_variants + 2 + rng.randi_range(0, 2)
-			(kinds[kind]["list"] as Array[Transform3D]).append(_xform(rng, x, h - 0.15, z, rng.randf_range(0.6, 1.4), 0.1))
+			var s := rng.randf_range(0.6, 1.5)
+			(kinds[kind]["list"] as Array[Transform3D]).append(_xform(rng, x, h - 0.15, z, s, 0.1))
+			_add_bush(x, z, h, s)
+
+	# Mato fechado em volta dos esconderijos: não dá para vê-los de longe.
+	for sp in w.site_points:
+		for attempt in 110:
+			var a := rng.randf() * TAU
+			var r := rng.randf_range(14.0, 30.0)
+			var x := sp.x + cos(a) * r
+			var z := sp.z + sin(a) * r
+			if not _free_spot(x, z, 4.0, 0.6) or w.path_dist_at(x, z) < 1.6:
+				continue
+			var h := w.height_at(x, z)
+			var kind := adult_variants + 2 + rng.randi_range(0, 2)
+			var s := rng.randf_range(1.1, 1.9)
+			(kinds[kind]["list"] as Array[Transform3D]).append(_xform(rng, x, h - 0.15, z, s, 0.1))
+			_add_bush(x, z, h, s)
 
 	# Pedras: mais comuns nas encostas.
 	spacing = 12.0
@@ -125,6 +146,31 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 	for k in kinds:
 		var list: Array[Transform3D] = k["list"]
 		_spawn_cells(k["near"], k["far"], list, float(k.get("near_end", NEAR_END)), float(k.get("far_end", FAR_END)), bool(k["shadow"]))
+
+
+func _add_bush(x: float, z: float, h: float, s: float) -> void:
+	var key := Vector2i(floori(x / BUSH_CELL), floori(z / BUSH_CELL))
+	if not _bushes.has(key):
+		_bushes[key] = []
+	(_bushes[key] as Array).append(Vector4(x, z, 1.05 * s, h - 0.15 + 1.45 * s))
+
+
+## A linha de `a` até `b` passa por dentro de alguma moita?
+func bush_blocks(a: Vector3, b: Vector3) -> bool:
+	var d := b - a
+	var n := int(d.length() / 0.8)
+	for k in range(1, n + 1):
+		var p := a + d * (float(k) / (n + 1))
+		var key := Vector2i(floori(p.x / BUSH_CELL), floori(p.z / BUSH_CELL))
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				var list: Variant = _bushes.get(key + Vector2i(dx, dz))
+				if list == null:
+					continue
+				for bu: Vector4 in list:
+					if p.y < bu.w and Vector2(p.x - bu.x, p.z - bu.y).length() < bu.z * 0.8:
+						return true
+	return false
 
 
 func _free_spot(x: float, z: float, trail_clear: float, max_slope: float) -> bool:
