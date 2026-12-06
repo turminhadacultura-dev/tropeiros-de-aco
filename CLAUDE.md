@@ -12,7 +12,26 @@ O Godot vem do winget (`winget install GodotEngine.GodotEngine`). O console fica
 - Desempenho: `godot_console --path . -- --bench` → FPS médio e 1% pior percorrendo a trilha.
   Referência (notebook RTX 3050, 1600×900): 68.7 médio / 52 no 1% pior antes da etapa 6; 68.5 / 52.5 depois dela.
 - Capturas: ver `LEIAME.md` (`--shot=...`). Rode com Start-Process e tempo limite; o pipe direto pode travar.
-- Antes de cada etapa grande: copiar o projeto (sem `.godot`) para `..\backups\etapaN-...`.
+
+## Git (desde 06/12/2026)
+
+Esta pasta é um repositório git próprio (remoto: `github.com/turminhadacultura-dev/caminho-das-tropas.git`).
+
+- **Uma etapa = um commit + uma tag.** As cópias de pasta em `..\backups\` são arquivo morto:
+  o histórico agora são as tags `etapa0` … `etapa10b` (13 etapas reconstruídas a partir dos
+  backups) e `etapa10` (estado atual). Ver uma etapa antiga: `git checkout etapa7`.
+  Voltar ao estado atual: `git checkout main`. Ver o que mudou: `git diff etapa7 etapa8`.
+- **No fim de cada etapa:** atualizar este arquivo, commitar e taguear (`git tag -a etapaN`).
+- **O que está no git:** código, dados, modelos `.glb`, os desenhos do usuário (`art/desenhos`)
+  e as fontes do Blender (`art/blender`: receitas `.py` e os `.blend`).
+  **O que não está:** `.godot/`, `build/`, `art/blender/oficina/fotos/`, `*.blend1`.
+- `.gitattributes` normaliza as quebras de linha: o projeto é aberto em dois PCs (um commita,
+  o outro faz `git pull`).
+- A pasta `caminho-das-tropas/caminho-das-tropas/` é um clone aninhado acidental (só tem um
+  `.gitattributes`); está ignorada e pode ser apagada.
+- O espelho `..\caminho-das-tropas-android` **não é** um repositório: é gerado por
+  `mobile/sincronizar.py`. Não se edita lá.
+- O mapa do workspace inteiro (docs, backups, Android) está em `..\CLAUDE.md`.
 
 ## Direção do jogo (decidida com o usuário)
 
