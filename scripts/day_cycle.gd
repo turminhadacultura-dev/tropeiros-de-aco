@@ -82,6 +82,11 @@ func apply() -> void:
 		env.volumetric_fog_albedo = Color(0.78, 0.8, 0.85).lerp(Color(0.6, 0.65, 0.8), night)
 		env.volumetric_fog_emission = Color(0.004, 0.006, 0.012) * night
 		env.ambient_light_energy = (lerpf(0.35, 1.0, day_f) + night * 0.25) * (1.0 - rain * 0.25)
+		# No OpenGL (Compatibility) a luz do ambiente vem de uma cor chapada, não
+		# do céu: a mesma energia deixa a cena bem mais escura. Aqui a energia sobe
+		# um pouco para a mata ficar com a claridade de dia.
+		if Qualidade.compat():
+			env.ambient_light_energy *= 1.9
 		env.tonemap_exposure = lerpf(1.0, 1.35, night)
 
 

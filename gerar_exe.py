@@ -3,6 +3,7 @@
     python gerar_exe.py             # gera o EXE
     python gerar_exe.py --testar     # gera e ainda abre o EXE numa captura de tela
     python gerar_exe.py --sem_teste  # não roda o autoteste antes de exportar
+    python gerar_exe.py --basico     # gera também a versão "PC básico" (OpenGL)
 
 Passos:
 1. acha o Godot 4.7 (winget ou no PATH);
@@ -12,6 +13,17 @@ Passos:
 4. roda o autoteste (avisa, mas não impede, se algum teste falhar);
 5. exporta build\\CaminhoDasTropas.exe: um arquivo só, com o jogo inteiro dentro
    (dá para mandar por e-mail ou pendrive e rodar em qualquer Windows).
+
+Sobre o PC básico:
+   O jogo tem três perfis de qualidade (baixa, media, alta) e escolhe sozinho:
+   se o Windows não conseguir rodar o Vulkan, o Godot cai no OpenGL 3.3 e o
+   jogo entra no perfil "baixa" sem o jogador precisar fazer nada. O jogador
+   também pode escolher na pausa (Esc) e o jogo baixa a qualidade sozinho se o
+   computador não conseguir manter 24 quadros por segundo.
+
+   A opção --basico gera um segundo arquivo (build\\CaminhoDasTropasBasico.exe)
+   que já vem forçado no OpenGL: é para testar num PC velho, onde o Vulkan nem
+   existe. Não é preciso para jogar — o EXE normal já se adapta.
 """
 
 import os
@@ -26,6 +38,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent
 BUILD = RAIZ / "build"
 EXE = BUILD / "CaminhoDasTropas.exe"
+EXE_BASICO = BUILD / "CaminhoDasTropasBasico.exe"
 NOME_PRESET = "Windows Desktop"
 
 # Só estes arquivos do pacote de templates interessam (o resto é Android, Linux, Mac...).
@@ -155,9 +168,66 @@ def rodar(comando: list[str], titulo: str) -> tuple[int, str]:
     return proc.returncode, saida
 
 
+def _como_open_gl(texto: str) -> str:
+    """Devolve o project.godot trocado para o renderizador OpenGL 3.3.
+
+    O que é exportado não é o project.godot em texto, e sim o "project.binary"
+    que o Godot grava dentro do PCK. Por isso a troca é feita no project.godot
+    antes da exportação: assim o que vai para dentro do EXE já pede o OpenGL.
+    """
+    if "renderer/rendering_method" in texto:
+        return texto
+    # A etiqueta de recurso também diz qual renderizador o projeto usa
+    # (é o que o editor do Godot troca junto ao apertar o botão do renderizador).
+    texto = texto.replace('"Forward Plus"', '"GL Compatibility"')
+    # A chave tem que ficar dentro da seção [rendering].
+    linhas = texto.splitlines()
+    i = len(linhas)
+    for n, linha in enumerate(linhas):
+        if linha.strip().startswith("["):
+            i = n  # a última seção do arquivo
+    return "\n".join(linhas[:i]) + '\n\n[rendering]\n\nrenderer/rendering_method="gl_compatibility"\n'
+
+
+def exportar(godot: Path, destino: Path, basico: bool = False) -> bool:
+    """Exporta o EXE.
+
+    basico=True força o renderizador OpenGL 3.3 (gl_compatibility), que é o
+    que roda em PC sem Vulkan (nem D3D12). O jogo inteiro é o mesmo: ele
+    detecta o OpenGL na hora de abrir e entra no perfil leve sozinho.
+    """
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    if not basico:
+        codigo, _ = rodar(
+            [str(godot), "--headless", "--path", ".", "--export-release", NOME_PRESET, str(destino)],
+            f"export {destino.name}",
+        )
+        return codigo == 0 and destino.is_file()
+
+    # --- versão básica (OpenGL) -------------------------------------------
+    # O renderizador padrão fica gravado no PCK exportado, então o truque é
+    # trocar o project.godot na hora da exportação e devolver o arquivo como
+    # estava depois (se a exportação falhar no meio, ele volta igual).
+    project = RAIZ / "project.godot"
+    original = project.read_text(encoding="utf-8")
+    try:
+        project.write_text(_como_open_gl(original), encoding="utf-8")
+        codigo, _ = rodar(
+            [str(godot), "--headless", "--path", ".", "--export-release", NOME_PRESET, str(destino)],
+            f"export {destino.name} (OpenGL)",
+        )
+    finally:
+        project.write_text(original, encoding="utf-8")
+    if codigo != 0 or not destino.is_file():
+        print("   (a versão básica não saiu; o EXE normal continua valendo)")
+        return False
+    return True
+
+
 def main() -> int:
     teste = "--sem_teste" not in sys.argv
     conferir = "--testar" in sys.argv
+    basico = "--basico" in sys.argv
 
     godot = achar_godot()
     versao = versao_do_jogo(godot)
@@ -181,11 +251,7 @@ def main() -> int:
     print("\n4. exportando o EXE")
     BUILD.mkdir(parents=True, exist_ok=True)
     destino = EXE if EXE.suffix else EXE.with_suffix(".exe")
-    codigo, _ = rodar(
-        [str(godot), "--headless", "--path", ".", "--export-release", NOME_PRESET, str(destino)],
-        f"export {destino.name}",
-    )
-    if codigo != 0 or not destino.is_file():
+    if not exportar(godot, destino):
         print("\nFALHOU a exportação. O que costuma ser:")
         print("  - os templates de exportação não estão instalados (o script tenta instalar)")
         print("  - o preset 'Windows Desktop' não existe no export_presets.cfg")
@@ -194,7 +260,17 @@ def main() -> int:
     tamanho = destino.stat().st_size / 1e6
     print(f"\nPronto: {destino}  ({tamanho:.0f} MB)")
     print("É um arquivo só: dá para mandar por e-mail, pendrive ou Drive e rodar em")
-    print("qualquer Windows (precisa do driver Vulkan, que já vem com a NVIDIA).")
+    print("qualquer Windows. Se o PC não tiver Vulkan, o Godot usa o OpenGL sozinho e")
+    print("o jogo entra no perfil leve; na pausa (Esc) dá para escolher a qualidade.")
+
+    if basico:
+        print("\n4b. exportando a versão básica (OpenGL, para PC velho)")
+        if exportar(godot, EXE_BASICO, basico=True):
+            print(f"Pronto: {EXE_BASICO}  ({EXE_BASICO.stat().st_size / 1e6:.0f} MB)")
+            print("Esta sempre usa o OpenGL 3.3, então abre em qualquer Windows,")
+            print("mesmo sem driver de Vulkan. Bom para testar num PC antigo.")
+        else:
+            print("   (a versão básica não saiu — o EXE normal já se adapta)")
 
     if conferir:
         print("\n5. abrindo o EXE gerado numa captura de tela")

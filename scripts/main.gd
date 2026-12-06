@@ -7,8 +7,21 @@ enum State { LOADING, TITLE, PLAYING, VIEWER, JOURNAL, PAUSED, ENDING, NARRATION
 const SEED := 1771
 const SAVE_PATH := "user://progresso.cfg"
 var save_path := SAVE_PATH
-const GRASS_RADIUS := 36.0
-const GRASS_SPACING := 0.38
+## Raio e espaço do capim: mudam com o perfil de qualidade (ver scripts/qualidade.gd).
+var GRASS_RADIUS := 36.0
+var GRASS_SPACING := 0.38
+## Perfil de qualidade em uso: "baixa", "media" ou "alta".
+var _nivel := Qualidade.ALTA
+## O que o jogador escolheu na pausa: "auto" (o jogo decide) ou um nível fixo.
+var _nivel_escolhido := "auto"
+## Onde o perfil escolhido fica guardado (fora do progresso do jogo).
+const QUALIDADE_PATH := "user://qualidade.cfg"
+## Medição de quadros por segundo, para o jogo baixar a qualidade sozinho se não der conta.
+var _fps_soma := 0.0
+var _fps_quadros := 0
+var _fps_timer := 0.0
+var _fps_observado := 0.0
+var _ja_baixou_sozinho := false
 const ARRIVE_DIST := 11.0
 const SAVE_VERSION := 3   # 3: mundo com serras e sem obras
 
@@ -37,6 +50,7 @@ var _grass: MultiMeshInstance3D
 var _grass_mat: ShaderMaterial
 var _fireflies: GPUParticles3D
 var _env: Environment
+var _sun: DirectionalLight3D
 var _focus: CampSite
 var _viewer_return := State.PLAYING
 var _lantern_hint_shown := false
@@ -185,6 +199,10 @@ func _ja_aberto() -> bool:
 
 func _ready() -> void:
 	_parse_args()
+	_escolher_qualidade()
+	# Aplica o perfil já no começo: o capim e a vegetação são montados com os
+	# números do perfil (num PC básico o campo de capim tem que ser bem menor).
+	_aplicar_qualidade(_nivel)
 	if _ja_aberto():
 		push_warning("O Caminho das Tropas já está aberto; esta segunda janela vai fechar.")
 		OS.alert("O Caminho das Tropas já está aberto em outra janela.", "Caminho das Tropas")
@@ -208,8 +226,103 @@ func _ready() -> void:
 		_voice = on
 		if not on:
 			_stop_voice())
+	ui.quality_changed.connect(_on_qualidade)
+	ui.set_qualidade(_nivel_escolhido)
 	_setup_voice()
 	await _generate()
+
+
+# ================================================================ qualidade
+
+## Os ajustes do perfil em uso (grama, vegetação, sombras, resolução...).
+func _perfil_qualidade() -> Dictionary:
+	return Qualidade.perfil(_nivel)
+
+
+## O perfil que o jogo vai usar: o que o jogador escolheu, senão o que o
+## renderizador permite (OpenGL já entra no mais leve), senão "alta".
+func _escolher_qualidade() -> void:
+	_nivel_escolhido = _ler_qualidade_escolhida()
+	if _nivel_escolhido != "auto":
+		_nivel = Qualidade.normalizar(_nivel_escolhido)
+	else:
+		_nivel = Qualidade.nivel_do_renderizador()
+	# No OpenGL o mais leve é o teto: o renderizador não dá conta do resto.
+	_nivel = _nivel_permitido(_nivel)
+
+
+func _ler_qualidade_escolhida() -> String:
+	# A linha de comando vence (para testes): --qualidade=baixa|media|alta|auto
+	var por_linha := str(_args.get("qualidade", ""))
+	if por_linha != "":
+		if por_linha == "auto":
+			return "auto"
+		return Qualidade.normalizar(por_linha)
+	var cfg := ConfigFile.new()
+	if cfg.load(QUALIDADE_PATH) != OK:
+		return "auto"
+	return str(cfg.get_value("qualidade", "nivel", "auto"))
+
+
+func _salvar_qualidade_escolhida(nivel: String) -> void:
+	_nivel_escolhido = nivel
+	var cfg := ConfigFile.new()
+	cfg.set_value("qualidade", "nivel", nivel)
+	cfg.save(QUALIDADE_PATH)
+
+
+## O nível que o jogo aceita de verdade. No OpenGL (Compatibility) o renderizador
+## não dá conta do resto, então "baixa" é o teto: mesmo se o jogador escolher
+## "alta" na pausa, o jogo fica no leve (e avisa).
+func _nivel_permitido(nivel: String) -> String:
+	var n := Qualidade.normalizar(nivel)
+	if Qualidade.compat() and n != Qualidade.BAIXA:
+		return Qualidade.BAIXA
+	return n
+
+
+## Aplica o perfil na cena: sombras, oclusão de ambiente, brilho e resolução.
+func _aplicar_qualidade(nivel: String) -> void:
+	_nivel = _nivel_permitido(nivel)
+	var p := _perfil_qualidade()
+	# O capim: menos tufo e mais espacado = menos instâncias na tela.
+	GRASS_RADIUS = float(p["grama_raio"])
+	GRASS_SPACING = float(p["grama_espacamento"])
+	if _grass != null and is_instance_valid(_grass) and world != null:
+		_build_grass()   # o número de instâncias depende do perfil
+	# As plantas mais distantes somem antes no perfil leve.
+	if vegetation != null and is_instance_valid(vegetation):
+		vegetation.ajustar_alcance(float(p["veg_perto"]), float(p["veg_far"]))
+	Qualidade.aplicar_no_cena(_nivel, _env, _sun, get_viewport())
+	# O dia precisa saber do novo ambiente (a cor ambiente do OpenGL).
+	if day:
+		day.apply()
+
+
+## Mede os quadros por segundo e, se o PC não dá conta, baixa a qualidade
+## sozinho. Pode baixar mais de um degrau (de "alta" até "baixa"), mas nunca
+## volta sozinho: subir e descer a qualidade o tempo todo fica ruim.
+func _medir_fps(delta: float) -> void:
+	if state != State.PLAYING or _ja_baixou_sozinho:
+		return
+	_fps_timer += delta
+	_fps_soma += delta
+	_fps_quadros += 1
+	if _fps_timer < Qualidade.TEMPO_DE_TESTE:
+		return
+	_fps_observado = float(_fps_quadros) / maxf(_fps_soma, 0.001)
+	_fps_timer = 0.0
+	_fps_soma = 0.0
+	_fps_quadros = 0
+	if _fps_observado >= Qualidade.FPS_MINIMO:
+		return
+	# Não dá conta: um degrau abaixo.
+	var novo := Qualidade.abaixo(_nivel)
+	if novo == _nivel:
+		_ja_baixou_sozinho = true   # já está no mais leve
+		return
+	_aplicar_qualidade(novo)
+	ui.show_toast("Este computador está pesando: qualidade baixada para %s." % novo, 5.0)
 
 
 # ================================================================ geração
@@ -245,6 +358,9 @@ func _generate() -> void:
 	var veg := Vegetation.new()
 	veg.name = "Vegetation"
 	add_child(veg)
+	veg.densidade = float(_perfil_qualidade()["vegetacao"])
+	veg.near_end = float(_perfil_qualidade()["veg_perto"])
+	veg.far_end = float(_perfil_qualidade()["veg_far"])
 	veg.build(world, _mats)
 	vegetation = veg
 	await _step("Acendendo as fogueiras...")
@@ -272,6 +388,8 @@ func _generate() -> void:
 	if has_save and bool(_get_flag("escolta")) and not bool(_get_flag("ending_seen")):
 		_start_escort(false)
 	print("Mundo gerado em %d ms" % (Time.get_ticks_msec() - t0))
+	print("Renderizador: %s | qualidade: %s" % [
+		RenderingServer.get_current_rendering_method(), _nivel])
 
 	if _args.has("shot"):
 		await _run_shot()
@@ -372,7 +490,13 @@ func _make_materials() -> void:
 	_mats["terrain"] = terrain
 
 	var water := ShaderMaterial.new()
-	water.shader = load("res://shaders/water.gdshader")
+	# A água completa lê a textura de profundidade da tela (cor do fundo e espuma na
+	# margem). O renderizador Compatibility (OpenGL) não tem essa textura, então lá
+	# entra a versão simples, que só usa as ondas.
+	if bool(_perfil_qualidade()["agua_simples"]):
+		water.shader = load("res://shaders/water_simples.gdshader")
+	else:
+		water.shader = load("res://shaders/water.gdshader")
 	water.set_shader_parameter("normal_a", _noise(21, 0.02, 256, true))
 	water.set_shader_parameter("normal_b", _noise(33, 0.03, 256, true))
 	_mats["water"] = water
@@ -461,6 +585,7 @@ func _build_sky() -> void:
 	sun.light_angular_distance = 0.6
 	sun.shadow_blur = 1.2
 	add_child(sun)
+	_sun = sun
 	var moon := DirectionalLight3D.new()
 	moon.name = "Moon"
 	moon.light_color = Color(0.62, 0.72, 1.0)
@@ -473,6 +598,12 @@ func _build_sky() -> void:
 	day = DayCycle.new()
 	add_child(day)
 	day.setup(sun, moon, _env, sky_mat)
+	# No OpenGL a sombra direcional sai errada (manchas escuras no chão), então
+	# ela fica desligada lá também — a lua idem.
+	if Qualidade.compat():
+		moon.shadow_enabled = false
+	# O perfil de qualidade manda nas sombras, no brilho e na resolução interna.
+	Qualidade.aplicar_no_cena(_nivel, _env, sun, get_viewport())
 
 
 func _build_player() -> void:
@@ -488,6 +619,11 @@ func _build_player() -> void:
 
 
 func _build_grass() -> void:
+	# Se o capim já existe (a qualidade mudou no meio do jogo), tira o antigo:
+	# o número de instâncias depende do perfil, então ele é refeito.
+	if _grass != null and is_instance_valid(_grass):
+		remove_child(_grass)
+		_grass.queue_free()
 	_grass_mat = ShaderMaterial.new()
 	_grass_mat.shader = load("res://shaders/grass.gdshader")
 	_grass_mat.set_shader_parameter("heightmap", ImageTexture.create_from_image(world.height_image()))
@@ -2195,6 +2331,23 @@ func _resume() -> void:
 	_set_state(State.PLAYING)
 
 
+## O jogador escolheu um nível de qualidade na pausa.
+## "auto" deixa o jogo decidir (o renderizador manda; se o PC engasgar, baixa sozinho).
+func _on_qualidade(nivel: String) -> void:
+	_salvar_qualidade_escolhida(nivel)
+	if nivel == "auto":
+		_aplicar_qualidade(Qualidade.nivel_do_renderizador())
+	else:
+		_aplicar_qualidade(Qualidade.normalizar(nivel))
+	ui.set_qualidade(nivel)
+	_set_state(State.PLAYING)
+	if _nivel != Qualidade.normalizar(nivel) and nivel != "auto":
+		# Pediu mais do que o renderizador deste PC aguenta.
+		ui.show_toast("Este PC está no OpenGL: a qualidade fica em %s." % _nivel, 5.0)
+	else:
+		ui.show_toast("Qualidade dos gráficos: %s." % _nivel, 4.0)
+
+
 func _quit() -> void:
 	_save_progress()
 	get_tree().quit()
@@ -2388,6 +2541,7 @@ func _on_journal_pick(i: int) -> void:
 func _process(delta: float) -> void:
 	if state == State.LOADING or player == null:
 		return
+	_medir_fps(delta)
 	var pp := player.global_position
 	_grass.global_position = Vector3(snappedf(pp.x, GRASS_SPACING), 0.0, snappedf(pp.z, GRASS_SPACING))
 	_grass_mat.set_shader_parameter("player_pos", pp)

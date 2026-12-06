@@ -9,6 +9,14 @@ const CELL := 128.0
 const NEAR_END := 230.0
 const FAR_END := 1200.0
 
+## Multiplicador da densidade de arvores (1.0 = normal; 0.7 = perfil leve).
+## Vem do modulo Qualidade: quanto menor, menos arvores e menos peso na tela.
+var densidade := 1.0
+## Distancia em que a arvore detalhada vira a simplificada (o perfil leve usa menos).
+var near_end := NEAR_END
+## Distancia em que a arvore simplificada some de vez (o perfil leve some antes).
+var far_end := FAR_END
+
 var world: WorldGen
 var _colliders: StaticBody3D
 var _trunk_shape := CylinderShape3D.new()
@@ -16,6 +24,8 @@ var _trunk_shape := CylinderShape3D.new()
 ## Corvo não enxergam através deles (as moitas não têm colisão física).
 const BUSH_CELL := 8.0
 var _bushes := {}
+## Cada MultiMeshInstance3D com as distâncias originais do seu tipo de planta.
+var _lod_original: Array = []
 
 
 func build(w: WorldGen, mats: Dictionary) -> void:
@@ -162,7 +172,8 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 		return best
 
 	# Árvores: grade com jitter; probabilidade segue a densidade dos capões e os aglomerados.
-	var spacing := 7.0
+	# A grade fica maior conforme a densidade cai (perfil leve: menos árvores, menos peso).
+	var spacing := 7.0 / maxf(densidade, 0.05)
 	var cnt_x := int(WorldGen.SIZE_X / spacing)
 	var cnt_z := int(WorldGen.SIZE_Z / spacing)
 	for gj in cnt_z:
@@ -213,7 +224,7 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 				_add_trunk(Vector3(x, h, z), s)
 
 	# Arbustos: sub-bosque dos capões e bordas da mata.
-	spacing = 5.0
+	spacing = 5.0 / maxf(densidade, 0.05)
 	cnt_x = int(WorldGen.SIZE_X / spacing)
 	cnt_z = int(WorldGen.SIZE_Z / spacing)
 	for gj in cnt_z:
@@ -320,7 +331,10 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 
 	for k in kinds:
 		var list: Array[Transform3D] = k["list"]
-		_spawn_cells(k["near"], k["far"], list, float(k.get("near_end", NEAR_END)), float(k.get("far_end", FAR_END)), bool(k["shadow"]))
+		# No perfil leve o desenho detalhado some antes e a árvore simples também.
+		var n_end := minf(float(k.get("near_end", near_end)), near_end)
+		var f_end := minf(float(k.get("far_end", far_end)), far_end)
+		_spawn_cells(k["near"], k["far"], list, n_end, f_end, bool(k["shadow"]))
 
 
 func _add_bush(x: float, z: float, h: float, s: float) -> void:
@@ -404,19 +418,26 @@ func _spawn_cells(near: Mesh, far: Mesh, list: Array[Transform3D], near_end: flo
 		(buckets[key] as Array[Transform3D]).append(t)
 	for key in buckets:
 		var cell: Array[Transform3D] = buckets[key]
-		_make_mmi(near, cell, 0.0, near_end, shadows)
-		_make_mmi(far, cell, near_end, far_end, false)
+		_make_mmi(near, cell, 0.0, near_end, shadows, near_end, far_end)
+		_make_mmi(far, cell, near_end, far_end, false, near_end, far_end)
 
 
-func _make_mmi(mesh: Mesh, list: Array[Transform3D], begin: float, end: float, shadows: bool) -> void:
+func _make_mmi(mesh: Mesh, list: Array[Transform3D], begin: float, end: float, shadows: bool,
+		perto_da_planta: float, longe_da_planta: float) -> void:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
+	# No renderizador Compatibility (OpenGL) há um bug do Godot (#125906): num
+	# MultiMesh com custom data e sem cor de instância, a cor de vértice da
+	# malha sai preta (a mata inteira fica escura). Ligar a cor de instância
+	# em branco resolve. A ordem importa: use_colors antes de instance_count.
+	mm.use_colors = true
 	mm.mesh = mesh
 	mm.instance_count = list.size()
 	for k in list.size():
 		var t := list[k]
 		mm.set_instance_transform(k, t)
+		mm.set_instance_color(k, Color.WHITE)
 		var hv := fposmod(sin(t.origin.x * 12.9898 + t.origin.z * 78.233) * 43758.5453, 1.0)
 		mm.set_instance_custom_data(k, Color(hv, 0, 0, 0))
 	var mmi := MultiMeshInstance3D.new()
@@ -428,3 +449,28 @@ func _make_mmi(mesh: Mesh, list: Array[Transform3D], begin: float, end: float, s
 	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
+	# Guarda as distâncias deste tipo de planta para poder encurtar o alcance
+	# depois (quando o jogador muda a qualidade no meio do jogo).
+	_lod_original.append([mmi, begin, end, perto_da_planta, longe_da_planta])
+
+
+## Encurta o alcance das plantas (as mais longe somem antes). Serve para o perfil
+## leve: menos árvores na tela, sem precisar replantar a mata.
+func ajustar_alcance(perto: float, longe: float) -> void:
+	for par in _lod_original:
+		var mmi: MultiMeshInstance3D = par[0]
+		if not is_instance_valid(mmi):
+			continue
+		var ini: float = par[1]
+		var fim: float = par[2]
+		var p_planta: float = par[3]
+		var l_planta: float = par[4]
+		var novo_perto := minf(perto, p_planta)
+		var novo_longe := minf(longe, l_planta)
+		# O desenho detalhado (ini = 0) vira o simples a "novo_perto";
+		# o simples some a "novo_longe".
+		if ini <= 0.0:
+			mmi.visibility_range_end = novo_perto
+		else:
+			mmi.visibility_range_begin = novo_perto
+			mmi.visibility_range_end = novo_longe

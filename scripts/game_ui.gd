@@ -15,6 +15,7 @@ signal reward_closed
 signal sort_done
 signal voice_toggled(on: bool)
 signal ending_closed
+signal quality_changed(nivel: String)
 
 const INK := Color(0.96, 0.92, 0.84)
 const ACCENT := Color(0.95, 0.62, 0.32)
@@ -57,6 +58,7 @@ var objective: PanelContainer
 var gaze: GazeRing
 var gaze_label: Label
 var voice_check: CheckButton
+var quality_buttons: Array[Button] = []
 var hearts: Array[Label] = []
 var hurt_flash: ColorRect
 var poison_tint: ColorRect
@@ -567,6 +569,18 @@ func _build_pause() -> void:
 	voice_check.add_theme_color_override("font_color", INK)
 	voice_check.toggled.connect(func(on: bool) -> void: voice_toggled.emit(on))
 	box.add_child(voice_check)
+	box.add_child(_label("Qualidade dos gráficos", 18))
+	var qrow := HBoxContainer.new()
+	qrow.alignment = BoxContainer.ALIGNMENT_CENTER
+	qrow.add_theme_constant_override("separation", 8)
+	for nivel in ["auto", "baixa", "media", "alta"]:
+		var qb := _button(nivel.capitalize())
+		qb.custom_minimum_size = Vector2(112, 44)
+		qb.add_theme_font_size_override("font_size", 18)
+		qb.pressed.connect(func() -> void: quality_changed.emit(nivel))
+		qrow.add_child(qb)
+		quality_buttons.append(qb)
+	box.add_child(qrow)
 	var quit := _button("Salvar e sair")
 	quit.pressed.connect(func() -> void: quit_pressed.emit())
 	box.add_child(quit)
@@ -589,6 +603,16 @@ func _build_ending() -> void:
 	b.pressed.connect(func() -> void: ending_closed.emit())
 	box.add_child(b)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+
+
+## Marca no menu de pausa qual perfil de qualidade está em uso.
+func set_qualidade(nivel: String) -> void:
+	var nomes := PackedStringArray(["auto", "baixa", "media", "alta"])
+	for i in quality_buttons.size():
+		var b := quality_buttons[i]
+		var escolhido := nomes[i] == nivel
+		b.text = ("● " if escolhido else "") + nomes[i].capitalize()
+		b.modulate = Color(1, 1, 1) if escolhido else Color(0.7, 0.7, 0.7)
 
 
 func show_certificate(title_text: String, msg: String, badges: Array[String]) -> void:

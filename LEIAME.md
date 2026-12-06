@@ -208,11 +208,13 @@ instâncias) fica pesado. O modelo é usado no objeto "vento" e no capim dourado
 | `scripts/terrain_builder.gd` | Malha em 6 × 40 blocos, colisão HeightMapShape3D, água |
 | `scripts/flora.gd` + `mesh_buf.gd` | Geração procedural das araucárias (candelabro e jovem), arbustos, pedras, capim |
 | `scripts/vegetation.gd` | Distribui ~milhares de instâncias em MultiMesh por célula, com LOD por distância e colisão nos troncos; guarda as moitas para tapar a visão dos vigias |
+| `scripts/qualidade.gd` | Perfis de qualidade (baixa/média/alta): quem escolhe, o que cada um muda e os ajustes para o OpenGL |
 | `scripts/fauna.gd` | Garças, curucacas e quero-queros (modelos, voo, ninhos, rasantes) |
 | `scripts/perigos.gd` | Jararacas, marimbondos e vigias do bando do Corvo |
 | `shaders/grass.gdshader` | Grama 100% na GPU: lê altura e máscaras de texturas, vento em rajadas, o jogador amassa o capim |
 | `shaders/sky.gdshader` | Céu dinâmico: crepúsculo, nuvens, estrelas cintilantes, lua |
 | `shaders/water.gdshader` | Água com cor por profundidade e espuma na margem |
+| `shaders/water_simples.gdshader` | Versão da água sem textura de profundidade (para o OpenGL, que não tem) |
 | `scripts/day_cycle.gd` | Sol e lua (hemisfério sul), neblina volumétrica, luz ambiente (1 h de jogo = 100 s) |
 | `scripts/challenge.gd` | Desafio de cada acampamento: cria e posiciona os alvos, foco, olhar fixo, progresso |
 | `scripts/props.gd` | Objetos dos desafios gerados por código (sela, pinhão, sapo, gralha-azul, marco...) |
@@ -229,7 +231,7 @@ instâncias) fica pesado. O modelo é usado no objeto "vento" e no capim dourado
 
 Dois cliques em **`GerarEXE.bat`** e o jogo vira um arquivo só:
 `build\CaminhoDasTropas.exe` — dá para mandar por e-mail, pendrive ou Google Drive
-e rodar em qualquer Windows (precisa do driver Vulkan, que já vem com a NVIDIA).
+e rodar em qualquer Windows.
 
 O que o script faz (`gerar_exe.py`, se quiser chamar na mão):
 
@@ -243,10 +245,39 @@ O que o script faz (`gerar_exe.py`, se quiser chamar na mão):
 ```
 GerarEXE.bat             # gera o EXE
 GerarEXE.bat --testar    # gera e ainda abre o EXE numa captura de tela
+GerarEXE.bat --basico    # gera também a versão "PC básico" (OpenGL)
 python gerar_exe.py --sem_teste   # pula o autoteste
 ```
 
 O preset fica em `export_presets.cfg` (platforma "Windows Desktop", 64 bits).
+
+## PC mais fraco: os perfis de qualidade
+
+O jogo tem três perfis de qualidade e **escolhe sozinho**, sem o jogador ter que
+adivinhar nada:
+
+| Perfil | Quando entra | O que muda |
+|---|---|---|
+| **baixa** | o PC não tem Vulkan (o Godot cai no OpenGL) | capim mais ralo, menos árvores, sem sombra, sem brilho, sem SSAO, 72% da resolução, água simples |
+| **media** | renderizador "mobile" (celular) | capim médio, 85% da resolução |
+| **alta** | PC com Vulkan (Forward+) | tudo ligado, 100% da resolução |
+
+Como o perfil é escolhido:
+
+- **O renderizador manda.** Se o Windows não conseguir rodar o Vulkan, o Godot
+  cai sozinho no OpenGL 3.3 e o jogo entra no perfil "baixa". Não precisa
+  instalar nada.
+- **O jogador pode escolher** na pausa (Esc): Auto / Baixa / Média / Alta. A
+  escolha fica guardada e vale para as próximas vezes.
+- **O jogo se corrige sozinho:** se o PC não chegar a 24 quadros por segundo,
+  a qualidade baixa um degrau (e avisa com um aviso na tela).
+
+No OpenGL o perfil "baixa" é o teto: mesmo pedindo "alta" na pausa, o jogo fica
+no leve e avisa, porque o renderizador não dá conta do resto (a água e o
+capim também usam versões simplificadas do shader, porque o OpenGL não tem
+textura de profundidade).
+
+O código de tudo isso está em `scripts/qualidade.gd`.
 
 ## Ferramentas de desenvolvimento
 

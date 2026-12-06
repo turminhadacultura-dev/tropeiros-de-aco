@@ -211,6 +211,36 @@ Ver `CONTINUAR-AQUI.md` (passos e decisões) e `art/modelos/LISTA.md` (peças, t
       autoteste (avisa) e exporta `build\CaminhoDasTropas.exe` — **um arquivo só** (`embed_pck`),
       com `export_presets.cfg` (preset "Windows Desktop", x86_64). Conferido: o export só falhava
       por falta dos templates; com eles o EXE abre e roda igual ao jogo.
+- [x] **PC mais básico: perfis de qualidade + gerador otimizado** (05/12/2026, pedido: "vamos
+      configurar esse gerador para que ele otimize tbm o jogo, para que um pc windows mais
+      basico passo jogar tbm"):
+  - `scripts/qualidade.gd` (novo): perfis **baixa / media / alta**, cada um com os ajustes
+    (capim, vegetação/LOD, sombra, SSAO, glow, resolução interna, água simples, MSAA/FXAA).
+    A escolha é automática: o renderizador manda (OpenGL → "baixa", mobile → "media",
+    Forward+ → "alta"), o jogador pode escolher na pausa (Esc) e a escolha fica em
+    `user://qualidade.cfg`; se o PC ficar abaixo de 24 FPS, o jogo **baixa um degrau sozinho**.
+  - No **OpenGL (Compatibility)** o "baixa" é o teto (`main._nivel_permitido`): mesmo
+    pedindo "alta", o jogo fica no leve e avisa. Ajustes do OpenGL: sombra desligada
+    (o mapa de sombra é pequeno e a mata fazia uma mancha escura em metade da tela),
+    ambiente por cor chapada em vez do céu (`day_cycle.gd`, energia ×1.9), sem
+    FXAA/SSAO/glow/névoa volumétrica, água com `water_simples.gdshader` (o OpenGL não
+    tem `hint_depth_texture`).
+  - `gerar_exe.py --basico` gera **um segundo EXE** (`build\CaminhoDasTropasBasico.exe`)
+    forçado no OpenGL: o truque é trocar o `project.godot` na hora da exportação (o que
+    vai para dentro do PCK é o `project.binary`, então a troca fica no arquivo exportado)
+    e devolver o `project.godot` como estava depois. **Não usar `override.cfg`**: ele
+    depende de entrar no PCK e é frágil.
+  - Conferido na prática: o EXE básico abre em "OpenGL API 3.3.0 - Compatibility",
+    entra no perfil "baixa" sozinho e faz **212 FPS** (o Forward+ faz 64.6 no mesmo
+    notebook). O EXE normal abre em Forward+ a 64.6/49.6 (bench 64.6/49.6, sem regressão).
+  - Autoteste: as mesmas **7 falhas do baseline** (vigia 2, salteador 1, onça 3, desmaio 1),
+    nenhuma nova. Espelho Android sincronizado (`mobile/sincronizar.py`).
+  - **Bug do Godot #125906** (encontrado ao comparar as capturas): no renderizador
+    Compatibility, num MultiMesh com `use_custom_data` e **sem** cor de instância, a cor de
+    vértice da malha sai **preta** — a mata inteira ficava azul-escura no OpenGL (no
+    Forward+ ficava certa). Solução em `vegetation.gd _make_mmi`: `mm.use_colors = true`
+    **antes** de `instance_count` e `mm.set_instance_color(k, Color.WHITE)` em cada
+    instância. Sem isso, o PC básico via a mata escura.
 - [ ] **próximo**: tirar as obras/pinturas dos acampamentos (o jogador só acha as pistas), mais
       vegetação perto dos pousos, e gerar o APK com os modelos novos.
 - [ ] **pedido do usuário para essa mesma fase** (04/12/2026): tirar as obras/pinturas dos acampamentos — o jogador
