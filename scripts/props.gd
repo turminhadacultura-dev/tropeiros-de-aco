@@ -500,6 +500,28 @@ static func marca_facao(seed_value: int) -> Node3D:
 	return n
 
 
+## Bilhete do Corvo: um mourão com um papel pregado por uma faca. O papel é um
+## nó à parte ("Papel"), que some quando o jogador arranca o bilhete.
+static func bilhete_faca(seed_value: int) -> Node3D:
+	var b := MeshBuf.new()
+	var bark := Color(0.27, 0.19, 0.12)
+	var lean := Basis(Vector3.UP, sin(seed_value * 2.3) * 0.0)
+	box(b, Vector3(0, 0.75, 0), Vector3(0.09, 0.8, 0.09), bark, lean)
+	# A faca: cabo de chifre escuro e lâmina cravada no mourão.
+	box(b, lean * Vector3(0.0, 1.32, -0.16), Vector3(0.018, 0.018, 0.08), Color(0.12, 0.1, 0.08), lean)
+	box(b, lean * Vector3(0.0, 1.32, -0.075), Vector3(0.012, 0.025, 0.02), Color(0.6, 0.6, 0.62), lean)
+	var n := _node(b)
+	var pb := MeshBuf.new()
+	box(pb, lean * Vector3(0.0, 1.22, -0.095), Vector3(0.11, 0.15, 0.004), Color(0.9, 0.86, 0.74), lean * Basis(Vector3.FORWARD, 0.04 + 0.0 * seed_value))
+	# Garranchos de tinta (as letras do Corvo).
+	for k in 5:
+		box(pb, lean * Vector3(-0.015 + (k % 2) * 0.02, 1.3 - k * 0.04, -0.1), Vector3(0.07 - k * 0.006, 0.004, 0.002), Color(0.12, 0.08, 0.06), lean)
+	var paper := _node(pb, null, false)
+	paper.name = "Papel"
+	n.add_child(paper)
+	return n
+
+
 static func caixote() -> Node3D:
 	var b := MeshBuf.new()
 	box(b, Vector3(0, 0.2, 0), Vector3(0.3, 0.2, 0.22), Color(0.45, 0.33, 0.2))

@@ -72,6 +72,26 @@ Ver a seção "Etapa 6" no fim deste arquivo (atualizada a cada passo concluído
 - [x] autoteste TUDO OK; bench 64.4 / 49.2
 - O ciclo do dia: 1 h de jogo = 100 s (`day_cycle.gd`), dia inteiro = 40 min.
 
+## Etapa 8 (melhorias baratas da análise crítica: `..\Caminho das Tropas - Analise Critica de Game Design.md`)
+- [x] backup `backups\etapa8-antes-das-melhorias`
+- [x] brilho dourado só como dica depois de 150 s sem achar nada (`challenge.gd`)
+- [x] pistas evoluem: bússola (tocas 1–5), sol (6–9), Cruzeiro do Sul (10) (`_clue_mode`, `_rumo_ceu`)
+- [x] bilhetes do Corvo nas tocas 4, 6, 8; assobio do Corvo à noite (`_build_corvo`, `_update_corvo`)
+- [x] salteador não manda mais de volta pela estrada (só −1; montado, cai da mula)
+- [x] página educativa sai do painel de recompensa (fica no diário, com a pintura)
+- [x] falas dos tropeiros mudam com o progresso (`_fala_progresso`)
+- [x] autoteste TUDO OK
+- [x] final jogável: resgate do Joaquim e escolta até o Pouso de Jaguariaíva (`_start_resgate`,
+      `_start_escort`, `_update_escort`, `_show_final`; textos `resgate` e `final_completion`)
+- [x] montagem das pinturas sem os títulos (só as imagens)
+- [x] autoteste com `--so=final|melhorias|perigos|fauna` roda um teste só
+- Atenção: no modo headless, o Godot pode dar segmentation fault ao fechar se a cena de chegada
+  da toca 10 estiver aberta (com janela, não acontece). Por isso o `_test_final` marca todas as
+  tocas como achadas (stage 3), como num jogo real.
+- Próximas da análise (médio custo, ainda não feitas): cheia roteirizada na toca 3, o moço do
+  bando como personagem, refazer desafios 1/4/6, ferramenta de furtividade (imitar a gralha).
+  **E testar com jogadores reais.**
+
 ## Próximas ideias (não pedidas ainda)
 - Testar jogando se achar as tocas e passar pelos vigias ficou difícil ou fácil demais
   (`HIDDEN_RANGE` em `camp_site.gd`, `VIGIA_RANGE_*` em `perigos.gd`, distâncias em `gen_sites`).

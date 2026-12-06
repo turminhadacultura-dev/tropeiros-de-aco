@@ -11,10 +11,14 @@ extends Node3D
 ##   gaze   – olhar fixo por um instante (Sol, Lua, Cruzeiro do Sul, nuvem, árvore)
 
 signal found(ch: Challenge, target: Dictionary)
+## O jogador procura há muito tempo sem achar nada: os brilhos dourados aparecem como dica.
+signal hint_sparkle(ch: Challenge)
 
 ## Direção do Cruzeiro do Sul no céu (ao sul, +Z, a meia altura).
 const CROSS_DIR := Vector3(0.12, 0.55, 0.83)
 const GAZE_TIME := 1.2
+## Segundos procurando sem achar nada até os objetos brilharem (a dica).
+const SPARKLE_DELAY := 150.0
 
 const NAMES := {
 	"sela": "Sela", "ferradura": "Ferradura", "saco_de_mantimentos": "Saco de mantimentos",
@@ -49,6 +53,9 @@ var _rng := RandomNumberGenerator.new()
 var _t := 0.0
 var _gaze_idx := -1
 var _gaze_t := 0.0
+## Tempo desde o último achado com o desafio ativo; passou de SPARKLE_DELAY, brilha.
+var search_t := 0.0
+var sparkling := false
 
 
 static func label_for(id: String) -> String:
@@ -358,15 +365,16 @@ func _blocked(p: Vector3) -> bool:
 
 func activate() -> void:
 	active = true
+	search_t = 0.0
+	sparkling = false
 	for t in targets:
-		if t.has("sparkle") and not t["found"]:
-			(t["sparkle"] as GPUParticles3D).emitting = true
 		if t.has("audio") and not t["found"]:
 			(t["audio"] as AudioStreamPlayer3D).play()
 
 
 func deactivate() -> void:
 	active = false
+	sparkling = false
 	for t in targets:
 		if t.has("sparkle"):
 			(t["sparkle"] as GPUParticles3D).emitting = false
@@ -483,6 +491,7 @@ func mark_found(t: Dictionary, animate: bool) -> void:
 	if t["found"]:
 		return
 	t["found"] = true
+	search_t = 0.0
 	if t.has("sparkle"):
 		(t["sparkle"] as GPUParticles3D).emitting = false
 	if t.has("audio") and animate:
@@ -559,8 +568,26 @@ func checklist() -> Array[String]:
 	return out
 
 
+## Liga os brilhos dourados dos objetos ainda não achados (dica).
+func start_sparkles() -> void:
+	sparkling = true
+	for t in targets:
+		if t.has("sparkle") and not t["found"]:
+			(t["sparkle"] as GPUParticles3D).emitting = true
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	if active and not sparkling and not is_done():
+		var has_pick := false
+		for t in targets:
+			if t.has("sparkle") and not t["found"]:
+				has_pick = true
+		if has_pick:
+			search_t += delta
+			if search_t >= SPARKLE_DELAY:
+				start_sparkles()
+				hint_sparkle.emit(self)
 	for t in targets:
 		var n: Node3D = t["node"]
 		if n == null or not n.visible:

@@ -71,8 +71,11 @@ luz, e nada delas aparece a mais de 34 m. O jogo não aponta o caminho: quem ach
 - **carta e páginas do diário**: a carta (no começo) dá a pista do 1º pouso; a página
   achada com a pintura de cada pouso dá a pista do seguinte. A pista é calculada a partir
   do mundo (`_clue_long` em `scripts/main.gd`): trecho entre dois marcos, lado da trilha
-  (nascente/leste ou poente/oeste), antes ou depois do vau, o rumo da bússola a seguir
-  da fita (N, NE, L…) e quantos passos;
+  (nascente/leste ou poente/oeste), antes ou depois do vau, o rumo a seguir da fita e
+  quantos passos. O rumo evolui com o que o jogador aprende: pela **bússola** nas tocas
+  1–5, pelo **sol** (sol do meio-dia ao norte, nascente a leste) nas tocas 6–9, depois do
+  desafio "Ler o Céu", e pelo **Cruzeiro do Sul** na toca 10, depois do "Céu do Sul". O
+  painel do HUD volta a mostrar a sigla da bússola depois de 5 min de busca;
 - **painel no canto da tela** e **diário [Tab]**: mostram a pista atual;
 - **marcos de pedra**: numerados, a cada 100 m de trilha, do lado direito de quem vai para o norte;
 - **fita vermelha**: marca a entrada do rastro. Mas há **14 fitas falsas** do Corvo, iguais,
@@ -89,7 +92,7 @@ luz, e nada delas aparece a mais de 34 m. O jogo não aponta o caminho: quem ach
 
 A história fica em `data/historia.json`: a `carta` do começo, um capítulo por pouso
 (narração, desafio, texto de conclusão, conquista, página educativa e a página do
-`diario` do Joaquim) e o final (`final_completion`). No texto da carta e das páginas,
+`diario` do Joaquim), o `resgate` e o final (`final_completion`). No texto da carta e das páginas,
 `{pista}` é trocado pela pista do pouso seguinte. O pouso *n* usa a obra *n* de `data/obras.json`.
 
 | # | Toca | Desafio | Como funciona no jogo |
@@ -105,7 +108,8 @@ A história fica em `data/historia.json`: a `carta` do começo, um capítulo por
 | 9 | A Noite Chegou | O Céu do Sul | olhar a Lua e o Cruzeiro do Sul (ao sul) e pegar 5 vaga-lumes |
 | 10 | A Toca do Corvo | A Rota do Joaquim | pôr as 10 pinturas na ordem da viagem |
 
-Os objetos brilham em dourado enquanto não são achados. Se o desafio precisa da noite
+Os objetos não brilham: é preciso observar. Só depois de 2,5 min procurando sem achar
+nada (`Challenge.SPARKLE_DELAY`) os que faltam ganham um brilho dourado, como dica. Se o desafio precisa da noite
 (ou do Sol) e não é a hora certa, dá para **descansar junto ao fogo** e passar o tempo.
 A obra do cavalete só pode ser descoberta depois do desafio. Os tipos de desafio
 reconhecidos estão em `scripts/challenge.gd`; um objeto desconhecido vira um caixote.
@@ -123,7 +127,7 @@ acorda no rancho mais perto, umas horas depois (nunca perde o progresso).
 | Quero-quero | casais com ninho no capim, perto da estrada | grita quando alguém se aproxima; perto do ninho dá rasantes: o 1º só raspa, os outros bicam (−1) |
 | Jararaca | capim e beira da mata; algumas no rastro das tocas | levanta a cabeça e chia a 6 m; a menos de 1,7 m dá o bote (−1 e fica lento 25 s). Não ataca quem está montado |
 | Marimbondo | casas de papel em galhos secos, na mata | chegando perto (ou passando correndo) o enxame persegue e ferroa (−1 a cada 1,8 s). Desiste depois de 14 s, longe da casa ou se o jogador pular na água |
-| Salteador do Corvo (poncho vermelho) | 4 na beira da estrada, o primeiro logo depois do vau do Iapó; nenhum antes | vigia a estrada a ~12 m dela; como o vigia, mas desconfia mais devagar. Quem é pego leva −1 e volta ~45 m pela estrada. Agachado na estrada, passa. Some quando a toca seguinte a ele é achada |
+| Salteador do Corvo (poncho vermelho) | 4 na beira da estrada, o primeiro logo depois do vau do Iapó; nenhum antes | vigia a estrada a ~12 m dela; como o vigia, mas desconfia mais devagar. Quem é pego leva um empurrão (−1), sem voltar pela estrada; se estava montado, cai e a mula foge uns 30 m para trás. Agachado na estrada, passa. Some quando a toca seguinte a ele é achada |
 | Onça-pintada | 4 na mata fechada, longe do começo | de dia dorme no mato e foge de gente. De noite esturra e segue o jogador por trás, chegando mais perto (mais devagar com a lanterna acesa). Encarada por 1,2 s, desiste e foge; se chegar a 3 m pelas costas, dá o bote (−2). Não chega perto de quem está montado nem dos pousos |
 | Vigia do Corvo | rondando as tocas 4 a 10 ainda não achadas | vê num cone de ~53°: 19 m de dia, 9 m de noite, 28 m se a lanterna estiver acesa; agachado, metade. Troncos e moitas tapam a visão. Se a desconfiança (👁) enche, pega o jogador (−1) e o larga na fita da estrada. Quando a toca é achada, ele foge |
 
@@ -134,6 +138,30 @@ conquista **Naturalista** 🪶. O caderno aparece no diário [Tab]. Arquivos: `s
 
 **Ciclo do dia**: 1 hora do jogo = 100 s reais, então um dia inteiro dura 40 min
 (`SECONDS_PER_HOUR` em `scripts/day_cycle.gd`).
+
+## O final
+
+Na toca 10, as pinturas são montadas na ordem da viagem só pelas imagens, sem os títulos.
+Depois da última pintura, o jogador acha o **Joaquim amarrado** (texto `resgate`) e precisa
+**levá-lo até o Pouso de Jaguariaíva**, ~320 m de volta para o sul pela estrada, antes do
+Corvo (`_start_escort`, `_update_escort` em `scripts/main.gd`). O Joaquim segue o jogador e
+comenta o caminho; se ficar a mais de 35 m, alcança por um atalho. Os salteadores da estrada
+voltam a vigiar durante a escolta. No pouso há uma roda da tropa da Dona Firmina; ao chegar,
+o Joaquim avisa e vem o certificado com o desfecho (o bando cai na armadilha, e o moço do bando
+vira tropeiro aprendiz). Um jogo salvo no meio da escolta volta com o Joaquim ao lado.
+
+## O Corvo
+
+O chefe do bando se faz sentir sem aparecer:
+- **bilhetes pregados com faca** num mourão perto das tocas 4, 6 e 8 (`BILHETES` em
+  `scripts/main.gd`), cada vez mais ameaçadores; lidos ao chegar perto, depois de achar a toca;
+- **assobio do Corvo** (`Ambience.make_corvo_whistle`) ecoando na mata de noite, depois da
+  4ª toca, longe dos pousos;
+- os tropeiros **comentam o progresso** do jogador (`_fala_progresso`): o Corvo está
+  nervoso, perguntou por você, um moço do bando pediu água...
+
+A página educativa de cada toca não aparece mais no painel da recompensa: fica guardada
+com a pintura, no diário [Tab].
 
 ## Tropas
 
@@ -211,7 +239,9 @@ godot_console --path . -- --shot=C:/temp/carta.png --carta              # carta 
 godot_console --path . -- --shot=C:/temp/pagina.png --page=3            # página do diário do pouso 4
 godot_console --path . -- --shot=C:/temp/marco.png --marco=14 --hour=10 # marco de pedra 14, visto da trilha
 godot_console --path . -- --shot=C:/temp/pista.png --pista=4 --trail=0.42  # painel com a pista do pouso 5
-godot_console --path . -- --shot=C:/temp/garca.png --bicho=garca --dist=5  # também curucaca, queroquero, ninho, jararaca, marimbondo, vigia, salteador, onca (--onca=dorme|espreita, --lantern, --n=i, --ang, --hud=vida, --perigo liga os perigos)
+godot_console --path . -- --shot=C:/temp/garca.png --bicho=garca --dist=5  godot_console --path . -- --shot=C:/temp/escolta.png --escolta   # o Joaquim solto, na toca do Corvo
+godot_console --path . -- --shot=C:/temp/bilhete.png --bilhete=3 --dist=1.4  # bilhete do Corvo (3, 5 ou 7)
+# também curucaca, queroquero, ninho, jararaca, marimbondo, vigia, salteador, onca (--onca=dorme|espreita, --lantern, --n=i, --ang, --hud=vida, --perigo liga os perigos)
 godot_console --path . -- --bench --sem=fauna,perigos,obs   # desempenho sem os sistemas novos (para comparar)
 ```
 

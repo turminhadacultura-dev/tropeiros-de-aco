@@ -447,3 +447,30 @@ static func make_esturro() -> AudioStreamWAV:
 			v += (saw * 0.55 + sin(TAU * f * 2.0 * t) * 0.2 + lp2 * 2.4) * env
 		s[k] = clampf(v * 0.75, -1.0, 1.0)
 	return _wav(s, false)
+
+
+## Assobio do Corvo: longo, grave e descendente, com um trinado no fim. Bem
+## diferente do assobio alegre de chamar a mula.
+static func make_corvo_whistle() -> AudioStreamWAV:
+	var n := int(1.9 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var ph := 0.0
+	for k in n:
+		var t := float(k) / RATE
+		var f: float
+		var env: float
+		if t < 0.55:
+			var u := t / 0.55
+			f = lerpf(1150.0, 1350.0, u)
+			env = sin(PI * u) * 0.9
+		elif t < 0.68:
+			f = 1350.0
+			env = 0.0
+		else:
+			var u := (t - 0.68) / 1.22
+			f = lerpf(1500.0, 820.0, u * u) + sin(t * 34.0) * 40.0 * u
+			env = sin(PI * minf(u * 1.6, 1.0) * 0.5 + (0.0 if u < 0.62 else 0.0)) * (1.0 - u * u)
+		ph += TAU * f / RATE
+		s[k] = (sin(ph) + sin(ph * 2.0) * 0.12) * env * 0.4
+	return _wav(s, false)

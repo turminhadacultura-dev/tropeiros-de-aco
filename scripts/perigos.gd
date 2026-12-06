@@ -457,8 +457,8 @@ func _vigias(dt: float, pp: Vector3) -> void:
 			v["meter"] = 0.0
 			v["said"] = false
 			if road:
-				v["cool"] = 25.0
-				t.say("Alto lá! Essa estrada é do Corvo. Volta pra trás!", 3.0)
+				v["cool"] = 45.0
+				t.say("Alto lá! Essa estrada é do Corvo!", 3.0)
 				assaltado.emit(int(v["site"]))
 			else:
 				t.say("Te peguei, xereta! Volta pra estrada!", 3.0)

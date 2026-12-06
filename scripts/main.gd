@@ -89,6 +89,30 @@ const CADERNO := {
 	"onca": ["Onça-pintada", "O maior felino das Américas. Caça sozinha, de noite, e esturra (um ronco rouco, 'uh-uh-uh') para marcar o território. Cada onça tem as rosetas diferentes, como uma impressão digital. Hoje está ameaçada de extinção: quase sumiu do Paraná por causa da caça e da derrubada da mata."],
 }
 var fauna: Fauna
+## Bilhetes do Corvo pregados a faca nas tocas 4, 6 e 8: a ameaça aumenta.
+const BILHETES := {
+	3: "Quem anda farejando o meu rastro: volte para a estrada enquanto pode. A mata não devolve xereta.
+
+— C.",
+	5: "Achou a cuia do velho? Ele é esperto, mas eu sou mais. Para cada fita sua que você desamarra, eu amarro outras duas.
+
+— C.",
+	7: "Já sei quem você é: o aprendiz do Joaquim. O velho fala de você dormindo. Pois venha, então. A minha toca é a mais funda de todas, e eu estou esperando.
+
+— C.",
+}
+var bilhetes := {}
+var _corvo_snd: AudioStreamPlayer3D
+var _corvo_t := 60.0
+## Os outros testes passam perto das tocas: lá os bilhetes ficam desligados.
+var _bilhetes_on := true
+## Final: levar o Joaquim, solto, até o Pouso de Jaguariaíva antes do Corvo.
+var joaquim: Tropeiro
+var _escort := false
+var _escort_done := false
+var _escort_said := 0.0
+var _roda_final: Espera
+const ESCORT_GOAL := "Jaguaria"
 var vegetation: Vegetation
 var perigos: Perigos
 var vida := VIDA_MAX
@@ -209,10 +233,13 @@ func _generate() -> void:
 	_build_caravans()
 	_build_enchente()
 	_build_fauna()
+	_build_corvo()
 	ambience = Ambience.new()
 	add_child(ambience)
 	var has_save := _load_progress()
 	_update_plumes()
+	if has_save and bool(_get_flag("escolta")) and not bool(_get_flag("ending_seen")):
+		_start_escort(false)
 	print("Mundo gerado em %d ms" % (Time.get_ticks_msec() - t0))
 
 	if _args.has("shot"):
@@ -718,6 +745,176 @@ Vire-se e encare a onça: de lanterna acesa você a vê de longe. De costas, ela
 		perigos.set_process(false)
 
 
+# ================================================================ o final: resgate e escolta
+
+func _escort_rancho() -> Rancho:
+	for r in ranchos:
+		if r.nome.contains(ESCORT_GOAL):
+			return r
+	return ranchos[ranchos.size() - 1] if ranchos.size() > 0 else null
+
+
+## Todas as pinturas achadas: o Joaquim está amarrado atrás da barraca da última toca.
+func _start_resgate() -> void:
+	var rs := historia.get("resgate", {}) as Dictionary
+	ui.show_story("O fim da busca", str(rs.get("titulo", "Joaquim")), str(rs.get("texto", "")),
+		"Agora:", str(rs.get("objetivo", "Leve o Joaquim até o Pouso de Jaguariaíva.")), "Vamos, Joaquim!   [E]")
+	_story_kind = "resgate"
+	_set_state(State.NARRATION)
+	_play(_fanfare)
+	_say(str(rs.get("texto", "")))
+
+
+## O Joaquim, solto, passa a seguir o jogador. `at_camp`: aparece na última toca;
+## senão (jogo carregado no meio da escolta), ao lado do jogador.
+func _start_escort(at_camp: bool) -> void:
+	_set_flag("escolta", true)
+	_escort = true
+	_escort_done = false
+	if joaquim == null:
+		joaquim = Tropeiro.new()
+		joaquim.name = "Joaquim"
+		joaquim.poncho_override = Color(0.52, 0.5, 0.46)
+		joaquim.hat_override = Color(0.38, 0.3, 0.22)
+		add_child(joaquim)
+		joaquim.build(1871)
+	var p := player.global_position + player.global_basis.x * 1.6
+	if at_camp:
+		var last := sites[sites.size() - 1]
+		p = last.global_transform * Vector3(-2.5, 0, 3.0)
+	joaquim.global_position = Vector3(p.x, world.height_at(p.x, p.z), p.z)
+	joaquim.visible = true
+	# A tropa da Dona Firmina pousada em Jaguariaíva, sem saber de nada.
+	var r := _escort_rancho()
+	if _roda_final == null and r != null:
+		_roda_final = Espera.new()
+		_roda_final.name = "RodaJaguariaiva"
+		add_child(_roda_final)
+		var xf := r.global_transform * Transform3D(Basis(), Vector3(6.5, 0, 8.0))
+		xf.origin.y = world.height_at(xf.origin.x, xf.origin.z)
+		_roda_final.global_transform = xf
+		_roda_final.build(5, 4, 977, _npc_sounds, _fire_resources(), Ambience.make_crackle(17))
+		_roda_final.player = player
+		_roda_final.news = func() -> String: return "Boa noite, vivente! Pouso tranquilo hoje, graças a Deus."
+	if _roda_final:
+		_roda_final.set_active(true)
+	_save_progress()
+	_escort_said = 20.0
+	joaquim.say("Por aqui. E de olho na beira da estrada.", 3.0)
+
+
+func _update_escort(delta: float) -> void:
+	if joaquim == null or _escort_done:
+		return
+	var pp := player.global_position
+	var jp := joaquim.global_position
+	var to := pp - jp
+	to.y = 0.0
+	var d := to.length()
+	var moved := 0.0
+	if d > 35.0:
+		# Ficou muito para trás (mula, desmaio): alcança o jogador por um atalho.
+		var back := pp - (-player.global_basis.z) * 4.0
+		joaquim.global_position = Vector3(back.x, world.height_at(back.x, back.z), back.z)
+	elif d > 2.6 and state == State.PLAYING:
+		var step := minf(clampf((d - 2.0) * 1.6, 0.0, 9.0) * delta, d - 2.2)
+		var np := jp + to.normalized() * step
+		np.y = world.height_at(np.x, np.z)
+		joaquim.global_position = np
+		joaquim.rotation.y = lerp_angle(joaquim.rotation.y, atan2(-to.x, -to.z), clampf(delta * 6.0, 0.0, 1.0))
+		moved = step
+	joaquim.look_at_world(player.camera.global_position, d < 6.0)
+	joaquim.set_lantern(day.night > 0.5)
+	joaquim.animate(moved, delta, true)
+	# Comentários pelo caminho.
+	_escort_said -= delta
+	if _escort_said <= 0.0 and state == State.PLAYING:
+		_escort_said = randf_range(25.0, 40.0)
+		var falas := [
+			"Esse marco aí fui eu que ajudei a fincar, faz uns vinte anos.",
+			"Você leu o caminho direitinho. Eu sabia que tinha olho bom.",
+			"O moço do bando... tomara que ele saia dessa vida.",
+			"Ouviu? Nada de grilo. Tem gente no mato.",
+			"A Dona Firmina é teimosa, mas escuta um velho amigo.",
+		]
+		joaquim.say(str(falas[randi() % falas.size()]), 3.5)
+	var r := _escort_rancho()
+	if r != null and state == State.PLAYING:
+		var rp := r.global_position
+		if Vector2(pp.x - rp.x, pp.z - rp.z).length() < 16.0 and Vector2(joaquim.global_position.x - rp.x, joaquim.global_position.z - rp.z).length() < 22.0:
+			_escort_done = true
+			_finish_escort()
+
+
+func _finish_escort() -> void:
+	joaquim.say("Firmina! Apaga esse fogo e esconde a carga, que o Corvo vem aí!", 4.0)
+	_play(_chime)
+	await get_tree().create_timer(3.0).timeout
+	_show_final()
+
+
+# ================================================================ o Corvo
+
+func _build_corvo() -> void:
+	for i: int in BILHETES:
+		if i >= sites.size():
+			continue
+		var sp := sites[i].global_position
+		var to_gate := world.site_gate[i] - sp
+		to_gate.y = 0.0
+		var p := sp + to_gate.normalized() * 6.5
+		var n := Props.bilhete_faca(i)
+		add_child(n)
+		n.global_position = Vector3(p.x, world.height_at(p.x, p.z), p.z)
+		n.rotation.y = atan2(-to_gate.x, -to_gate.z)   # o papel virado para quem chega
+		bilhetes[i] = n
+	_corvo_snd = AudioStreamPlayer3D.new()
+	_corvo_snd.stream = Ambience.make_corvo_whistle()
+	_corvo_snd.unit_size = 30.0
+	_corvo_snd.max_distance = 160.0
+	add_child(_corvo_snd)
+
+
+## Bilhetes: lidos ao chegar perto (depois de achar a toca). De noite, depois da
+## 4ª toca, o assobio do Corvo chamando os homens dele ecoa na mata.
+func _update_corvo(delta: float) -> void:
+	for i: int in bilhetes:
+		var n: Node3D = bilhetes[i]
+		var lido := bool(_get_flag("bilhete_%d" % i))
+		var paper := n.get_node_or_null("Papel") as Node3D
+		if paper:
+			paper.visible = not lido
+		if lido or state != State.PLAYING or stage[i] < 1 or not _bilhetes_on:
+			continue
+		if n.global_position.distance_to(player.global_position) < 3.0:
+			_set_flag("bilhete_%d" % i, true)
+			_play(_chime)
+			ui.show_story("Um bilhete pregado com faca", "Para quem vem atrás", str(BILHETES[i]), "", "", "Arrancar o bilhete   [E]")
+			_story_kind = "bilhete"
+			_set_state(State.NARRATION)
+			_say(str(BILHETES[i]).replace("— C.", "Assinado: C."))
+			return
+	if state != State.PLAYING or stage.size() < 4 or stage[3] < 1 or stage[stage.size() - 1] >= 1:
+		return
+	if day.night < 0.6:
+		return
+	_corvo_t -= delta
+	if _corvo_t > 0.0:
+		return
+	_corvo_t = randf_range(90.0, 170.0)
+	for r in ranchos:
+		if r.global_position.distance_to(player.global_position) < 40.0:
+			return
+	var a := randf() * TAU
+	var pp := player.global_position
+	_corvo_snd.global_position = pp + Vector3(cos(a), 0.0, sin(a)) * 55.0 + Vector3(0, 3, 0)
+	_corvo_snd.play()
+	if not bool(_get_flag("dica_assobio")):
+		_set_flag("dica_assobio", true)
+		ui.show_toast("Um assobio longo e grave atravessa a mata escura...
+O Joaquim dizia: é assim que o Corvo chama os homens dele.", 7.0)
+
+
 func _hurt(n: int, causa: String) -> void:
 	if not dangers_on or state != State.PLAYING or _fainting or _invuln > 0.0:
 		return
@@ -827,43 +1024,29 @@ func _on_pego(i: int) -> void:
 	_hurt(1, "vigia")
 
 
-## Pego por salteadores na estrada: leva um tombo e volta um pedaço do caminho.
+## Pego por salteadores na estrada: um empurrão, uma ameaça e um coração a menos.
+## O jogador não volta pela estrada (caminhar de novo o mesmo trecho só irrita);
+## quem estava montado cai da mula, que se assusta e corre para longe.
 func _on_assalto(_site: int) -> void:
 	if not dangers_on or state != State.PLAYING or _fainting:
 		return
-	_fainting = true
-	player.enabled = false
-	var tw := create_tween()
-	tw.tween_property(ui.fade, "color:a", 1.0, 0.8)
-	await tw.finished
 	if montaria != null and montaria.ridden():
 		montaria.dismount()
-	var k := world.nearest_trail_index(player.global_position)
-	var back := k
-	while back > 0 and world.trail_cum[k] - world.trail_cum[back] < 45.0:
-		back -= 1
-	var dest := world.trail[back]
-	dest.y = world.height_at(dest.x, dest.z) + 0.1
-	player.global_position = dest
-	player.velocity = Vector3.ZERO
-	var dir := world.trail_direction(back)
-	player.rotation.y = atan2(-dir.x, -dir.z)
+		var pp := player.global_position
+		var k := world.nearest_trail_index(pp)
+		var back := k
+		while back > 0 and world.trail_cum[k] - world.trail_cum[back] < 30.0:
+			back -= 1
+		var mp := world.trail[back]
+		montaria.place(Vector3(mp.x, world.height_at(mp.x, mp.z), mp.z), world.trail_direction(back))
 	player.set_crouching(false)
-	if montaria != null:
-		montaria.place(dest + Vector3(-dir.z, 0, dir.x) * 2.5, dir)
 	perigos.calm_down()
-	await get_tree().create_timer(0.5).timeout
-	var tw2 := create_tween()
-	tw2.tween_property(ui.fade, "color:a", 0.0, 1.0)
-	_fainting = false
-	if state == State.PLAYING:
-		player.enabled = true
 	if not bool(_get_flag("ferido_salteador")):
 		_set_flag("ferido_salteador", true)
-		ui.show_toast("Salteadores do Corvo! Eles vigiam a estrada depois do vau do Iapó.
-Te derrubaram e te mandaram de volta. Passe agachado [C], ou dê a volta longe da estrada.", 8.0)
+		ui.show_toast("Salteadores do Corvo! \"Some daqui, que essa estrada tem dono.\"
+Perto deles, passe agachado [C] ou dê a volta longe da estrada. Montado, eles te veem de longe.", 8.0)
 	else:
-		ui.show_toast("Os salteadores te pegaram de novo! De volta um pedaço da estrada.", 3.0)
+		ui.show_toast("Os salteadores te derrubaram de novo! \"Da próxima vez não tem conversa.\"", 3.5)
 	_hurt(1, "salteador")
 
 
@@ -900,7 +1083,7 @@ func _update_dangers(delta: float) -> void:
 salteadores vigiam a beira da estrada. Ande agachado [C] perto deles, ou dê a volta.", 8.0)
 	for v in perigos.vigias:
 		var si := int(v["site"])
-		perigos.set_vigia_active(si, stage[si] == 0)
+		perigos.set_vigia_active(si, stage[si] == 0 or (_escort and not _escort_done and v.has("road")))
 	ui.set_detect(perigos.detect if state == State.PLAYING else 0.0)
 
 
@@ -1038,6 +1221,9 @@ func _build_challenges() -> void:
 		add_child(ch)
 		ch.build(world, sites[i], day, i, _challenge_spec(i), ctx)
 		ch.found.connect(_on_target_found)
+		ch.hint_sparkle.connect(func(_c: Challenge) -> void:
+			if state == State.PLAYING:
+				ui.show_toast("Você já procura faz tempo... Repare: alguma coisa reflete a luz ali perto.", 5.0))
 		challenges.append(ch)
 	day.sky_mat.set_shader_parameter("cross_dir", Challenge.CROSS_DIR.normalized())
 	_sfx = AudioStreamPlayer.new()
@@ -1234,7 +1420,7 @@ func _clue_parts(i: int) -> Dictionary:
 		trecho = "entre o marco %d e o marco %d" % [a, a + 1]
 	var vau := ""
 	if _stream_cum > 0.0:
-		vau = "antes do vau do riacho" if _gate_cum[i] < _stream_cum else "depois do vau do riacho"
+		vau = "antes do vau do Iapó" if _gate_cum[i] < _stream_cum else "depois do vau do Iapó"
 	var to := sites[i].global_position - world.site_gate[i]
 	var rumo := _rumo(atan2(to.x, -to.z))
 	return {
@@ -1254,6 +1440,39 @@ func _rumo(bearing: float) -> Array:
 	return nomes[k]
 
 
+## Como a pista diz o rumo: pela bússola (tocas 1–5), pelo sol (6–9, depois de o
+## jogador aprender a se orientar pelo Sol na toca 5) e pelo Cruzeiro do Sul (10,
+## depois de aprender a achar o sul pelas estrelas na toca 9).
+const RUMO_SOL_DESDE := 5
+const RUMO_ESTRELA_DESDE := 9
+
+
+func _clue_mode(i: int) -> String:
+	if i >= RUMO_ESTRELA_DESDE:
+		return "estrela"
+	if i >= RUMO_SOL_DESDE:
+		return "sol"
+	return "bussola"
+
+
+## Onde fica uma referência em relação a quem anda no rumo dado.
+func _relativo(ref_bearing: float, rumo_bearing: float) -> String:
+	var rel := fposmod(rad_to_deg(ref_bearing - rumo_bearing), 360.0)
+	var k := int(round(rel / 45.0)) % 8
+	return ["bem à sua frente", "à frente, do lado direito", "do seu lado direito", "atrás de você, do lado direito",
+		"bem às suas costas", "atrás de você, do lado esquerdo", "do seu lado esquerdo", "à frente, do lado esquerdo"][k]
+
+
+## O rumo mata adentro dito pelo céu, como um tropeiro diria.
+func _rumo_ceu(i: int) -> String:
+	var to := sites[i].global_position - world.site_gate[i]
+	var b := atan2(to.x, -to.z)
+	if _clue_mode(i) == "estrela":
+		return "de noite, ache o Cruzeiro do Sul e ande com ele %s" % _relativo(PI, b)
+	var nasc := _relativo(PI * 0.5, b)
+	return "ande com o sol do meio-dia %s (o sol nasce %s)" % [_relativo(0.0, b), nasc]
+
+
 ## A pista por extenso, como o Joaquim escreveria.
 func _clue_long(i: int) -> String:
 	if i < 0 or i >= sites.size():
@@ -1262,7 +1481,13 @@ func _clue_long(i: int) -> String:
 	var onde := str(p["trecho"])
 	if str(p["vau"]) != "":
 		onde += ", " + str(p["vau"])
-	return "A entrada do próximo esconderijo fica %s, do lado do %s: uma fita vermelha na beira da trilha. Dali, entre na mata rumo ao %s, uns %d passos, seguindo as marcas de facão nos mourões." % [onde, p["lado"], p["rumo"], p["passos"]]
+	var rumo := "rumo ao %s" % p["rumo"]
+	match _clue_mode(i):
+		"sol":
+			rumo = "sem olhar a bússola, que o Corvo anda de olho nela: %s" % _rumo_ceu(i)
+		"estrela":
+			rumo = "%s, como te ensinei" % _rumo_ceu(i)
+	return "A entrada do próximo esconderijo fica %s, do lado do %s: uma fita vermelha na beira da trilha. Dali, entre na mata %s, uns %d passos, seguindo as marcas de facão nos mourões." % [onde, p["lado"], rumo, p["passos"]]
 
 
 ## A pista resumida para o painel do HUD.
@@ -1272,7 +1497,11 @@ func _clue_lines(i: int) -> Array[String]:
 	var lines: Array[String] = [t.substr(0, 1).to_upper() + t.substr(1), "Fita vermelha do lado %s" % p["lado_curto"]]
 	if str(p["vau"]) != "":
 		lines.append(str(p["vau"]).substr(0, 1).to_upper() + str(p["vau"]).substr(1))
-	lines.append("Mata adentro: rumo %s (%s), ~%d passos" % [p["rumo"], p["rumo_curto"], p["passos"]])
+	if _clue_mode(i) == "bussola" or (_search_for == i and _search_t > 300.0):
+		lines.append("Mata adentro: rumo %s (%s), ~%d passos" % [p["rumo"], p["rumo_curto"], p["passos"]])
+	else:
+		var r := _rumo_ceu(i)
+		lines.append("Mata adentro: %s, ~%d passos" % [r.substr(0, 1).to_upper() + r.substr(1), p["passos"]])
 	lines.append("Siga as marcas de facão")
 	return lines
 
@@ -1332,7 +1561,36 @@ func _rumor() -> String:
 			return "Ouvi gente no mato do lado do %s, depois do marco %d. Não era tropeiro, não." % [p["lado_prosa"], maxi(int(p["a"]), 1)]
 		if r < 0.35:
 			return "Vi uns homens entrarem na mata do lado do %s. Gente do Corvo, aposto." % p["lado_prosa"]
+	var fala := _fala_progresso()
+	if fala != "" and randf() < 0.35:
+		return fala
 	return RUMORES[randi() % RUMORES.size()]
+
+
+## O que os tropeiros comentam sobre o jogador: muda conforme ele acha as tocas.
+func _fala_progresso() -> String:
+	var achadas := 0
+	for s in stage:
+		if s >= 1:
+			achadas += 1
+	var falas: Array = []
+	if achadas >= sites.size():
+		falas = ["Então foi você que trouxe o velho Joaquim de volta! Santana inteira fala disso.",
+			"O Joaquim contou tudo no pouso. Bebi um mate em sua homenagem, vivente."]
+	elif achadas >= 7:
+		falas = ["O Corvo anda perguntando por você, vivente. Cuidado à noite.",
+			"Dizem que o bando trocou de toca duas vezes numa noite só. Estão com medo de você.",
+			"Um moço do bando, novinho, passou aqui pedindo água. Perguntou se o velho ainda tinha amigos."]
+	elif achadas >= 4:
+		falas = ["Andam dizendo que o Corvo está nervoso: alguém está achando as tocas dele.",
+			"Um homem de poncho preto perguntou por você no pouso. Não disse o nome, nem precisava.",
+			"Você que é o aprendiz do Joaquim? O velho sempre dizia que você tinha olho bom."]
+	elif achadas >= 1:
+		falas = ["Você é quem anda atrás do velho Joaquim? Tem coragem, hein.",
+			"Se precisar de pouso, Santana do Iapó tem lugar pra você. Todo mundo quer o Joaquim de volta."]
+	if falas.is_empty():
+		return ""
+	return str(falas[randi() % falas.size()])
 
 
 # ================================================================ história
@@ -1412,12 +1670,17 @@ func _close_story() -> void:
 	if kind == "page":
 		_check_ending()
 		return
+	if kind == "bilhete":
+		return
+	if kind == "resgate":
+		_start_escort(true)
+		return
 	if _current >= 0 and not _sparkle_hint_shown:
 		var t := challenges[_current]
 		for tg in t.targets:
 			if tg["kind"] != "gaze":
 				_sparkle_hint_shown = true
-				ui.show_toast("Procure os brilhos dourados. Chegue perto, olhe e aperte [E].", 5.0)
+				ui.show_toast("Procure com atenção em volta da toca. Chegue perto, olhe e aperte [E].", 5.0)
 				break
 
 
@@ -1455,9 +1718,13 @@ func _complete(i: int) -> void:
 		next = "Descubra a última pintura no cavalete."
 	if i == MULE_CAMP and montaria == null:
 		next = "Os tropeiros de Santana do Iapó mandaram uma mula para a busca. Depois, descubra a pintura no cavalete."
-	ui.show_reward(str(b.get("icon", "🏅")), str(b.get("title", "")), str(c.get("completion_text", "")), page, next)
+	# A página educativa não é despejada aqui: fica guardada com a pintura, no diário.
+	var aviso := {}
+	if page.has("title"):
+		aviso = {"title": str(page["title"]), "text": "Página nova no diário: leia quando quiser, abrindo a pintura deste esconderijo [Tab]."}
+	ui.show_reward(str(b.get("icon", "🏅")), str(b.get("title", "")), str(c.get("completion_text", "")), aviso, next)
 	_set_state(State.REWARD)
-	_say(str(c.get("completion_text", "")) + " " + str(page.get("text", "")))
+	_say(str(c.get("completion_text", "")))
 
 
 func _close_reward() -> void:
@@ -1529,9 +1796,10 @@ func _missing_before(i: int) -> int:
 
 
 func _open_sorter() -> void:
+	# Só as imagens, sem os títulos: é a memória da viagem que conta.
 	var titles: Array = []
 	for o in obras:
-		titles.append(str((o as Dictionary).get("titulo", "")))
+		titles.append("")
 	ui.open_sorter(textures, titles)
 	_set_state(State.SORT)
 
@@ -1578,6 +1846,11 @@ func _update_clues() -> void:
 func _update_objective() -> void:
 	if state == State.LOADING:
 		ui.set_objective("", [])
+		return
+	if _escort and not _escort_done:
+		var goal := _escort_rancho()
+		var dist := int(goal.global_position.distance_to(player.global_position)) if goal else 0
+		ui.set_objective("Leve o Joaquim ao Pouso de Jaguariaíva", ["Pela estrada, de volta para o sul (~%d m)" % dist, "Salteadores na beira da estrada: passe agachado [C]", "Não deixe o Joaquim para trás"] as Array[String])
 		return
 	if _current < 0 or _current >= sites.size() or stage[_current] >= 3:
 		var k := _next_clue()
@@ -1827,6 +2100,17 @@ func _journal_clue() -> String:
 ## Depois da última pintura (e da página dela), o final da jornada.
 func _check_ending() -> void:
 	if collected.count(false) == 0 and not bool(_get_flag("ending_seen")):
+		if not bool(_get_flag("escolta")):
+			_start_resgate()
+			return
+		_set_state(State.PLAYING)
+		return
+	_set_state(State.PLAYING)
+
+
+## O certificado e a mensagem final (depois de levar o Joaquim ao pouso).
+func _show_final() -> void:
+	if not bool(_get_flag("ending_seen")):
 		_set_flag("ending_seen", true)
 		var fin := historia.get("final_completion", {}) as Dictionary
 		var icons: Array[String] = []
@@ -1864,6 +2148,9 @@ func _process(delta: float) -> void:
 	_update_search(delta, flood_block)
 	if perigos != null:
 		_update_dangers(delta)
+		_update_corvo(delta)
+	if _escort:
+		_update_escort(delta)
 	ui.clock.text = day.clock_text()
 	ui.counter.text = "Páginas  %d / %d" % [collected.count(true), obras.size()]
 
@@ -2039,6 +2326,7 @@ func _check(ok: bool, what: String) -> bool:
 
 
 func _run_selftest() -> void:
+	_bilhetes_on = false
 	var all_ok := true
 	dangers_on = false   # perigos só no teste próprio (não atrapalham os outros)
 	print("Autoteste:")
@@ -2048,6 +2336,19 @@ func _run_selftest() -> void:
 	all_ok = _check(letter_ok, "jogo novo abre com a carta do Joaquim e a 1ª pista") and all_ok
 	all_ok = _check(_next_clue() == -1, "sem pista antes de ler a carta") and all_ok
 	_close_story()
+	# --so=final|melhorias|perigos|fauna: roda só um teste (para depurar depressa).
+	if _args.has("so"):
+		var only := str(_args["so"])
+		var r := false
+		match only:
+			"final": r = await _test_final()
+			"melhorias": r = await _test_melhorias()
+			"perigos": r = await _test_perigos()
+			"fauna": r = await _test_fauna()
+		print("RESULTADO: " + ("TUDO OK" if r else "HÁ FALHAS"))
+		await _frames(30)
+		get_tree().quit(0 if r else 1)
+		return
 	all_ok = _check(state == State.PLAYING and player.enabled and _next_clue() == 0, "carta lida -> jogando, com pista do 1º pouso") and all_ok
 	all_ok = _check(not ui.compass.has_target, "bússola sem marcador do acampamento") and all_ok
 	var plume0 := sites[0].get_node_or_null("Coluna") as GPUParticles3D
@@ -2300,6 +2601,8 @@ func _run_selftest() -> void:
 	all_ok = await _test_mule() and all_ok
 	all_ok = await _test_fauna() and all_ok
 	all_ok = await _test_perigos() and all_ok
+	all_ok = await _test_melhorias() and all_ok
+	all_ok = await _test_final() and all_ok
 
 	var trail_len := 0.0
 	for k in range(1, world.trail.size()):
@@ -2627,6 +2930,139 @@ func _test_fauna() -> bool:
 	return ok
 
 
+## Final jogável: soltar o Joaquim e levá-lo ao Pouso de Jaguariaíva.
+func _test_final() -> bool:
+	var ok := true
+	var saved_col := collected.duplicate()
+	var saved_stage := stage.duplicate()
+	var saved_flags := _flags.duplicate(true)
+	for k in collected.size():
+		collected[k] = true
+		stage[k] = 3
+	_set_flag("escolta", false)
+	_set_flag("ending_seen", false)
+	_set_state(State.PLAYING)
+	_put_player(sites[sites.size() - 1].global_transform * Vector3(2.0, 0, 4.0))
+	await _frames(3)
+	_check_ending()
+	ok = _check(state == State.NARRATION and _story_kind == "resgate", "todas as pinturas: o Joaquim é achado amarrado (cena do resgate)") and ok
+	_close_story()
+	await _frames(5)
+	var last := sites[sites.size() - 1].global_position
+	ok = _check(_escort and joaquim != null and joaquim.global_position.distance_to(last) < 12.0 and state == State.PLAYING,
+		"solto, o Joaquim aparece na toca do Corvo e a escolta começa") and ok
+	# Segue o jogador.
+	_put_player(joaquim.global_position + Vector3(10, 0, 0))
+	var t_end := Time.get_ticks_msec() + 15000
+	while Time.get_ticks_msec() < t_end:
+		await get_tree().physics_frame
+		if joaquim.global_position.distance_to(player.global_position) < 3.5:
+			break
+	ok = _check(joaquim.global_position.distance_to(player.global_position) < 3.5, "o Joaquim segue o jogador (%.1f m)" % joaquim.global_position.distance_to(player.global_position)) and ok
+	var roads_on := true
+	for v in perigos.vigias:
+		if v.has("road") and not bool(v["active"]):
+			roads_on = false
+	ok = _check(roads_on, "na escolta, os salteadores voltam a vigiar a estrada") and ok
+	# Chega ao Pouso de Jaguariaíva: o Joaquim avisa e vem o final.
+	var r := _escort_rancho()
+	var r_cum := world.trail_cum[world.nearest_trail_index(r.global_position)]
+	var s_cum := world.trail_cum[world.nearest_trail_index(world.site_access[sites.size() - 1])]
+	ok = _check(r_cum < s_cum, "o Pouso de Jaguariaíva fica ao sul da toca do Corvo (%.0f m antes, na estrada)" % (s_cum - r_cum)) and ok
+	_put_player(r.global_transform * Vector3(2.5, 0, -6.0))
+	t_end = Time.get_ticks_msec() + 15000
+	while Time.get_ticks_msec() < t_end:
+		await get_tree().physics_frame
+		if state == State.ENDING:
+			break
+	ok = _check(state == State.ENDING and bool(_get_flag("ending_seen")) and _roda_final != null and _roda_final.visible,
+		"com o Joaquim no Pouso de Jaguariaíva, a tropa é avisada e vem o final") and ok
+	# Desfaz.
+	_set_state(State.PLAYING)
+	_escort = false
+	_escort_done = false
+	joaquim.visible = false
+	_roda_final.set_active(false)
+	for k in collected.size():
+		collected[k] = saved_col[k]
+		stage[k] = saved_stage[k]
+	_flags = saved_flags
+	await _frames(5)
+	return ok
+
+
+## Etapa 8: brilho só como dica, pistas pelo sol e pelas estrelas, bilhetes do Corvo.
+func _test_melhorias() -> bool:
+	var ok := true
+	state = State.PLAYING
+	# Brilho dourado: não aparece ao ativar o desafio; só depois de muito procurar.
+	var ch: Challenge = null
+	for c in challenges:
+		for tg in c.targets:
+			if tg.has("sparkle") and not tg["found"]:
+				ch = c
+		if ch != null:
+			break
+	var sp_ok := ch != null
+	if ch != null:
+		var was := ch.active
+		ch.activate()
+		var off := true
+		for tg in ch.targets:
+			if tg.has("sparkle") and (tg["sparkle"] as GPUParticles3D).emitting:
+				off = false
+		ch.search_t = Challenge.SPARKLE_DELAY - 0.01
+		await _frames(5)
+		var on := false
+		for tg in ch.targets:
+			if tg.has("sparkle") and not tg["found"] and (tg["sparkle"] as GPUParticles3D).emitting:
+				on = true
+		sp_ok = off and on and ch.sparkling
+		ch.deactivate()
+		if was:
+			ch.activate()
+	ok = _check(sp_ok, "objetos não brilham de cara; o brilho só aparece como dica depois de %d s procurando" % int(Challenge.SPARKLE_DELAY)) and ok
+	# Pistas: bússola no começo, sol no meio, Cruzeiro do Sul no fim.
+	var c1 := _clue_long(1)
+	var c6 := _clue_long(6)
+	var c9 := _clue_long(9)
+	if not (c1.contains("rumo ao") and c6.contains("sol do meio-dia") and c9.contains("Cruzeiro do Sul")):
+		print("    pistas: ", c1, " | ", c6, " | ", c9)
+	ok = _check(c1.contains("rumo ao") and c6.contains("sol do meio-dia") and c9.contains("Cruzeiro do Sul"),
+		"pistas evoluem: bússola, depois o sol, e no fim o Cruzeiro do Sul") and ok
+	# Rumo pelo céu: andando para o norte, o sol do meio-dia fica à frente e o Cruzeiro às costas.
+	ok = _check(_relativo(0.0, 0.0) == "bem à sua frente" and _relativo(PI, 0.0) == "bem às suas costas" and _relativo(0.0, PI * 0.5) == "do seu lado esquerdo",
+		"referências do céu do lado certo") and ok
+	# Bilhete do Corvo: lido ao chegar perto de uma toca já achada.
+	_bilhetes_on = true
+	var bi: int = BILHETES.keys()[0]
+	var old_stage := stage[bi]
+	stage[bi] = maxi(old_stage, 1)
+	_set_flag("bilhete_%d" % bi, false)
+	var bn: Node3D = bilhetes[bi]
+	_put_player(bn.global_position + Vector3(1.2, 0, 0))
+	await _frames(10)
+	var read_ok := state == State.NARRATION and _story_kind == "bilhete" and bool(_get_flag("bilhete_%d" % bi))
+	_close_story()
+	await _frames(3)
+	var paper := bn.get_node("Papel") as Node3D
+	ok = _check(read_ok and state == State.PLAYING and not paper.visible, "bilhete do Corvo: lido ao chegar perto e arrancado do mourão") and ok
+	stage[bi] = old_stage
+	_bilhetes_on = false
+	# Falas dos tropeiros mudam com o progresso.
+	var saved := stage.duplicate()
+	for k in stage.size():
+		stage[k] = 1 if k < 5 else 0
+	var f_mid := _fala_progresso()
+	for k in stage.size():
+		stage[k] = 0
+	var f_none := _fala_progresso()
+	for k in stage.size():
+		stage[k] = saved[k]
+	ok = _check(f_mid != "" and f_none == "", "tropeiros comentam o progresso do jogador") and ok
+	return ok
+
+
 ## Jararaca, marimbondos, vigias do Corvo e o desmaio (volta no rancho).
 func _test_perigos() -> bool:
 	var ok := true
@@ -2795,15 +3231,15 @@ func _test_perigos() -> bool:
 		await _frames(240)
 		var crouch_pass: bool = not caught[0]
 		player.set_crouching(false)
-		var k0 := world.nearest_trail_index(rp)
+		var p0 := player.global_position
 		for f in 400:
 			await get_tree().physics_frame
 			if caught[0]:
 				break
-		await _frames(150)
-		var k1 := world.nearest_trail_index(player.global_position)
-		ok = _check(crouch_pass and caught[0] and world.trail_cum[k0] - world.trail_cum[k1] > 30.0 and vida == VIDA_MAX - 1,
-			"salteador: agachado passa; de pé é pego e volta %.0f m pela estrada" % (world.trail_cum[k0] - world.trail_cum[k1])) and ok
+		await _frames(30)
+		var moved := Vector2(player.global_position.x - p0.x, player.global_position.z - p0.z).length()
+		ok = _check(crouch_pass and caught[0] and moved < 3.0 and vida == VIDA_MAX - 1,
+			"salteador: agachado passa; de pé é derrubado (−1), sem voltar pela estrada") and ok
 		perigos.assaltado.disconnect(acb)
 		sal.erase("face")
 		sal["wait"] = 2.0
@@ -3256,6 +3692,23 @@ func _run_shot() -> void:
 		cp.y = world.height_at(cp.x, cp.z)
 		player.global_position = cp
 		_look_from(cp, mk.global_position + Vector3(0, 0.5, 0))
+	if _args.has("escolta"):
+		# O Joaquim solto, na toca do Corvo, olhando para o jogador.
+		var last := sites[sites.size() - 1]
+		var cp := last.global_transform * Vector3(2.5, 0, 6.0)
+		cp.y = world.height_at(cp.x, cp.z)
+		player.global_position = cp
+		_start_escort(true)
+		joaquim.rotation.y = atan2(-(cp.x - joaquim.global_position.x), -(cp.z - joaquim.global_position.z))
+		_look_from(cp, joaquim.global_position + Vector3(0, 1.3, 0))
+	if _args.has("bilhete"):
+		# De frente para o bilhete do Corvo da toca indicada (3, 5 ou 7).
+		var bn: Node3D = bilhetes.get(int(_args["bilhete"]), bilhetes.values()[0])
+		var fw := -bn.global_basis.z
+		var cp := bn.global_position + fw * float(_args.get("dist", "1.8"))
+		cp.y = world.height_at(cp.x, cp.z)
+		player.global_position = cp
+		_look_from(cp, bn.global_position + Vector3(0, 1.2, 0))
 	if _args.has("pista"):
 		# Painel do HUD com a pista do pouso indicado.
 		_set_flag("carta_lida", true)
