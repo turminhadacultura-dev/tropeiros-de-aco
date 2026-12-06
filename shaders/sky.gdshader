@@ -6,6 +6,7 @@ uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
 uniform vec3 moon_dir = vec3(0.0, -1.0, 0.0);
 uniform sampler2D cloud_noise : repeat_enable, filter_linear_mipmap;
 uniform float cloud_cover = 0.42;
+uniform vec3 cross_dir = vec3(0.12, 0.55, 0.83);
 
 float hash13(vec3 p3) {
 	p3 = fract(p3 * 0.1031);
@@ -76,6 +77,24 @@ void sky() {
 		float star = step(0.9965, r) * smoothstep(0.3, 0.0, length(f));
 		float tw = 0.6 + 0.4 * sin(TIME * (2.0 + r * 5.0) + r * 90.0);
 		col += vec3(0.9, 0.92, 1.0) * star * tw * night_f * smoothstep(0.0, 0.2, d.y) * 2.5;
+	}
+	// Cruzeiro do Sul: cinco estrelas em cruz, ao sul.
+	if (!AT_CUBEMAP_PASS && night_f > 0.0) {
+		vec3 cz = normalize(cross_dir);
+		if (dot(d, cz) > 0.98) {
+			vec3 cx = normalize(cross(vec3(0.0, 1.0, 0.0), cz));
+			vec3 cy = cross(cz, cx);
+			vec2 l = vec2(dot(d, cx), dot(d, cy));
+			vec3 sp[5] = vec3[5](vec3(0.0, -0.062, 1.0), vec3(0.0, 0.058, 0.85), vec3(-0.036, 0.008, 0.8),
+					vec3(0.04, 0.0, 0.6), vec3(0.016, -0.026, 0.45));
+			float st = 0.0;
+			for (int k = 0; k < 5; k++) {
+				float r = length(l - sp[k].xy);
+				st += sp[k].z * (smoothstep(0.0055, 0.0, r) * 2.2 + smoothstep(0.02, 0.0, r) * 0.3);
+			}
+			float tw = 0.85 + 0.15 * sin(TIME * 3.1);
+			col += vec3(0.85, 0.9, 1.0) * st * tw * night_f * 3.0;
+		}
 	}
 	float md = dot(d, moon_dir);
 	float moon = smoothstep(0.99935, 0.99955, md);

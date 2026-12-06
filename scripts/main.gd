@@ -2,13 +2,15 @@ extends Node3D
 ## Caminho das Tropas: orquestra a geração do mundo, o estado do jogo,
 ## a interação com as obras, o salvamento e o modo de captura de tela.
 
-enum State { LOADING, TITLE, PLAYING, VIEWER, JOURNAL, PAUSED, ENDING }
+enum State { LOADING, TITLE, PLAYING, VIEWER, JOURNAL, PAUSED, ENDING, NARRATION, REWARD, SORT }
 
 const SEED := 1771
 const SAVE_PATH := "user://progresso.cfg"
 var save_path := SAVE_PATH
 const GRASS_RADIUS := 36.0
 const GRASS_SPACING := 0.38
+const ARRIVE_DIST := 11.0
+const SAVE_VERSION := 2
 
 var state := State.LOADING
 var world: WorldGen
@@ -21,6 +23,13 @@ var caravans: Array[Caravan] = []
 var obras: Array = []
 var textures: Array[Texture2D] = []
 var collected: Array[bool] = []
+## História (data/historia.json): um capítulo por acampamento.
+var historia: Dictionary = {}
+var camps: Array = []
+## Etapa de cada acampamento: 0 = não visitado, 1 = desafio em andamento,
+## 2 = desafio completo (obra pode ser descoberta), 3 = obra descoberta.
+var stage: Array[int] = []
+var challenges: Array[Challenge] = []
 
 var _noise_tex: NoiseTexture2D
 var _mats := {}
@@ -33,6 +42,17 @@ var _viewer_return := State.PLAYING
 var _lantern_hint_shown := false
 var _save_timer := 0.0
 var _args := {}
+var _focus_kind := ""
+var _focus_target: Dictionary = {}
+var _focus_ch: Challenge
+var _rest_need := ""
+var _current := -1
+var _sfx: AudioStreamPlayer
+var _chime: AudioStreamWAV
+var _fanfare: AudioStreamWAV
+var _voice := true
+var _tts_voice := ""
+var _sparkle_hint_shown := false
 
 
 func _ready() -> void:
@@ -47,6 +67,15 @@ func _ready() -> void:
 	ui.sensitivity_changed.connect(func(v: float) -> void: player.mouse_sens = v)
 	ui.volume_changed.connect(func(v: float) -> void: AudioServer.set_bus_volume_db(0, linear_to_db(maxf(v, 0.0001))))
 	ui.journal_pick.connect(_on_journal_pick)
+	ui.story_closed.connect(_close_story)
+	ui.reward_closed.connect(_close_reward)
+	ui.sort_done.connect(_on_sort_done)
+	ui.ending_closed.connect(func() -> void: _set_state(State.PLAYING))
+	ui.voice_toggled.connect(func(on: bool) -> void:
+		_voice = on
+		if not on:
+			_stop_voice())
+	_setup_voice()
 	await _generate()
 
 
@@ -61,6 +90,7 @@ func _step(text: String) -> void:
 func _generate() -> void:
 	var t0 := Time.get_ticks_msec()
 	_load_obras()
+	_load_story()
 	await _step("Erguendo as coxilhas...")
 	world = WorldGen.new(SEED)
 	world.gen_layout()
@@ -89,6 +119,7 @@ func _generate() -> void:
 	_build_fireflies()
 	_build_sites()
 	_build_start_sign()
+	_build_challenges()
 	await _step("Arreando as tropas...")
 	_build_caravans()
 	ambience = Ambience.new()
@@ -114,6 +145,32 @@ func _load_obras() -> void:
 		var d := o as Dictionary
 		textures.append(load(str(d["arquivo"])) as Texture2D)
 		collected.append(false)
+		stage.append(0)
+
+
+func _load_story() -> void:
+	var f := FileAccess.open("res://data/historia.json", FileAccess.READ)
+	if f:
+		var parsed: Variant = JSON.parse_string(f.get_as_text())
+		if parsed is Dictionary:
+			historia = parsed as Dictionary
+			camps = historia.get("acampamentos", []) as Array
+	if camps.size() != obras.size():
+		push_warning("historia.json tem %d acampamentos e obras.json tem %d obras" % [camps.size(), obras.size()])
+	while camps.size() < obras.size():
+		camps.append({"title": str((obras[camps.size()] as Dictionary).get("titulo", "")), "narration": "", "challenge": {}})
+
+
+func _camp(i: int) -> Dictionary:
+	return camps[i] as Dictionary
+
+
+func _challenge_spec(i: int) -> Dictionary:
+	return _camp(i).get("challenge", {}) as Dictionary
+
+
+func _badge(i: int) -> Dictionary:
+	return (_camp(i).get("reward", {}) as Dictionary).get("badge", {}) as Dictionary
 
 
 func _noise(seed_value: int, freq: float, size: int = 512, normal_map: bool = false) -> NoiseTexture2D:
@@ -470,6 +527,226 @@ func _build_start_sign() -> void:
 	mi.add_child(label)
 
 
+func _build_challenges() -> void:
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.25
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 40.0
+	pm.initial_velocity_min = 0.15
+	pm.initial_velocity_max = 0.45
+	pm.gravity = Vector3.ZERO
+	pm.scale_min = 0.5
+	pm.scale_max = 1.2
+	pm.color_ramp = _ramp([0.0, 0.3, 1.0], [Color(1, 1, 1, 0), Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	var ctx := {
+		"mats": _mats,
+		"sparkle_pm": pm,
+		"sparkle_quad": _particle_quad(0.09, Color(3.5, 2.8, 1.2), true, true),
+		"sounds": {"vento": Ambience.make_wind_loop(8), "grilo": Ambience.make_cricket_loop(), "passaro": Ambience.make_bird_loop()},
+	}
+	for i in sites.size():
+		var ch := Challenge.new()
+		ch.name = "Desafio%02d" % (i + 1)
+		add_child(ch)
+		ch.build(world, sites[i], day, i, _challenge_spec(i), ctx)
+		ch.found.connect(_on_target_found)
+		challenges.append(ch)
+	day.sky_mat.set_shader_parameter("cross_dir", Challenge.CROSS_DIR.normalized())
+	_sfx = AudioStreamPlayer.new()
+	_sfx.volume_db = -4.0
+	add_child(_sfx)
+	_chime = Ambience.make_chime()
+	_fanfare = Ambience.make_fanfare()
+
+
+# ================================================================ história
+
+func _setup_voice() -> void:
+	if not ProjectSettings.get_setting("audio/general/text_to_speech", false):
+		return
+	var voices := DisplayServer.tts_get_voices_for_language("pt")
+	if voices.size() > 0:
+		_tts_voice = voices[0]
+
+
+func _say(text: String) -> void:
+	if not _voice or _tts_voice == "" or _args.has("shot") or _args.has("selftest"):
+		return
+	DisplayServer.tts_stop()
+	DisplayServer.tts_speak(text, _tts_voice, 80)
+
+
+func _stop_voice() -> void:
+	if _tts_voice != "":
+		DisplayServer.tts_stop()
+
+
+func _play(s: AudioStream) -> void:
+	_sfx.stream = s
+	_sfx.play()
+
+
+func _arrive(i: int) -> void:
+	stage[i] = 1
+	_current = i
+	challenges[i].activate()
+	_save_progress()
+	var c := _camp(i)
+	var ch := _challenge_spec(i)
+	ui.show_story("Acampamento %d de %d" % [i + 1, sites.size()], str(c.get("title", "")), str(c.get("narration", "")),
+		str(ch.get("title", "")), str(ch.get("instruction", "")))
+	_set_state(State.NARRATION)
+	_say(str(c.get("narration", "")) + " " + str(ch.get("instruction", "")))
+
+
+func _close_story() -> void:
+	if state != State.NARRATION:
+		return
+	_stop_voice()
+	_set_state(State.PLAYING)
+	if _current >= 0 and not _sparkle_hint_shown:
+		var t := challenges[_current]
+		for tg in t.targets:
+			if tg["kind"] != "gaze":
+				_sparkle_hint_shown = true
+				ui.show_toast("Procure os brilhos dourados. Chegue perto, olhe e aperte [E].", 5.0)
+				break
+
+
+func _on_target_found(ch: Challenge, t: Dictionary) -> void:
+	_play(_chime)
+	var c := ch.group_count(str(t["group"]))
+	var msg := "Você achou: %s!" % str(t["label"])
+	if c.y > 1:
+		msg = "Você achou: %s  (%d de %d)" % [str(t["label"]), c.x, c.y]
+	ui.show_toast(msg, 2.5)
+	_save_progress()
+	if ch.is_done() and stage[ch.index] == 1:
+		await get_tree().create_timer(0.9).timeout
+		_complete(ch.index)
+
+
+func _complete(i: int) -> void:
+	if stage[i] >= 2:
+		return
+	stage[i] = 2
+	challenges[i].deactivate()
+	_save_progress()
+	_play(_fanfare)
+	var c := _camp(i)
+	var r := c.get("reward", {}) as Dictionary
+	var b := _badge(i)
+	var page := {}
+	if r.has("educational_page"):
+		page = r["educational_page"] as Dictionary
+	elif r.has("story_unlock"):
+		page = r["story_unlock"] as Dictionary
+	var next := "Agora descubra a obra no cavalete!"
+	if bool(r.get("certificate_unlock", false)):
+		next = "Descubra a última obra no cavalete e receba o seu certificado!"
+	ui.show_reward(str(b.get("icon", "🏅")), str(b.get("title", "")), str(c.get("completion_text", "")), page, next)
+	_set_state(State.REWARD)
+	_say(str(c.get("completion_text", "")) + " " + str(page.get("text", "")))
+
+
+func _close_reward() -> void:
+	if state != State.REWARD:
+		return
+	_stop_voice()
+	_set_state(State.PLAYING)
+
+
+func _badges() -> Array[String]:
+	var out: Array[String] = []
+	for i in sites.size():
+		out.append(str(_badge(i).get("icon", "🏅")) if stage[i] >= 2 else "")
+	return out
+
+
+func _missing_before(i: int) -> int:
+	var n := 0
+	for k in sites.size():
+		if k != i and stage[k] < 3:
+			n += 1
+	return n
+
+
+func _open_sorter() -> void:
+	var titles: Array = []
+	for o in obras:
+		titles.append(str((o as Dictionary).get("titulo", "")))
+	ui.open_sorter(textures, titles)
+	_set_state(State.SORT)
+
+
+func _on_sort_done() -> void:
+	await get_tree().create_timer(1.4).timeout
+	var i := sites.size() - 1
+	for k in sites.size():
+		if str(_challenge_spec(k).get("type", "")) == "sort_images":
+			i = k
+	if state == State.SORT:
+		_set_state(State.PLAYING)
+	_complete(i)
+
+
+## Passa o tempo junto ao fogo até a hora que o desafio pede.
+func _rest(need: String) -> void:
+	player.enabled = false
+	var tw := create_tween()
+	tw.tween_property(ui.fade, "color:a", 1.0, 0.9)
+	await tw.finished
+	day.hour = 20.0 if need == "night" else 15.5
+	day.apply()
+	await get_tree().create_timer(0.6).timeout
+	var tw2 := create_tween()
+	tw2.tween_property(ui.fade, "color:a", 0.0, 1.2)
+	ui.show_toast("Você descansou junto ao fogo..." + (" A noite chegou." if need == "night" else " O Sol voltou."), 3.5)
+	if state == State.PLAYING:
+		player.enabled = true
+
+
+func _update_objective() -> void:
+	if _current < 0 or _current >= sites.size() or stage[_current] >= 3 or state == State.LOADING:
+		ui.set_objective("", [])
+		return
+	var i := _current
+	var ch := challenges[i]
+	if stage[i] == 2:
+		ui.set_objective("Descubra a obra no cavalete", [] as Array[String])
+		return
+	var spec := _challenge_spec(i)
+	var lines := ch.checklist()
+	if ch.type == "sort_images":
+		var miss := _missing_before(i)
+		lines = ["☐  Organize as imagens (no cavalete)"] as Array[String]
+		if miss > 0:
+			lines = ["Faltam %d acampamentos antes" % miss] as Array[String]
+	ui.set_objective(str(spec.get("title", "Desafio")), lines)
+
+
+func _prompt_text() -> String:
+	match _focus_kind:
+		"target":
+			return _focus_ch.prompt_for(_focus_target)
+		"fire":
+			return "[E]  Descansar junto ao fogo até anoitecer" if _rest_need == "night" else "[E]  Descansar junto ao fogo até o Sol voltar"
+		"painting":
+			var i := _focus.index
+			match stage[i]:
+				1:
+					if challenges[i].type == "sort_images":
+						var miss := _missing_before(i)
+						return "[E]  Montar as memórias da viagem" if miss == 0 else "Ainda faltam %d acampamentos para montar as memórias" % miss
+					return "Complete o desafio para descobrir a obra"
+				2:
+					return "[E]  Descobrir a obra"
+				3:
+					return "[E]  Ver a obra de novo"
+	return ""
+
+
 # ================================================================ jogo
 
 func _setup_input() -> void:
@@ -494,11 +771,14 @@ func _set_state(s: State) -> void:
 	var playing := s == State.PLAYING
 	player.enabled = playing
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if playing else Input.MOUSE_MODE_VISIBLE
-	ui.hud.visible = s in [State.PLAYING, State.VIEWER, State.JOURNAL, State.PAUSED]
+	ui.hud.visible = s in [State.PLAYING, State.VIEWER, State.JOURNAL, State.PAUSED, State.NARRATION, State.REWARD]
 	ui.viewer.visible = s == State.VIEWER
 	ui.journal.visible = s == State.JOURNAL
 	ui.pause.visible = s == State.PAUSED
 	ui.ending.visible = s == State.ENDING
+	ui.story.visible = s == State.NARRATION
+	ui.reward.visible = s == State.REWARD
+	ui.sorter.visible = s == State.SORT
 	if s != State.TITLE:
 		ui.title.visible = false
 	day.running = s != State.PAUSED and s != State.TITLE
@@ -510,7 +790,7 @@ func _start_game() -> void:
 	_set_state(State.PLAYING)
 	var found := collected.count(true)
 	if found == 0:
-		ui.show_toast("Siga a trilha de terra vermelha.\nHá pousos abandonados pelo caminho, cada um guarda uma história.", 6.0)
+		ui.show_toast("Siga a trilha de terra vermelha.\nOs acampamentos estão escondidos na mata, perto do caminho.\nCada um guarda uma história.", 6.0)
 	else:
 		ui.show_toast("Bem-vindo de volta. %d de %d histórias encontradas." % [found, obras.size()], 4.0)
 
@@ -546,7 +826,7 @@ func _input(event: InputEvent) -> void:
 			elif event.is_action_pressed("pause"):
 				_set_state(State.PAUSED)
 			elif event.is_action_pressed("journal"):
-				ui.fill_journal(obras, textures, collected)
+				ui.fill_journal(obras, textures, collected, _badges())
 				_set_state(State.JOURNAL)
 			elif event.is_action_pressed("interact"):
 				_interact()
@@ -571,26 +851,61 @@ func _input(event: InputEvent) -> void:
 			if event.is_action_pressed("interact") or event.is_action_pressed("pause"):
 				_set_state(State.PLAYING)
 				get_viewport().set_input_as_handled()
+		State.NARRATION:
+			if event.is_action_pressed("interact") or event.is_action_pressed("pause"):
+				_close_story()
+				get_viewport().set_input_as_handled()
+		State.REWARD:
+			if event.is_action_pressed("interact") or event.is_action_pressed("pause"):
+				_close_reward()
+				get_viewport().set_input_as_handled()
+		State.SORT:
+			if event.is_action_pressed("pause"):
+				_set_state(State.PLAYING)
+				get_viewport().set_input_as_handled()
 
 
 func _interact() -> void:
-	if _focus == null:
-		return
+	match _focus_kind:
+		"target":
+			_focus_ch.mark_found(_focus_target, true)
+			return
+		"fire":
+			await _rest(_rest_need)
+			return
+		"painting":
+			pass
+		_:
+			return
 	var s := _focus
-	if not s.collected:
+	var i := s.index
+	if stage[i] == 1:
+		if challenges[i].type == "sort_images" and _missing_before(i) == 0:
+			_open_sorter()
+		elif challenges[i].type == "sort_images":
+			ui.show_toast("Encontre as obras dos outros acampamentos primeiro.", 3.0)
+		else:
+			ui.show_toast("Primeiro, complete o desafio: %s" % str(_challenge_spec(i).get("title", "")), 3.0)
+		return
+	if stage[i] == 2:
 		s.reveal(true)
-		collected[s.index] = true
+		stage[i] = 3
+		collected[i] = true
 		_save_progress()
 		var found := collected.count(true)
 		ui.show_toast("História encontrada: %s   (%d/%d)" % [str(s.data.get("titulo", "")), found, obras.size()], 3.5)
 		player.enabled = false
 		await get_tree().create_timer(1.1).timeout
-	_open_viewer(s.index, State.PLAYING)
+	_open_viewer(i, State.PLAYING)
 
 
 func _open_viewer(i: int, return_to: State) -> void:
 	_viewer_return = return_to
-	ui.open_viewer(i, obras.size(), obras[i] as Dictionary, textures[i])
+	var r := _camp(i).get("reward", {}) as Dictionary
+	var page := {}
+	if stage[i] >= 2:
+		page = (r.get("educational_page", r.get("story_unlock", {}))) as Dictionary
+	ui.open_viewer(i, obras.size(), obras[i] as Dictionary, textures[i], page)
 	_set_state(State.VIEWER)
 
 
@@ -600,7 +915,15 @@ func _close_viewer() -> void:
 		return
 	if collected.count(false) == 0 and not bool(_get_flag("ending_seen")):
 		_set_flag("ending_seen", true)
+		var fin := historia.get("final_completion", {}) as Dictionary
+		var icons: Array[String] = []
+		for b in _badges():
+			if b != "":
+				icons.append(b)
+		ui.show_certificate(str(fin.get("title", "Tropeiro Mirim")), str(fin.get("message", "")), icons)
 		_set_state(State.ENDING)
+		_play(_fanfare)
+		_say(str(fin.get("message", "")))
 		return
 	_set_state(State.PLAYING)
 
@@ -642,20 +965,62 @@ func _process(delta: float) -> void:
 		ui.compass.target_bearing = atan2(to.x, -to.z)
 		ui.compass.target_alpha = clampf(1.2 - best_d / 600.0, 0.35, 1.0)
 
-	# Obra em foco para interação.
+	# Chegada a um acampamento: narração e começo do desafio.
+	if state == State.PLAYING and not _args.has("shot"):
+		for i in sites.size():
+			if stage[i] == 0 and Vector2(sites[i].global_position.x - pp.x, sites[i].global_position.z - pp.z).length() < ARRIVE_DIST:
+				_arrive(i)
+				return
+
+	# O que está em foco para o [E]: alvo de desafio, obra ou fogueira.
 	_focus = null
+	_focus_kind = ""
+	_focus_target = {}
+	_focus_ch = null
+	var gz := {}
 	if state == State.PLAYING:
 		var cam := player.camera.global_position
-		var closest := 3.6
-		for s in sites:
-			var d := cam.distance_to(s.painting_global)
-			if d < closest and (s.painting_global - cam).normalized().dot(fwd) > 0.5:
-				closest = d
-				_focus = s
-		if _focus:
-			ui.prompt.text = "[E]  Descobrir a obra" if not _focus.collected else "[E]  Ver a obra de novo"
-		else:
-			ui.prompt.text = ""
+		for ch in challenges:
+			if ch.active:
+				var t := ch.best_focus(cam, fwd)
+				if not t.is_empty():
+					_focus_kind = "target"
+					_focus_target = t
+					_focus_ch = ch
+					break
+		if _focus_kind == "":
+			var closest := 3.6
+			for s in sites:
+				var d := cam.distance_to(s.painting_global)
+				if d < closest and (s.painting_global - cam).normalized().dot(fwd) > 0.5:
+					closest = d
+					_focus = s
+					_focus_kind = "painting"
+		if _focus_kind == "":
+			for i in sites.size():
+				var need := challenges[i].pending_need()
+				if need == "":
+					continue
+				var fp := sites[i].global_position + Vector3(0, 0.4, 0)
+				if cam.distance_to(fp) < 4.0 and (fp - cam).normalized().dot(fwd) > 0.6:
+					_focus = sites[i]
+					_focus_kind = "fire"
+					_rest_need = need
+					break
+		ui.prompt.text = _prompt_text()
+		for ch in challenges:
+			if ch.active:
+				gz = ch.update_gaze(cam, fwd, delta)
+				if not gz.is_empty():
+					break
+	if gz.is_empty():
+		ui.set_gaze("", 0.0)
+	elif str(gz.get("hint", "")) != "":
+		ui.set_gaze("%s\n%s" % [str(gz["label"]), str(gz["hint"])], 0.0)
+	else:
+		ui.set_gaze("Observando: %s" % str(gz["label"]), float(gz["progress"]))
+	_update_objective()
+	if state == State.PLAYING:
 		if not _lantern_hint_shown and day.night > 0.6 and not player.lantern_on():
 			_lantern_hint_shown = true
 			ui.show_toast("A noite chegou. Aperte [F] para acender a lanterna.", 4.0)
@@ -692,6 +1057,14 @@ func _save_progress() -> void:
 	cfg.set_value("progresso", "rumo", player.rotation.y)
 	cfg.set_value("progresso", "lanterna", player.lantern_on())
 	cfg.set_value("progresso", "flags", _flags)
+	cfg.set_value("progresso", "versao", SAVE_VERSION)
+	cfg.set_value("progresso", "etapas", stage)
+	var achados := {}
+	for i in challenges.size():
+		achados[str(i)] = challenges[i].found_keys()
+	cfg.set_value("progresso", "achados", achados)
+	cfg.set_value("progresso", "atual", _current)
+	cfg.set_value("progresso", "voz", _voice)
 	cfg.save(save_path)
 
 
@@ -703,12 +1076,21 @@ func _load_progress() -> bool:
 	var cfg := ConfigFile.new()
 	if cfg.load(save_path) != OK:
 		return false
-	var idx: Array = cfg.get_value("progresso", "coletadas", [])
-	for i in idx:
-		var k := int(i)
-		if k >= 0 and k < collected.size():
+	if int(cfg.get_value("progresso", "versao", 1)) != SAVE_VERSION:
+		return false   # salvamento do mundo antigo: começa do zero
+	var etapas: Array = cfg.get_value("progresso", "etapas", [])
+	var achados: Dictionary = cfg.get_value("progresso", "achados", {})
+	for k in mini(etapas.size(), stage.size()):
+		stage[k] = clampi(int(etapas[k]), 0, 3)
+		challenges[k].restore(achados.get(str(k), []) as Array)
+		if stage[k] == 1:
+			challenges[k].activate()
+		if stage[k] == 3:
 			collected[k] = true
 			sites[k].reveal(false)
+	_current = int(cfg.get_value("progresso", "atual", -1))
+	_voice = bool(cfg.get_value("progresso", "voz", true))
+	ui.voice_check.set_pressed_no_signal(_voice)
 	day.hour = float(cfg.get_value("progresso", "hora", day.hour))
 	day.apply()
 	player.global_position = cfg.get_value("progresso", "posicao", player.global_position)
@@ -746,22 +1128,112 @@ func _run_selftest() -> void:
 	var ground := world.height_at(player.global_position.x, player.global_position.z)
 	all_ok = _check(absf(player.global_position.y - ground) < 0.6, "acompanha o relevo (dif. %.2f m)" % (player.global_position.y - ground)) and all_ok
 
-	# Vai até o primeiro pouso, olha para a obra e interage.
+	# Chega ao primeiro acampamento: narração da história e começo do desafio.
 	var s := sites[0]
 	var stand := s.painting_global + (-s.global_transform.basis.z) * 2.2
 	stand.y = world.height_at(stand.x, stand.z) + 0.1
 	player.global_position = stand
-	var look := s.painting_global - (stand + Vector3(0, Player.EYE, 0))
-	player.rotation.y = atan2(-look.x, -look.z)
-	player.head.rotation.x = atan2(look.y, Vector2(look.x, look.z).length())
-	for f in 10:
+	for f in 5:
 		await get_tree().process_frame
-	all_ok = _check(_focus == s, "obra em foco ao olhar para o cavalete") and all_ok
+	all_ok = _check(state == State.NARRATION and stage[0] == 1, "narração da história ao chegar") and all_ok
+	_close_story()
+	all_ok = _check(state == State.PLAYING and challenges[0].active, "desafio começou") and all_ok
+	_look_from(stand, s.painting_global)
+	for f in 5:
+		await get_tree().process_frame
+	all_ok = _check(_focus == s and _focus_kind == "painting", "obra em foco ao olhar para o cavalete") and all_ok
 	await _interact()
-	all_ok = _check(collected[0] and s.collected, "obra descoberta") and all_ok
+	all_ok = _check(not s.collected, "obra continua coberta antes do desafio") and all_ok
+
+	# Acha os objetos como uma criança: chega perto, olha e aperta [E].
+	var ch0 := challenges[0]
+	var looked := true
+	for t in ch0.targets:
+		var fp := ch0.focus_point(t)
+		var away := s.global_position - fp
+		away.y = 0.0
+		var pos := fp + away.normalized() * 1.7
+		pos.y = world.height_at(pos.x, pos.z) + 0.05
+		player.global_position = pos
+		player.velocity = Vector3.ZERO
+		_look_from(pos, fp)
+		for f in 4:
+			await get_tree().process_frame
+		if _focus_kind == "target" and str(_focus_target.get("key", "")) == str(t["key"]):
+			await _interact()
+		else:
+			looked = false
+			print("    sem foco em ", t["key"], " (", _focus_kind, ")")
+			ch0.mark_found(t, true)
+	all_ok = _check(looked, "olhou e pegou os %d objetos do desafio" % ch0.targets.size()) and all_ok
+	await get_tree().create_timer(1.3).timeout
+	all_ok = _check(state == State.REWARD and stage[0] == 2, "medalha ao completar o desafio") and all_ok
+	_close_reward()
+	player.global_position = stand
+	_look_from(stand, s.painting_global)
+	for f in 5:
+		await get_tree().process_frame
+	await _interact()
+	all_ok = _check(collected[0] and s.collected and stage[0] == 3, "obra descoberta depois do desafio") and all_ok
 	all_ok = _check(state == State.VIEWER, "visualizador aberto") and all_ok
 	_close_viewer()
 	all_ok = _check(state == State.PLAYING, "voltou a jogar") and all_ok
+
+	# Todos os desafios da história montados e alcançáveis.
+	var built := true
+	var reach_ok := true
+	for i in challenges.size():
+		var ch := challenges[i]
+		if ch.type != "sort_images" and ch.targets.is_empty():
+			built = false
+			print("    desafio sem alvos: ", i + 1, " ", ch.type)
+		for t in ch.targets:
+			if t["kind"] == "gaze":
+				continue
+			var b: Vector3 = t["base"]
+			var far := Vector2(b.x - sites[i].global_position.x, b.z - sites[i].global_position.z).length()
+			var wet: bool = world.height_at(b.x, b.z) < world.water_level - 0.05 and t["id"] != "peixe" and t["id"] != "libelula"
+			if far > 75.0 or wet or not world.in_bounds(b.x, b.z, 20.0):
+				reach_ok = false
+				print("    alvo fora do lugar: ", i + 1, " ", t["key"], " dist %.0f" % far)
+	all_ok = _check(built, "10 desafios da história montados") and all_ok
+	all_ok = _check(reach_ok, "objetos dos desafios em terra firme, perto do acampamento") and all_ok
+	all_ok = _check(challenges[2].water_spot != Vector3.INF, "acampamento do riacho tem água por perto") and all_ok
+	var tracks_ok := true
+	for t in challenges[1].targets:
+		var b: Vector3 = t["base"]
+		if world.trail_dist_at(b.x, b.z) > 2.5:
+			tracks_ok = false
+	all_ok = _check(tracks_ok and challenges[1].targets.size() == 5, "5 pegadas na trilha") and all_ok
+	var gaze_ok := true
+	var night_ch := challenges[8]
+	night_ch.activate()
+	day.hour = 22.0
+	day.apply()
+	var cam0 := player.camera.global_position
+	for t in night_ch.targets:
+		if t["kind"] != "gaze":
+			continue
+		var dir := night_ch._gaze_dir(t, cam0)
+		night_ch.update_gaze(cam0, dir, 0.7)
+		night_ch.update_gaze(cam0, dir, 0.7)
+		if not t["found"]:
+			gaze_ok = false
+	all_ok = _check(gaze_ok, "à noite, olhar para a Lua e o Cruzeiro do Sul") and all_ok
+	night_ch.deactivate()
+	var sort_flag := [false]
+	ui.sort_done.disconnect(_on_sort_done)
+	var on_done := func() -> void: sort_flag[0] = true
+	ui.sort_done.connect(on_done)
+	_open_sorter()
+	ui.sort_pick(ui.sort_button_for(3))
+	var wrong_ok := not ui.sort_button_for(3).disabled
+	for k in obras.size():
+		ui.sort_pick(ui.sort_button_for(k))
+	all_ok = _check(wrong_ok and bool(sort_flag[0]), "montar as memórias: erra, tenta de novo e completa") and all_ok
+	ui.sort_done.disconnect(on_done)
+	ui.sort_done.connect(_on_sort_done)
+	_set_state(State.PLAYING)
 
 	# Salvamento real em arquivo temporário.
 	_args.erase("selftest")
@@ -769,6 +1241,11 @@ func _run_selftest() -> void:
 	_save_progress()
 	var cfg := ConfigFile.new()
 	all_ok = _check(cfg.load(cfg_path) == OK and (cfg.get_value("progresso", "coletadas", []) as Array).has(0), "progresso salvo") and all_ok
+	var st_before := stage.duplicate()
+	var keys_before := challenges[0].found_keys()
+	stage[0] = 0
+	var loaded := _load_progress()
+	all_ok = _check(loaded and stage == st_before and challenges[0].found_keys() == keys_before, "progresso recarregado (etapas e objetos achados)") and all_ok
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(cfg_path))
 
 	# Todos os pousos alcançáveis: acima da água e com obra.
@@ -859,6 +1336,12 @@ func _run_selftest() -> void:
 	get_tree().quit(0 if all_ok else 1)
 
 
+func _look_from(from: Vector3, target: Vector3) -> void:
+	var look := target - (from + Vector3(0, Player.EYE, 0))
+	player.rotation.y = atan2(-look.x, -look.z)
+	player.head.rotation.x = atan2(look.y, Vector2(look.x, look.z).length())
+
+
 ## Um ponto no alto da encosta, bem longe de `from` (para testes e capturas).
 func _far_point(from: Vector3) -> Vector3:
 	var z := clampf(from.z + (700.0 if from.z < 0.0 else -700.0), -WorldGen.HALF_Z + 80.0, WorldGen.HALF_Z - 80.0)
@@ -916,6 +1399,51 @@ func _run_shot() -> void:
 		var look := mid.global_position + Vector3(0, 0.6, 0) - (cam + Vector3(0, Player.EYE, 0))
 		player.rotation.y = atan2(-look.x, -look.z)
 		player.head.rotation.x = atan2(look.y, Vector2(look.x, look.z).length())
+	if _args.has("active"):
+		var ai := int(_args.get("site", "0"))
+		stage[ai] = 1
+		_current = ai
+		challenges[ai].activate()
+	if _args.has("target"):
+		# Câmera olhando para o alvo k do desafio i (ex.: --target=2,0).
+		var tp := str(_args["target"]).split(",")
+		var ci := int(tp[0])
+		var ch := challenges[ci]
+		stage[ci] = 1
+		_current = ci
+		ch.activate()
+		var t := ch.targets[int(tp[1])]
+		var fp := ch.focus_point(t)
+		var away := sites[ci].global_position - fp
+		away.y = 0.0
+		var cp := fp + away.normalized() * float(_args.get("dist", "2.6"))
+		cp.y = world.height_at(cp.x, cp.z)
+		player.global_position = cp
+		_look_from(cp, fp)
+	if _args.has("story"):
+		var si := int(_args["story"])
+		var c := _camp(si)
+		var chs := _challenge_spec(si)
+		ui.show_story("Acampamento %d de %d" % [si + 1, sites.size()], str(c.get("title", "")), str(c.get("narration", "")), str(chs.get("title", "")), str(chs.get("instruction", "")))
+		ui.story.visible = true
+	if _args.has("reward"):
+		var ri := int(_args["reward"])
+		stage[ri] = 2
+		var r := _camp(ri).get("reward", {}) as Dictionary
+		var b := _badge(ri)
+		ui.show_reward(str(b.get("icon", "")), str(b.get("title", "")), str(_camp(ri).get("completion_text", "")), r.get("educational_page", r.get("story_unlock", {})) as Dictionary, "Agora descubra a obra no cavalete!")
+		ui.reward.visible = true
+	if _args.has("sorter"):
+		_open_sorter()
+		for k in 3:
+			ui.sort_pick(ui.sort_button_for(k))
+		ui.sort_pick(ui.sort_button_for(6))
+	if _args.has("cert"):
+		for k in stage.size():
+			stage[k] = 3
+		var fin := historia.get("final_completion", {}) as Dictionary
+		ui.show_certificate(str(fin.get("title", "")), str(fin.get("message", "")), _badges())
+		ui.ending.visible = true
 	if _args.has("trail"):
 		# Na trilha, numa fração da viagem (0 = início, 1 = Pouso do Iapó), olhando adiante.
 		var target := float(_args["trail"]) * world.trail_length()

@@ -294,6 +294,16 @@ func gen_sites(count: int) -> void:
 	for s in count:
 		var f := lerpf(0.05, 0.97, float(s) / float(count - 1))
 		var k := int(f * (total - 1))
+		if s == 2:
+			# O acampamento 3 ("O Riacho") fica junto do riacho, antes do vau.
+			var best_k := k
+			var best_d := INF
+			for q in total:
+				var dd := absf(trail[q].z - stream_z)
+				if dd < best_d:
+					best_d = dd
+					best_k = q
+			k = maxi(best_k - 14, 0)
 		var p := trail[k]
 		var tangent := trail_direction(k)
 		var best := Vector3.ZERO
@@ -302,7 +312,7 @@ func gen_sites(count: int) -> void:
 		# Procura um lugar plano, seco, longe da trilha e (se possível) na mata.
 		for attempt in 24:
 			var side := Vector3(-tangent.z, 0.0, tangent.x) * (1.0 if (attempt + s) % 2 == 0 else -1.0)
-			var off := rng.randf_range(24.0, 42.0)
+			var off := rng.randf_range(24.0, 42.0) if s != 2 else rng.randf_range(20.0, 28.0)
 			var along := rng.randf_range(-15.0, 15.0)
 			var c := p + side * off + tangent * along
 			if absf(c.x) > HALF_X - 30.0:
