@@ -56,8 +56,7 @@ Ver a seção "Etapa 6" no fim deste arquivo (atualizada a cada passo concluído
 - [x] vida (5 corações), desmaio → acorda no rancho mais perto; agachar [C]
 - [x] caderno de campo (olhar fixo anota 5 bichos) → conquista Naturalista 🪶
 - [x] autoteste TUDO OK; bench 64.2 / 50.1 (antes 68.5 / 52.5)
-- Atenção: na versão Android (`..\caminho-das-tropas-android`) falta um botão de toque para
-  "crouch" (agachar); o `sincronizar.py` de lá avisa.
+- Versão Android: `..\caminho-das-tropas-android` (espelho desta pasta + `mobile/`; botão de agachar já feito).
 - Os testes desligam os perigos (`dangers_on = false`) e só os ligam no `_test_perigos`.
 - Se o bench der FPS muito baixo também no backup antigo, é a máquina (aconteceu no notebook
   em 04/12/2026: 37 FPS até no código antigo; depois voltou a 64).
@@ -91,6 +90,133 @@ Ver a seção "Etapa 6" no fim deste arquivo (atualizada a cada passo concluído
 - Próximas da análise (médio custo, ainda não feitas): cheia roteirizada na toca 3, o moço do
   bando como personagem, refazer desafios 1/4/6, ferramenta de furtividade (imitar a gralha).
   **E testar com jogadores reais.**
+
+## Etapa 9 (pedido: "trocar tudo do design, personagens e cenário, com meus desenhos, no Blender")
+Ver `CONTINUAR-AQUI.md` (passos e decisões) e `art/modelos/LISTA.md` (peças, tamanhos, estado).
+- [x] backup `backups\etapa9-antes-dos-modelos`
+- [x] encaixe `scripts/modelos.gd`; ligados: rancho (casa, galpão, palanque, placa), placa da trilha, objetos dos desafios
+- [x] pastas `art/desenhos`, `art/blender` (MODELO-BASE.blend + exportador), `art/modelos/*`, `art/texturas`
+- [x] testado com modelo do Blender (depois apagado); autoteste TUDO OK
+- [x] notebook (este PC): Blender 5.3 instalado; exportador testado nele
+- [x] `Jogar.bat` roda `--headless --import` antes de abrir (sem isso, um `.glb` novo não é
+      enxergado: `ResourceLoader.exists` dá false). Captura `--placa=1|2` mostra a placa da trilha.
+- [x] bug da mula do assobio corrigido (`montaria.gd`: `COME_STOP + 0.05`), autoteste TUDO OK
+- [x] primeiro modelo: **`placa_trilha`** (332 triângulos), feito pela oficina
+- **Oficina** (o usuário pediu: "me ajude a gerar esses modelos... abra o Blender, eu adoraria ver vc mexendo"):
+  o usuário põe as imagens de referência em `art/desenhos/<grupo>/`; o Claude olha as imagens e escreve
+  uma receita `art/blender/oficina/receitas/<grupo>/<nome>.py` (lista `PASSOS` de (texto, função), com as
+  ferramentas de `oficina/ferramentas.py`: caixa, cilindro, esfera, bagunca, juntar, material, referencia).
+  - `art/blender/Oficina.bat <grupo>/<nome>` abre o Blender **com janela** e monta passo a passo (1,6 s
+    por passo, texto no cabeçalho da vista), salva `art/blender/<grupo>/<nome>.blend` e exporta o `.glb`.
+  - Rodar sem janela para testar: `blender -b MODELO-BASE.blend --python oficina/oficina.py -- grupo/nome`.
+  - Ver o modelo sem janela: `blender -b <arquivo.blend> --python oficina/previa.py -- <pasta>` (4 vistas).
+  - Opção `foto`: grava capturas da janela em `oficina/fotos/`.
+  - As cores em `F.material` são as da tela (sRGB); a ferramenta converte para o linear do Blender
+    (sem isso a madeira saiu quase branca no jogo).
+  - Na janela, um material novo pode vir sem nós: `material()` cria o Principled se faltar.
+  - Várias peças numa sessão: `Oficina.bat` aceita uma lista (`cenario/toca_barraca cenario/fogueira ...`).
+- [x] toca (desenho `art/desenhos/cenario/toca-frente.jpg`): `toca_barraca`, `fogueira`, `toca_suprimentos`
+      ligados em `camp_site.gd` (com volta ao código se faltar o modelo). A porta da barraca agora olha
+      para a fogueira. O suprimento tem colisão de caixa. Captura: `--toca=<i> [--lado=x --dist=z]`.
+      Rótulo do saco: `art/blender/oficina/texturas/saco_provisoes.png` (gerado com PIL).
+- [ ] ligar o resto (🔧 na LISTA): vegetação, personagens e bichos com esqueleto/animações
+
+- [x] araucárias (desenho `araucaria.jpg`): `oficina/arvore.py` (classe Araucaria: tronco, andares de
+      galhos em candelabro, tufos-roseta, sombra nos vértices, UV cilíndrica) + receitas
+      `vegetacao/araucaria_{adulta,gigante,jovem,seca}.py` (LONGE = fração do Decimate da versão de longe).
+      Jogo: `Flora.de_modelo` (junta as malhas do .glb e troca materiais pelos do jogo, com vento),
+      `Vegetation._modelo`; andares 0,1,3 adulta, 2 gigante; jovem nos 2 tipos jovens; seca ~5% por
+      hash da posição (não mexe no sorteio). Material novo `dead_bark` em `main._make_materials`.
+      O exportador leva a cor dos vértices (`export_vertex_color="ACTIVE"`).
+- Desempenho: modelos têm ~o mesmo nº de triângulos de perto e bem menos de longe que as árvores por
+  código. `--sem_modelos` (opção de linha de comando) desliga todos os modelos para comparar.
+  **No notebook o bench varia muito com o calor** (GPU a 86 °C; 47 → 26 FPS em rodadas seguidas, com
+  ou sem modelos); comparar sempre alternando a ordem.
+
+- [x] capão (desenho `caminho.jpg`): `oficina/plantas.py` (classe Planta: bolotas, folhas_soltas,
+      galhinhos, leque de frondes) + ferramentas `fronde` e `folhinhas`; receitas `vegetacao/arbusto_*`,
+      `samambaia`, `jeriva`, `arvore_capao`. Jogo: materiais novos em `main._make_materials` (bush_outono,
+      bush_dourado, bush_twig, fern, palm_*, capao_*; cada planta com o mesmo vento no tronco e na folha,
+      senão a copa descola do tronco); `Vegetation._novo_tipo`; escolha por hash da posição (sem mexer
+      no sorteio). Samambaia não chama `_add_bush` (não tapa vigias).
+- **Oficina ao vivo** (pedido: "o blender coloque em tempo real pra mim ver"): `OficinaAoVivo.bat`
+  (ou `oficina.py -- aovivo foto`) deixa o Blender aberto esperando; o Claude manda peças gravando
+  `art/blender/oficina/fila/<nn>_<nome>.txt` (uma peça por linha) e a janela monta passo a passo.
+  Erro numa receita aparece no cabeçalho e a oficina continua esperando. A cada peça ela relê
+  `ferramentas.py` e esquece `plantas`/`arvore` (pode mudar as ferramentas sem fechar a janela).
+  O log do Blender só grava no disco aos poucos: conferir os `.glb` pela data, não pelo log.
+- Bench depois do capão: 59.2 / 48.3 com modelos e 55.0 / 43.1 sem (GPU a 80 °C). Autoteste TUDO OK
+  (o teste das moitas e vigias agora escolhe uma moita sem vizinha colada).
+
+- [x] **sapo tropeiro** (desenho `personagens/tropeiro.webp`): receita `personagens/tropeiro.py` em peças por
+      junta (ver LISTA); `Tropeiro._usar_modelo` apaga as peças simples e prende as do modelo nas juntas
+      (`_pecas` lido uma vez). Boca = faixas rente à cara (`_faixa`, várias linhas para seguir a curva e
+      afastada ~1 cm, senão a pele cobre). Evitar boca de beiços saltados (lembrava outro sapo famoso).
+      Capturas: `--tropa=0 --member=0 --dist=2.6` (tropeiro a pé), `--escolta` (Joaquim).
+
+- [x] **mula** (desenho `personagens/mula.webp`): receita `personagens/mula.py` (lofte de seções elípticas no
+      tronco; direções do pescoço/cabeça = as do `mule.gd`: ND, HD, HUP — cuidado com o sinal, o HUP errado
+      pôs orelhas e estrela embaixo do queixo). `Mule._usar_modelo(juntas, cores)`. Captura: `--tropa=0
+      --member=1 --dist=3.5` e `--trail=0.3 --mula`.
+
+- [x] **mula_carga** (pedido: "mantenha essa, copie e gere outra com as cangalhas"): receita
+      `personagens/mula_carga.py` faz `exec` da `mula.py` e acrescenta a carga na peça "corpo" antes de
+      juntar (`no_corpo(y, ângulo, fora)` acha a pele pelas seções do tronco). `Mule.build`: tipo carga usa
+      `mula_carga` e pula `_build_load` e a manta de caixa; `_pecas` guarda um dicionário por modelo.
+      Captura: `--tropa=0 --member=2 --dist=3.2`.
+
+- [x] **rancho dos pousos** (desktop RTX 3060, 04/12/2026; sem desenho, pela descrição histórica): receitas
+      `cenario/rancho_casa` (2.758 tri.), `rancho_galpao` (2.948), `rancho_palanque` (560), `placa_rancho` (436),
+      montadas ao vivo na oficina. Ajudante novo `oficina/construcao.py` (telhado de sapé em fileiras com
+      pontas de palha = cunhas de 4 triângulos, cumeeira amarrada, remendo de pau a pique, esteio com
+      forquilha); a oficina o relê a cada peça. A placa tem os postes nas pontas e a tábua fina (6 cm), porque
+      o jogo escreve o nome dos dois lados a ±10 cm. Capturas `--rancho=0` e `--rancho=1 --side=6 --dist=14`.
+      Autoteste TUDO OK. Desktop atualizado para o Blender 5.3 (o 5.1 avisava perda de dados nos .blend do
+      notebook); `Oficina.bat` usa o Blender mais novo instalado.
+
+- [x] **leva grande de modelos** (desktop, 04/12/2026; pedido: "vamos focar apenas no design, gerar todos com o
+      blender, depois alterar o game e gerar o APK"), todas montadas ao vivo na oficina, sem desenho do usuário:
+      17 objetos dos desafios (já ligados por `Props.make`), pistas da trilha (`marco_trilha`, `fita`, `marca_facao`,
+      `bilhete_faca`), `poste_sinal`, `cavalete`, `toca_rede`, `peixe`, `vaga_lume`, `joaquim` e `bando_corvo`
+      (fazem `exec` da `tropeiro.py`), bichos (`garca`, `curucaca`, `quero_quero`, `ninho`, `jararaca`,
+      `casa_marimbondo`, `onca`, em peças como o código anima), `pedra_1..3`, `capim`, `chao_pinhoes`.
+      Ajudante novo `oficina/pecas.py` (toco, anel, elip, linha, curva, pivo, e G()/GR() que convertem medidas
+      do jogo para o Blender: x do jogo = −x, z do jogo = y). Estado de cada uma na LISTA (🟡 = falta ligar).
+- [ ] **próximo**: ligar no jogo as 🟡 da LISTA (peças com nomes `Luz`, `Asas`, `Fita`, `Papel`, `corpo`/`asa`,
+      pernas da onça...), autoteste, bench e APK.
+- [ ] **pedido do usuário para essa mesma fase** (04/12/2026): tirar as obras/pinturas dos acampamentos — o jogador
+      só acha as pistas, que liberam a toca e as pistas da próxima (história do Joaquim sequestrado pelo bando);
+      ao gerar o mundo, mais araucárias (sobretudo perto dos pousos) e mais árvores e arbustos, como nas referências
+      `art/desenhos/vegetacao/` (o usuário vai mandar mais).
+
+## Problema "a tela pisca e trava ao virar o mouse" (notebook, 04/12/2026)
+- Não reproduzido: bench normal 59/44 FPS; `--bench --giro` (gira a câmera como o mouse) 54/38, pior
+  quadro 30 ms, sem travadas; nenhum reset do driver no log do sistema.
+- Pista: o log da partida do usuário tinha "Mundo gerado" duas vezes → provável **dois jogos abertos**
+  (o `Jogar.bat` demora uns segundos importando e dava vontade de clicar de novo); duas janelas
+  disputam o mouse. Correção: trava de uma instância (`main._ja_aberto`, porta 127.0.0.1:47171;
+  testes, capturas e bench ficam de fora) e o `Jogar.bat` avisa "aguarde" e não abre um segundo jogo.
+- Depois: o usuário disse "ao mover o cursor ele pisca a tela". O 2º "Mundo gerado" foi o botão
+  "Recomeçar do início" (o save voltou ao começo), não defeito. Suspeitas: as 2 janelas do Blender
+  abertas na mesma GPU, ou a composição de janelas do Windows com Vulkan/NVIDIA (MPO).
+  `--rendering-driver d3d12` NÃO serve (shaders do jogo falham ao compilar no D3D12).
+  Adicionado **F11 / Alt+Enter: tela cheia exclusiva** (`_alternar_tela_cheia`, lembrada na flag
+  `tela_cheia`). Esperando o usuário testar com o Blender fechado e com F11.
+
+- **Achado (04/12/2026, "ainda está ficando a tela branca quando mexe com o cursor")**: olhando na
+  direção do sol, a névoa volumétrica acendia inteira (anisotropia 0.6 + luz do sol na névoa 2.2/0.8)
+  e ~44% da tela ficava quase branca; ao virar o mouse a vista passava pelo sol e "piscava".
+  Corrigido: anisotropia 0.3 (`main.gd`), luz do sol na névoa 1.4/0.4 e albedo 0.78 (`day_cycle.gd`).
+  Medição: `--bench --giro --luz [--hour=h]` (mede o brilho de 1 a cada 4 quadros, avisa BRANCA e
+  grava o quadro em user://branca_N.png). Depois: pior parte branca 2%, mais claro 0.64 (antes 0.78).
+  Se o usuário ainda vir branco, aí é apresentação (Windows/driver): testar F11 e, no painel da
+  NVIDIA, "Método de apresentação Vulkan/OpenGL" = "Preferir em camadas na cadeia de troca DXGI".
+
+- **Causa real (04/12/2026, capturando a tela enquanto o usuário jogava)**: retângulos chapados da cor
+  da névoa (rosa, lilás, azul-escuro) cobrindo partes da tela = névoa volumétrica corrompida (um valor
+  inválido se espalha pelo filtro em linhas/colunas e pela reprojeção ao virar a câmera). O log não
+  mostra erro e o bench não reproduz. Correção: névoa volumétrica desligada (`--nevoa_volumetrica` liga
+  de volta para comparar) e `fog_density` mais forte em `day_cycle.gd`.
 
 ## Próximas ideias (não pedidas ainda)
 - Testar jogando se achar as tocas e passar pelos vigias ficou difícil ou fácil demais

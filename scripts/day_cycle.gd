@@ -56,7 +56,9 @@ func apply() -> void:
 	sun.light_energy = sun_energy
 	sun.light_color = Color(1.0, 0.5, 0.25).lerp(Color(1.0, 0.95, 0.88), smoothstep(0.0, 0.4, e))
 	sun.visible = sun_energy > 0.005
-	sun.light_volumetric_fog_energy = lerpf(2.2, 0.8, day_f)
+	# Contra o sol, a névoa volumétrica acendia inteira e a tela ficava quase branca ao virar o
+	# mouse (reclamação do usuário, 04/12/2026): luz do sol na névoa mais fraca.
+	sun.light_volumetric_fog_energy = lerpf(1.4, 0.4, day_f)
 
 	var moon_energy := night * 0.32
 	moon.light_energy = moon_energy
@@ -72,9 +74,9 @@ func apply() -> void:
 		var night_fog := Color(0.035, 0.045, 0.08)
 		var fog_col := dusk_fog.lerp(day_fog, day_f).lerp(night_fog, night)
 		env.fog_light_color = fog_col
-		env.fog_density = lerpf(0.0016, 0.0028, dusk + night * 0.6)
+		env.fog_density = lerpf(0.0024, 0.0038, dusk + night * 0.6)   # sem a volumétrica: um pouco mais densa
 		env.volumetric_fog_density = lerpf(0.006, 0.018, dusk) + night * 0.006
-		env.volumetric_fog_albedo = Color(0.9, 0.9, 0.95).lerp(Color(0.6, 0.65, 0.8), night)
+		env.volumetric_fog_albedo = Color(0.78, 0.8, 0.85).lerp(Color(0.6, 0.65, 0.8), night)
 		env.volumetric_fog_emission = Color(0.004, 0.006, 0.012) * night
 		env.ambient_light_energy = lerpf(0.35, 1.0, day_f) + night * 0.25
 		env.tonemap_exposure = lerpf(1.0, 1.35, night)

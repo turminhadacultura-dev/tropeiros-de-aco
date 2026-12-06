@@ -144,7 +144,7 @@ func _process(delta: float) -> void:
 			var to := target - mule.global_position
 			to.y = 0.0
 			var d := to.length()
-			if d <= COME_STOP:
+			if d <= COME_STOP + 0.05:
 				estado = "parada"
 				mule.animate(0.0, delta, true)
 				return

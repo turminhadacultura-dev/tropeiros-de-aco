@@ -224,7 +224,7 @@ func _build_title() -> void:
 	restart_btn.visible = false
 	restart_btn.pressed.connect(func() -> void: restart_pressed.emit())
 	box.add_child(restart_btn)
-	var keys := _label("WASD  andar      Shift  correr      Espaço  pular      C  agachar      E  interagir\nF  lanterna      R  assobiar para a mula      Tab  diário e pista      Esc  pausa", 18, Color(0.75, 0.7, 0.62), HORIZONTAL_ALIGNMENT_LEFT)
+	var keys := _label("WASD  andar      Shift  correr      Espaço  pular      C  agachar      E  interagir\nF  lanterna      R  assobiar para a mula      Tab  diário e pista      Esc  pausa      F11  tela cheia", 18, Color(0.75, 0.7, 0.62), HORIZONTAL_ALIGNMENT_LEFT)
 	keys.position = Vector2(110, 0)
 	keys.anchor_top = 1.0
 	keys.anchor_bottom = 1.0

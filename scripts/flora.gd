@@ -175,3 +175,46 @@ static func grass_clump(mat: Material) -> ArrayMesh:
 		buf.tri(base + 4, base + 6, base + 5)
 	var mesh := buf.to_mesh(mat)
 	return mesh
+
+
+## Malha de um modelo do Blender (art/modelos/<nome>.glb) pronta para o MultiMesh, ou null se
+## o modelo ainda não existe. Cada parte recebe o material do jogo (com vento) pelo nome do
+## material no Blender: `mapa` liga um pedaço do nome ("folha", "seca") ao material; o resto
+## recebe `padrao`. Tudo vira uma malha só, já com as posições das peças aplicadas.
+static func de_modelo(nome: String, mapa: Dictionary, padrao: Material) -> ArrayMesh:
+	var raiz := Modelos.criar(nome)
+	if raiz == null:
+		return null
+	var out := ArrayMesh.new()
+	for node: Node in raiz.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var xf := Transform3D()
+		var n: Node = mi
+		while n != null and n != raiz:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		var mesh := mi.mesh
+		for s in mesh.get_surface_count():
+			var arr := mesh.surface_get_arrays(s)
+			var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			for k in vs.size():
+				vs[k] = xf * vs[k]
+			arr[Mesh.ARRAY_VERTEX] = vs
+			if arr[Mesh.ARRAY_NORMAL] != null:
+				var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+				for k in ns.size():
+					ns[k] = (xf.basis * ns[k]).normalized()
+				arr[Mesh.ARRAY_NORMAL] = ns
+			arr[Mesh.ARRAY_TANGENT] = null
+			var mat_nome := ""
+			var m0 := mesh.surface_get_material(s)
+			if m0:
+				mat_nome = m0.resource_name.to_lower()
+			var mat: Material = padrao
+			for chave: String in mapa:
+				if mat_nome.contains(chave):
+					mat = mapa[chave]
+			out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			out.surface_set_material(out.get_surface_count() - 1, mat)
+	raiz.free()
+	return out

@@ -126,6 +126,14 @@ static func _arc(center: Vector3, r: float, a0: float, a1: float, n: int, y: flo
 # ---------------------------------------------------------------- objetos
 
 static func make(id: String) -> Node3D:
+	# Modelo do Blender (art/modelos/objetos/<id>), se existir. O peixe e o
+	# vaga-lume ficam de fora: a animação deles (challenge.gd) usa as peças
+	# internas feitas aqui (get_child(0) e a luz em get_child(1)).
+	if id not in ["peixe", "vaga_lume"]:
+		var arquivo := "pedras_empilhadas" if id.begins_with("pedra_empilhada") else id
+		var m := Modelos.criar("objetos/" + arquivo)
+		if m != null:
+			return m
 	match id:
 		"sela": return sela()
 		"ferradura": return ferradura()

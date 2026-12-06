@@ -35,21 +35,26 @@ func setup(i: int, d: Dictionary, tex: Texture2D, shared: Dictionary) -> void:
 	var body := StaticBody3D.new()
 	add_child(body)
 
-	# --- Fogueira
-	var ring := MeshBuf.new()
-	for k in 10:
-		var a := TAU * k / 10.0
-		ring.blob(Vector3(cos(a) * 0.75, 0.05, sin(a) * 0.75), 0.2, 0.13, 3, 6, 0.25, i * 50 + k, Vector3(0, 0, 0), 0.2, 0.6, 0.9)
-	_add_mesh(ring.to_mesh(stone), Transform3D())
-	for k in 3:
-		var log_mesh := CylinderMesh.new()
-		log_mesh.top_radius = 0.07
-		log_mesh.bottom_radius = 0.08
-		log_mesh.height = 0.9
-		log_mesh.radial_segments = 7
-		log_mesh.material = dark_wood
-		var b := Basis(Vector3.UP, TAU * k / 3.0) * Basis(Vector3.RIGHT, deg_to_rad(70))
-		_add_mesh(log_mesh, Transform3D(b, Vector3(0, 0.18, 0)))
+	# --- Fogueira (modelo do Blender art/modelos/cenario/fogueira, se existir)
+	var fog := Modelos.criar("cenario/fogueira")
+	if fog:
+		fog.rotation.y = i * 1.3
+		add_child(fog)
+	else:
+		var ring := MeshBuf.new()
+		for k in 10:
+			var a := TAU * k / 10.0
+			ring.blob(Vector3(cos(a) * 0.75, 0.05, sin(a) * 0.75), 0.2, 0.13, 3, 6, 0.25, i * 50 + k, Vector3(0, 0, 0), 0.2, 0.6, 0.9)
+		_add_mesh(ring.to_mesh(stone), Transform3D())
+		for k in 3:
+			var log_mesh := CylinderMesh.new()
+			log_mesh.top_radius = 0.07
+			log_mesh.bottom_radius = 0.08
+			log_mesh.height = 0.9
+			log_mesh.radial_segments = 7
+			log_mesh.material = dark_wood
+			var b := Basis(Vector3.UP, TAU * k / 3.0) * Basis(Vector3.RIGHT, deg_to_rad(70))
+			_add_mesh(log_mesh, Transform3D(b, Vector3(0, 0.18, 0)))
 	_add_fire(shared)
 	_add_collider(body, CylinderShape3D.new(), Transform3D(Basis(), Vector3(0, 0.4, 0)), Vector3(0.7, 0.8, 0))
 
@@ -66,10 +71,17 @@ func setup(i: int, d: Dictionary, tex: Texture2D, shared: Dictionary) -> void:
 		_add_mesh(seat, Transform3D(b, p))
 
 	# --- Barraca (prisma de lona)
-	var tent := MeshBuf.new()
-	_tent(tent, 2.4, 1.6, 3.0)
-	var tent_xf := Transform3D(Basis(Vector3.UP, deg_to_rad(25)), Vector3(-3.4, 0.0, 3.0))
-	_add_mesh(tent.to_mesh(canvas), tent_xf)
+	# A porta (−Z da barraca) virada para a fogueira, um pouco de lado.
+	var tent_pos := Vector3(-3.4, 0.0, 3.0)
+	var tent_xf := Transform3D(Basis.looking_at(-tent_pos, Vector3.UP) * Basis(Vector3.UP, deg_to_rad(-12)), tent_pos)
+	var barraca := Modelos.criar("cenario/toca_barraca")
+	if barraca:
+		barraca.transform = tent_xf
+		add_child(barraca)
+	else:
+		var tent := MeshBuf.new()
+		_tent(tent, 2.4, 1.6, 3.0)
+		_add_mesh(tent.to_mesh(canvas), tent_xf)
 	var tent_box := BoxShape3D.new()
 	tent_box.size = Vector3(2.4, 1.6, 3.0)
 	var tb := CollisionShape3D.new()
@@ -77,15 +89,27 @@ func setup(i: int, d: Dictionary, tex: Texture2D, shared: Dictionary) -> void:
 	tb.transform = tent_xf * Transform3D(Basis(), Vector3(0, 0.8, 0))
 	body.add_child(tb)
 
-	# --- Caixote e cangalha
-	var crate := BoxMesh.new()
-	crate.size = Vector3(0.7, 0.5, 0.5)
-	crate.material = wood
-	_add_mesh(crate, Transform3D(Basis(Vector3.UP, 0.4), Vector3(2.6, 0.25, 2.2)))
-	var crate2 := BoxMesh.new()
-	crate2.size = Vector3(0.5, 0.4, 0.4)
-	crate2.material = wood
-	_add_mesh(crate2, Transform3D(Basis(Vector3.UP, -0.3), Vector3(2.5, 0.7, 2.25)))
+	# --- Caixote e cangalha (ou o modelo: caixote, lampião, saco e lenha, de frente para o fogo)
+	var sup := Modelos.criar("cenario/toca_suprimentos")
+	if sup:
+		add_child(sup)
+		sup.position = Vector3(2.6, 0.0, 2.2)
+		sup.basis = Basis.looking_at(-sup.position, Vector3.UP)
+		var sup_box := CollisionShape3D.new()
+		var sb := BoxShape3D.new()
+		sb.size = Vector3(1.75, 0.7, 0.65)
+		sup_box.shape = sb
+		sup_box.transform = sup.transform * Transform3D(Basis(), Vector3(0.1, 0.35, 0))
+		body.add_child(sup_box)
+	else:
+		var crate := BoxMesh.new()
+		crate.size = Vector3(0.7, 0.5, 0.5)
+		crate.material = wood
+		_add_mesh(crate, Transform3D(Basis(Vector3.UP, 0.4), Vector3(2.6, 0.25, 2.2)))
+		var crate2 := BoxMesh.new()
+		crate2.size = Vector3(0.5, 0.4, 0.4)
+		crate2.material = wood
+		_add_mesh(crate2, Transform3D(Basis(Vector3.UP, -0.3), Vector3(2.5, 0.7, 2.25)))
 
 	# --- Cavalete com a obra
 	_painting_root = Node3D.new()

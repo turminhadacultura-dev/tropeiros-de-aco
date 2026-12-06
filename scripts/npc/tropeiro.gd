@@ -97,6 +97,10 @@ func build(seed_value: int) -> void:
 	part(head, head_xf, cyl(0.13, 0.16, 0.17, hat, 12), Transform3D(tilt, Vector3(0, 1.85, 0.02)))
 	part(head, head_xf, cyl(0.162, 0.162, 0.035, Color(0.12, 0.08, 0.05), 12), Transform3D(tilt, Vector3(0, 1.79, 0.02)))
 
+	# Modelo do Blender (art/modelos/personagens/tropeiro.glb, feito em peças por junta): troca as
+	# peças simples acima pelas do modelo, presas nas mesmas juntas (a animação continua a mesma).
+	_usar_modelo(skin, poncho, hat)
+
 	# Lampião na mão direita.
 	var hand_pos := Vector3(0.25, 1.32, 0) + Vector3(0.15, -1, -0.05).normalized() * 0.5
 	var lamp_xf := Transform3D(Basis(), hand_pos)
@@ -127,6 +131,76 @@ func build(seed_value: int) -> void:
 	bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	bubble.visible = false
 	add_child(bubble)
+
+
+## Peças do modelo: nome da peça -> [malha, transformação no espaço do corpo]. Lido uma vez só.
+static var _pecas := {}
+
+
+static func _ler_modelo() -> bool:
+	if not _pecas.is_empty():
+		return true
+	var raiz := Modelos.criar("personagens/tropeiro")
+	if raiz == null:
+		return false
+	for node: Node in raiz.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var xf := Transform3D()
+		var n: Node = mi
+		while n != null and n != raiz:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		_pecas[String(mi.name).to_lower()] = [mi.mesh, xf]
+	raiz.free()
+	return not _pecas.is_empty()
+
+
+func _usar_modelo(skin: Color, poncho: Color, hat: Color) -> void:
+	if not _ler_modelo():
+		return
+	for node: Node in pelvis.find_children("*", "MeshInstance3D", true, false):
+		node.free()
+	var cores := {
+		"pele_pinta": skin.darkened(0.3), "pele_clara": skin.lightened(0.3), "pele": skin,
+		"poncho_franja": poncho.darkened(0.25), "poncho": poncho,
+		"chapeu_fita": hat.darkened(0.45), "chapeu": hat,
+	}
+	# [nome da peça, junta, posição da junta no espaço do corpo]; índice 0 = esquerda (x < 0).
+	var juntas := [
+		["corpo", pelvis, Vector3(0, HIP_Y, 0)], ["cabeca", head, Vector3(0, 1.44, 0)],
+		["coxa_e", hips[0], Vector3(-0.11, HIP_Y, 0)], ["coxa_d", hips[1], Vector3(0.11, HIP_Y, 0)],
+		["canela_e", knees[0], Vector3(-0.11, 0.4, 0)], ["canela_d", knees[1], Vector3(0.11, 0.4, 0)],
+		["braco_e", arms[0], Vector3(-0.25, 1.32, 0)], ["braco_d", arms[1], Vector3(0.25, 1.32, 0)],
+	]
+	for j in juntas:
+		var peca: Variant = _pecas.get(j[0])
+		if peca == null:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = peca[0]
+		mi.transform = Transform3D(Basis(), j[2]).affine_inverse() * (peca[1] as Transform3D)
+		(j[1] as Node3D).add_child(mi)
+		var mesh: Mesh = peca[0]
+		for s in mesh.get_surface_count():
+			var m0 := mesh.surface_get_material(s)
+			var nome := m0.resource_name.to_lower() if m0 else ""
+			for chave: String in cores:
+				if nome.begins_with(chave):
+					mi.set_surface_override_material(s, _mat_dupla(cores[chave]))
+					break
+
+
+## Material de cor lisa visto dos dois lados (o lenço-poncho é uma folha só).
+static func _mat_dupla(c: Color) -> StandardMaterial3D:
+	var key := "dupla" + c.to_html()
+	if _mats.has(key):
+		return _mats[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = 0.85
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_mats[key] = m
+	return m
 
 
 func set_lantern(on: bool) -> void:

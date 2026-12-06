@@ -160,8 +160,32 @@ const RUMORES := [
 ]
 
 
+## Trava de "um jogo aberto por vez" (fica viva também quando a cena recomeça).
+static var _trava: TCPServer
+
+
+## Dois jogos abertos ao mesmo tempo disputam o mouse (a tela pisca e trava).
+## O segundo percebe que a porta já está ocupada e fecha sozinho.
+func _ja_aberto() -> bool:
+	if _trava != null or OS.has_feature("mobile"):
+		return false
+	for k in ["selftest", "shot", "bench", "so"]:
+		if _args.has(k):
+			return false
+	_trava = TCPServer.new()
+	if _trava.listen(47171, "127.0.0.1") != OK:
+		_trava = null
+		return true
+	return false
+
+
 func _ready() -> void:
 	_parse_args()
+	if _ja_aberto():
+		push_warning("O Caminho das Tropas já está aberto; esta segunda janela vai fechar.")
+		OS.alert("O Caminho das Tropas já está aberto em outra janela.", "Caminho das Tropas")
+		get_tree().quit()
+		return
 	_setup_input()
 	ui = GameUI.new()
 	add_child(ui)
@@ -237,6 +261,8 @@ func _generate() -> void:
 	ambience = Ambience.new()
 	add_child(ambience)
 	var has_save := _load_progress()
+	if has_save and bool(_get_flag("tela_cheia")) and not _args.has("shot") and not _args.has("bench"):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 	_update_plumes()
 	if has_save and bool(_get_flag("escolta")) and not bool(_get_flag("ending_seen")):
 		_start_escort(false)
@@ -350,6 +376,18 @@ func _make_materials() -> void:
 	_mats["leaves"] = _tree_mat(Color(0.2, 0.31, 0.12), Color(0.29, 0.37, 0.14), 0.22, 11.0, 10.0, 0.8, 0.5, Vector2(2.0, 2.0))
 	_mats["young_bark"] = _tree_mat(Color(0.45, 0.35, 0.27), Color(0.4, 0.31, 0.24), 0.1, 2.0, 8.0, 0.95, 0.0, Vector2(3.0, 0.7))
 	_mats["young_leaves"] = _tree_mat(Color(0.24, 0.37, 0.14), Color(0.32, 0.43, 0.17), 0.1, 2.0, 8.0, 0.8, 0.5, Vector2(2.0, 2.0))
+	_mats["dead_bark"] = _tree_mat(Color(0.6, 0.57, 0.52), Color(0.5, 0.48, 0.44), 0.12, 9.0, 10.0, 0.95, 0.0, Vector2(3.0, 0.7))
+	# Plantas do capão (desenho caminho.jpg, modelos do Blender): cada grupo com o mesmo vento.
+	_mats["bush_outono"] = _tree_mat(Color(0.48, 0.25, 0.1), Color(0.56, 0.34, 0.13), 0.05, 0.0, 2.0, 0.8, 0.45, Vector2(2.0, 2.0))
+	_mats["bush_dourado"] = _tree_mat(Color(0.46, 0.38, 0.14), Color(0.54, 0.46, 0.19), 0.05, 0.0, 2.0, 0.8, 0.45, Vector2(2.0, 2.0))
+	_mats["bush_twig"] = _tree_mat(Color(0.33, 0.24, 0.16), Color(0.3, 0.22, 0.15), 0.05, 0.0, 2.0, 0.95, 0.0, Vector2(3.0, 0.7))
+	_mats["fern"] = _tree_mat(Color(0.36, 0.45, 0.17), Color(0.46, 0.5, 0.2), 0.08, 0.0, 1.0, 0.8, 0.5, Vector2(2.0, 2.0))
+	_mats["palm_bark"] = _tree_mat(Color(0.52, 0.47, 0.4), Color(0.45, 0.41, 0.35), 0.18, 4.0, 8.0, 0.95, 0.0, Vector2(3.0, 0.7))
+	_mats["palm_leaves"] = _tree_mat(Color(0.47, 0.48, 0.18), Color(0.58, 0.56, 0.24), 0.18, 4.0, 8.0, 0.8, 0.5, Vector2(2.0, 2.0))
+	_mats["palm_dead"] = _tree_mat(Color(0.56, 0.4, 0.19), Color(0.5, 0.36, 0.17), 0.18, 4.0, 8.0, 0.9, 0.3, Vector2(2.0, 2.0))
+	_mats["capao_bark"] = _tree_mat(Color(0.38, 0.29, 0.22), Color(0.33, 0.26, 0.2), 0.12, 2.5, 6.0, 0.95, 0.0, Vector2(3.0, 0.7))
+	_mats["capao_outono"] = _tree_mat(Color(0.52, 0.27, 0.1), Color(0.6, 0.37, 0.14), 0.12, 2.5, 6.0, 0.8, 0.45, Vector2(2.0, 2.0))
+	_mats["capao_verde"] = _tree_mat(Color(0.24, 0.34, 0.13), Color(0.34, 0.42, 0.17), 0.12, 2.5, 6.0, 0.8, 0.45, Vector2(2.0, 2.0))
 	_mats["bush"] = _tree_mat(Color(0.22, 0.33, 0.12), Color(0.36, 0.42, 0.16), 0.05, 0.0, 2.0, 0.8, 0.45, Vector2(2.0, 2.0))
 	_mats["rock"] = _tree_mat(Color(0.5, 0.48, 0.45), Color(0.42, 0.41, 0.39), 0.0, 0.0, 1.0, 0.95, 0.0, Vector2(1.5, 1.5))
 
@@ -385,9 +423,12 @@ func _build_sky() -> void:
 	_env.fog_enabled = true
 	_env.fog_sky_affect = 0.25
 	_env.fog_aerial_perspective = 0.35
-	_env.volumetric_fog_enabled = true
+	# Névoa volumétrica DESLIGADA: no notebook do usuário ela se corrompia em retângulos chapados
+	# da cor da névoa ao virar o mouse ("tela branca", 04/12/2026; capturas da tela confirmaram).
+	# A névoa comum (fog_density, mais forte em day_cycle) faz o papel. Para comparar: --nevoa_volumetrica.
+	_env.volumetric_fog_enabled = OS.get_cmdline_user_args().has("--nevoa_volumetrica")
 	_env.volumetric_fog_length = 140.0
-	_env.volumetric_fog_anisotropy = 0.6
+	_env.volumetric_fog_anisotropy = 0.3   # 0.6 estourava de branco olhando para o sol
 	_env.volumetric_fog_ambient_inject = 0.25
 	_env.adjustment_enabled = true
 	_env.adjustment_saturation = 1.08
@@ -1170,6 +1211,9 @@ func _build_pousos() -> void:
 		ranchos.append(r)
 
 
+var placas: Array[Node3D] = []
+
+
 ## Placa de madeira na beira da trilha, de frente para quem vem do sul.
 func _trail_sign(k: int, text: String, side_sign: float) -> void:
 	var p := world.trail[k]
@@ -1177,12 +1221,17 @@ func _trail_sign(k: int, text: String, side_sign: float) -> void:
 	var side := Vector3(-dir.z, 0, dir.x) * side_sign
 	var pos := p + side * 3.2 + dir * 3.0
 	pos.y = world.height_at(pos.x, pos.z)
-	var buf := MeshBuf.new()
-	buf.box(Vector3(0, 0.9, 0), Vector3(0.07, 0.9, 0.07), Basis())
-	buf.box(Vector3(0, 1.6, 0), Vector3(0.85, 0.28, 0.04), Basis())
-	var mi := MeshInstance3D.new()
-	mi.mesh = buf.to_mesh(_mats["wood"])
+	# Modelo do Blender (art/modelos/cenario/placa_trilha), se existir; senão, por código.
+	var mi: Node3D = Modelos.criar("cenario/placa_trilha")
+	if mi == null:
+		var buf := MeshBuf.new()
+		buf.box(Vector3(0, 0.9, 0), Vector3(0.07, 0.9, 0.07), Basis())
+		buf.box(Vector3(0, 1.6, 0), Vector3(0.85, 0.28, 0.04), Basis())
+		var m := MeshInstance3D.new()
+		m.mesh = buf.to_mesh(_mats["wood"])
+		mi = m
 	add_child(mi)
+	placas.append(mi)
 	mi.global_position = pos
 	mi.basis = Basis.looking_at(-dir, Vector3.UP)
 	var label := Label3D.new()
@@ -1961,7 +2010,22 @@ func _quit() -> void:
 	get_tree().quit()
 
 
+## F11 (ou Alt+Enter): tela cheia de verdade. Evita a tela piscando no Windows
+## quando a janela do jogo é composta junto com as outras (notebook com NVIDIA).
+func _alternar_tela_cheia() -> void:
+	var cheia := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if cheia else DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+	_set_flag("tela_cheia", not cheia)
+	_save_progress()
+
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+		var ke := event as InputEventKey
+		if ke.keycode == KEY_F11 or (ke.keycode == KEY_ENTER and ke.alt_pressed):
+			_alternar_tela_cheia()
+			get_viewport().set_input_as_handled()
+			return
 	match state:
 		State.TITLE:
 			if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
@@ -2642,7 +2706,18 @@ func _run_bench() -> void:
 		var tp := world.trail[k]
 		var td := world.trail_direction(k)
 		player.global_position = Vector3(tp.x, world.height_at(tp.x, tp.z), tp.z)
-		player.rotation.y = atan2(-td.x, -td.z) + sin(t * 0.7) * 0.6
+		if _args.has("giro"):
+			# Como quem vira o mouse depressa: uma volta inteira a cada 1,5 s, olhando um pouco para cima e para baixo.
+			player.rotation.y = t * TAU / 1.5
+			player.head.rotation.x = sin(t * 2.0) * 0.5
+		else:
+			player.rotation.y = atan2(-td.x, -td.z) + sin(t * 0.7) * 0.6
+		if dt > 0.1:
+			print("  TRAVADA de %d ms aos %.1f s (trecho %.0f m)" % [int(dt * 1000.0), t, cum])
+		if _args.has("luz") and times.size() % 4 == 0:
+			_medir_luz(t, cum)
+	if _args.has("luz"):
+		print("LUZ  quadros medidos=%d  brancos=%d  mais claro=%.2f  maior parte branca=%d%%" % [_luz_n, _luz_brancos, _luz_max, _luz_pior_branco])
 	times.sort()
 	var total := 0.0
 	for x in times:
@@ -2652,6 +2727,37 @@ func _run_bench() -> void:
 	var worst := 1.0 / times[times.size() - 1]
 	print("BENCH  quadros=%d  FPS médio=%.1f  1%% pior=%.1f  pior quadro=%.1f  GPU=%s" % [times.size(), avg, p99, worst, RenderingServer.get_video_adapter_name()])
 	get_tree().quit()
+
+
+var _luz_n := 0
+var _luz_brancos := 0
+var _luz_max := 0.0
+var _luz_pior_branco := 0
+
+
+## Diagnóstico da "tela branca": mede o brilho médio do quadro e a fração de pontos quase brancos;
+## se a tela estourou, avisa e guarda o quadro (--luz, junto com --bench [--giro]).
+func _medir_luz(t: float, cum: float) -> void:
+	var img := get_viewport().get_texture().get_image()
+	img.resize(64, 36, Image.INTERPOLATE_BILINEAR)
+	var soma := 0.0
+	var brancos := 0
+	for y in 36:
+		for x in 64:
+			var c := img.get_pixel(x, y)
+			var l := (c.r + c.g + c.b) / 3.0
+			soma += l
+			if l > 0.92:
+				brancos += 1
+	_luz_pior_branco = maxi(_luz_pior_branco, brancos * 100 / (64 * 36))
+	var media := soma / (64.0 * 36.0)
+	_luz_n += 1
+	_luz_max = maxf(_luz_max, media)
+	if media > 0.8 or brancos > 64 * 36 / 2:
+		_luz_brancos += 1
+		print("  BRANCA aos %.1f s (trecho %.0f m): média %.2f, %d%% branco, giro %.0f°, cabeça %.0f°" % [t, cum, media, brancos * 100 / (64 * 36), rad_to_deg(fposmod(player.rotation.y, TAU)), rad_to_deg(player.head.rotation.x)])
+		if _luz_brancos <= 5:
+			get_viewport().get_texture().get_image().save_png(OS.get_user_data_dir() + "/branca_%d.png" % _luz_brancos)
 
 
 func _story_labels_text() -> String:
@@ -3092,10 +3198,18 @@ func _test_perigos() -> bool:
 	# Moita esconde: a linha que passa por dentro dela é bloqueada; por cima, não.
 	var sp0 := sites[4].global_position
 	var bush := Vector4.ZERO
+	var perto: Array[Vector4] = []
 	for key in vegetation._bushes:
 		for bu: Vector4 in vegetation._bushes[key]:
-			if bu.z > 1.4 and Vector2(bu.x - sp0.x, bu.y - sp0.z).length() < 30.0:
-				bush = bu
+			if Vector2(bu.x - sp0.x, bu.y - sp0.z).length() < 40.0:
+				perto.append(bu)
+	for bu in perto:   # uma moita grande sem outra colada (a vizinha poderia tapar a linha de cima)
+		var sozinha := true
+		for o in perto:
+			if o != bu and Vector2(o.x - bu.x, o.y - bu.y).length() < 4.0:
+				sozinha = false
+		if bu.z > 1.4 and sozinha and Vector2(bu.x - sp0.x, bu.y - sp0.z).length() < 30.0:
+			bush = bu
 	var base_y := world.height_at(bush.x, bush.y)
 	var through := vegetation.bush_blocks(Vector3(bush.x - 6.0, base_y + 0.7, bush.y), Vector3(bush.x + 6.0, base_y + 0.7, bush.y))
 	var over := vegetation.bush_blocks(Vector3(bush.x - 1.0, bush.w + 0.5, bush.y), Vector3(bush.x + 1.0, bush.w + 0.5, bush.y))
@@ -3539,6 +3653,15 @@ func _run_shot() -> void:
 	day.running = false
 	day.hour = float(_args.get("hour", "17.0"))
 	day.apply()
+	if _args.has("toca"):
+		# A toca inteira (fogueira, barraca, caixote), vista de quem chega da trilha.
+		var st := sites[int(_args["toca"])]
+		st.set_found(true)
+		var xf := st.global_transform
+		var cp := xf * Vector3(float(_args.get("lado", "1.5")), 0, -float(_args.get("dist", "7.5")))
+		cp.y = world.height_at(cp.x, cp.z)
+		player.global_position = cp
+		_look_from(cp, xf * Vector3(-0.6, 0.6, 1.4))
 	if _args.has("site"):
 		var s := sites[int(_args["site"])]
 		if _args.has("reveal"):
@@ -3692,6 +3815,14 @@ func _run_shot() -> void:
 		cp.y = world.height_at(cp.x, cp.z)
 		player.global_position = cp
 		_look_from(cp, mk.global_position + Vector3(0, 0.5, 0))
+	if _args.has("placa"):
+		# De frente para a placa da trilha n (1 = começo, 2 = fim), a alguns passos.
+		var pl := placas[clampi(int(_args["placa"]) - 1, 0, placas.size() - 1)]
+		var fw := -pl.global_basis.z
+		var cp := pl.global_position + fw * float(_args.get("dist", "4.0")) + pl.global_basis.x * 1.0
+		cp.y = world.height_at(cp.x, cp.z)
+		player.global_position = cp
+		_look_from(cp, pl.global_position + Vector3(0, 1.2, 0))
 	if _args.has("escolta"):
 		# O Joaquim solto, na toca do Corvo, olhando para o jogador.
 		var last := sites[sites.size() - 1]

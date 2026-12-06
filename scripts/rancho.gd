@@ -50,6 +50,18 @@ func set_night(night: float) -> void:
 		lamp.light_energy = clampf((night - 0.4) * 2.0, 0.0, 1.0) * 1.2
 
 
+## Usa o modelo do Blender (art/modelos/cenario/<nome>) no lugar da peça feita
+## por código, se ele existir. Devolve false quando ainda não existe.
+func _modelo(nome: String, c: Vector3, yaw: float) -> bool:
+	var m := Modelos.criar("cenario/" + nome, true)
+	if m == null:
+		return false
+	m.position = c
+	m.rotation.y = yaw
+	add_child(m)
+	return true
+
+
 func _box(b: MeshBuf, c: Vector3, half: Vector3, col: Color, basis: Basis = Basis(), solid: bool = false) -> void:
 	Props.box(b, c, half, col, basis)
 	if solid:
@@ -64,6 +76,8 @@ func _box(b: MeshBuf, c: Vector3, half: Vector3, col: Color, basis: Basis = Basi
 ## Casinha de pau a pique: 5 × 3,6 m, paredes de barro com esteios aparentes,
 ## porta e janela escuras, telhado de duas águas de sapé com beiral largo.
 func _casa(b: MeshBuf, c: Vector3, yaw: float) -> void:
+	if _modelo("rancho_casa", c, yaw):
+		return
 	var rot := Basis(Vector3.UP, yaw)
 	var w := 2.5
 	var d := 1.8
@@ -108,6 +122,8 @@ func _casa(b: MeshBuf, c: Vector3, yaw: float) -> void:
 
 ## Rancho aberto: esteios e cobertura de sapé, cangalhas e bruacas debaixo.
 func _galpao(b: MeshBuf, c: Vector3, yaw: float) -> void:
+	if _modelo("rancho_galpao", c, yaw):
+		return
 	var rot := Basis(Vector3.UP, yaw)
 	var w := 2.4
 	var d := 2.0
@@ -132,6 +148,8 @@ func _galpao(b: MeshBuf, c: Vector3, yaw: float) -> void:
 
 ## Palanque: dois mourões e uma travessa para amarrar os animais.
 func _palanque(b: MeshBuf, c: Vector3) -> void:
+	if _modelo("rancho_palanque", c, 0.0):
+		return
 	for dz in [-2.2, 2.2]:
 		_box(b, c + Vector3(0, 0.6, dz), Vector3(0.1, 0.7, 0.1), MADEIRA, Basis(), true)
 	_box(b, c + Vector3(0, 1.1, 0), Vector3(0.06, 0.06, 2.35), MADEIRA)
@@ -139,11 +157,15 @@ func _palanque(b: MeshBuf, c: Vector3) -> void:
 
 
 func _placa(pos: Vector3) -> void:
-	var b := MeshBuf.new()
-	Props.box(b, Vector3(0, 0.9, 0), Vector3(0.07, 0.95, 0.07), MADEIRA)
-	Props.box(b, Vector3(0, 1.65, 0), Vector3(1.05, 0.3, 0.04), Color(0.45, 0.33, 0.2))
-	var mi := MeshInstance3D.new()
-	mi.mesh = b.to_mesh(Props.vc_mat())
+	# Modelo do Blender (art/modelos/cenario/placa_rancho), se existir; senão, por código.
+	var mi: Node3D = Modelos.criar("cenario/placa_rancho")
+	if mi == null:
+		var b := MeshBuf.new()
+		Props.box(b, Vector3(0, 0.9, 0), Vector3(0.07, 0.95, 0.07), MADEIRA)
+		Props.box(b, Vector3(0, 1.65, 0), Vector3(1.05, 0.3, 0.04), Color(0.45, 0.33, 0.2))
+		var m := MeshInstance3D.new()
+		m.mesh = b.to_mesh(Props.vc_mat())
+		mi = m
 	mi.position = pos
 	add_child(mi)
 	for sd in [1.0, -1.0]:

@@ -25,6 +25,7 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 	var young_leaves: Material = mats["young_leaves"]
 	var young_bark: Material = mats["young_bark"]
 	var bush_mat: Material = mats["bush"]
+	var dead_bark: Material = mats.get("dead_bark", bark)
 	var rock_mat: Material = mats["rock"]
 
 	_colliders = StaticBody3D.new()
@@ -60,6 +61,42 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 			"list": [] as Array[Transform3D], "shadow": true, "near_end": 120.0, "far_end": 500.0,
 		})
 
+	# Modelos do Blender (art/modelos/vegetacao/), se existirem, no lugar das árvores por código:
+	# andares 0, 1 e 3 = adulta madura; 2 = gigante centenária; jovens = araucaria_jovem.
+	var adulta := _modelo("vegetacao/araucaria_adulta", {"folha": leaves}, bark)
+	var gigante := _modelo("vegetacao/araucaria_gigante", {"folha": leaves}, bark)
+	var jovem := _modelo("vegetacao/araucaria_jovem", {"folha": young_leaves}, young_bark)
+	var seca := _modelo("vegetacao/araucaria_seca", {"seca": dead_bark}, dead_bark)
+	for v in adult_variants:
+		var mod := gigante if v == 2 and not gigante.is_empty() else adulta
+		if not mod.is_empty():
+			kinds[v]["near"] = mod["near"]
+			kinds[v]["far"] = mod["far"]
+	if not jovem.is_empty():
+		for v in 2:
+			kinds[adult_variants + v]["near"] = jovem["near"]
+			kinds[adult_variants + v]["far"] = jovem["far"]
+	var seca_kind := _novo_tipo(kinds, seca)
+
+	# Plantas do capão (desenho caminho.jpg): moitas verde, de outono e dourada no lugar das 3
+	# moitas por código; samambaia entre as moitas; jerivá e árvore de copa redonda entre as araucárias.
+	var twig: Material = mats.get("bush_twig", bush_mat)
+	var moitas := [
+		_modelo("vegetacao/arbusto_verde", {"folha": bush_mat, "galho": twig}, bush_mat),
+		_modelo("vegetacao/arbusto_outono", {"folha": mats.get("bush_outono", bush_mat), "galho": twig}, bush_mat),
+		_modelo("vegetacao/arbusto_dourado", {"folha": mats.get("bush_dourado", bush_mat), "galho": twig}, bush_mat),
+	]
+	for v in 3:
+		if not (moitas[v] as Dictionary).is_empty():
+			kinds[adult_variants + 2 + v]["near"] = moitas[v]["near"]
+			kinds[adult_variants + 2 + v]["far"] = moitas[v]["far"]
+	var fern_kind := _novo_tipo(kinds, _modelo("vegetacao/samambaia", {}, mats.get("fern", bush_mat)), false)
+	var jeriva_kind := _novo_tipo(kinds, _modelo("vegetacao/jeriva",
+			{"folha": mats.get("palm_leaves", leaves), "palha": mats.get("palm_dead", leaves)}, mats.get("palm_bark", bark)))
+	var capao_bark: Material = mats.get("capao_bark", bark)
+	var capao_out_kind := _novo_tipo(kinds, _modelo("vegetacao/arvore_capao", {"copa": mats.get("capao_outono", leaves)}, capao_bark))
+	var capao_verde_kind := _novo_tipo(kinds, _modelo("vegetacao/arvore_capao", {"copa": mats.get("capao_verde", leaves)}, capao_bark))
+
 	var rng := RandomNumberGenerator.new()
 	rng.seed = w.seed_value + 99
 
@@ -84,8 +121,18 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 			if young_roll < 0.22 + (1.0 - dens) * 0.3:
 				kind = adult_variants + rng.randi_range(0, 1)
 				s = rng.randf_range(0.7, 1.3)
+			else:
+				# De vez em quando outra árvore no lugar da araucária, escolhida pelo lugar
+				# (um "sorteio" pela posição: não mexe no sorteio do resto do mundo).
+				var hv := fposmod(sin(x * 3.71 + z * 9.13) * 9137.13, 1.0)
+				if seca_kind >= 0 and hv < 0.05:
+					kind = seca_kind
+				elif jeriva_kind >= 0 and hv < 0.11:
+					kind = jeriva_kind
+				elif capao_out_kind >= 0 and hv < 0.19:
+					kind = capao_out_kind if fposmod(hv * 977.0, 1.0) < 0.5 else capao_verde_kind
 			(kinds[kind]["list"] as Array[Transform3D]).append(_xform(rng, x, h - 0.35, z, s, 0.04))
-			if kind < adult_variants:
+			if kind < adult_variants or kind in [seca_kind, jeriva_kind, capao_out_kind, capao_verde_kind]:
 				_add_trunk(Vector3(x, h, z), s)
 
 	# Arbustos: sub-bosque dos capões e bordas da mata.
@@ -106,8 +153,11 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 			var h := w.height_at(x, z)
 			var kind := adult_variants + 2 + rng.randi_range(0, 2)
 			var s := rng.randf_range(0.6, 1.5)
+			if fern_kind >= 0 and fposmod(sin(x * 5.17 + z * 2.29) * 7919.3, 1.0) < 0.3:
+				kind = fern_kind   # samambaia: não tapa a vista (sem _add_bush)
 			(kinds[kind]["list"] as Array[Transform3D]).append(_xform(rng, x, h - 0.15, z, s, 0.1))
-			_add_bush(x, z, h, s)
+			if kind != fern_kind:
+				_add_bush(x, z, h, s)
 
 	# Mato fechado em volta dos esconderijos: não dá para vê-los de longe.
 	for sp in w.site_points:
@@ -186,6 +236,23 @@ func _free_spot(x: float, z: float, trail_clear: float, max_slope: float) -> boo
 	if 1.0 - world.normal_at(x, z).y > max_slope:
 		return false
 	return true
+
+
+## Põe um modelo como um tipo novo de planta; devolve o índice (ou -1 se o modelo não existe).
+func _novo_tipo(kinds: Array, mod: Dictionary, sombra: bool = true) -> int:
+	if mod.is_empty():
+		return -1
+	kinds.append({"near": mod["near"], "far": mod["far"], "list": [] as Array[Transform3D], "shadow": sombra})
+	return kinds.size() - 1
+
+
+## Versões perto/longe de um modelo do Blender ({} se não existir).
+func _modelo(nome: String, mapa: Dictionary, padrao: Material) -> Dictionary:
+	var near := Flora.de_modelo(nome, mapa, padrao)
+	if near == null:
+		return {}
+	var far := Flora.de_modelo(nome + "_longe", mapa, padrao)
+	return {"near": near, "far": far if far != null else near}
 
 
 func _xform(rng: RandomNumberGenerator, x: float, y: float, z: float, s: float, tilt: float) -> Transform3D:

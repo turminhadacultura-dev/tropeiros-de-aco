@@ -188,6 +188,13 @@ As imagens ficam em `art/`. Para trocar uma obra, substitua o `.jpg` (de prefer�
 com no máximo ~1280 px) ou aponte `arquivo` para outro. Com mais ou menos itens no JSON,
 o jogo cria a mesma quantidade de pousos.
 
+## Trocar o visual com modelos do Blender
+
+As peças do jogo podem ser trocadas, uma de cada vez, por modelos feitos no Blender.
+Veja `art/modelos/LISTA.md`: nomes dos arquivos, tamanhos e regras. Os desenhos de referência ficam em
+`art/desenhos/`. Os arquivos `.blend` ficam em `art/blender/`: comece pelo `MODELO-BASE.blend` e exporte
+com o script `exportar_para_o_jogo.py` que vem dentro dele.
+
 ## Como funciona
 
 | Arquivo | O que faz |
@@ -204,6 +211,7 @@ o jogo cria a mesma quantidade de pousos.
 | `scripts/day_cycle.gd` | Sol e lua (hemisfério sul), neblina volumétrica, luz ambiente (1 h de jogo = 100 s) |
 | `scripts/challenge.gd` | Desafio de cada acampamento: cria e posiciona os alvos, foco, olhar fixo, progresso |
 | `scripts/props.gd` | Objetos dos desafios gerados por código (sela, pinhão, sapo, gralha-azul, marco...) |
+| `scripts/modelos.gd` | Encaixe dos modelos do Blender: se `art/modelos/<grupo>/<nome>.glb` existe, o jogo usa o modelo; senão, a peça feita por código. Lista das peças em `art/modelos/LISTA.md` |
 | `scripts/camp_site.gd` | Pouso: fogueira com partículas e luz tremulando, barraca, cavalete com pano que cai |
 | `scripts/npc/caravan.gd` | Tropas na trilha (e o pouso noturno curto): o guia segue um alvo que corre pela trilha (pela "mão" direita, para tropas que se cruzam passarem lado a lado), a fila segue o rastro dele, para diante do jogador, descansa e volta nas pontas |
 | `scripts/montaria.gd` | A mula do jogador: parada, vindo ao assobio ou montada (presa ao jogador, inclinando na ladeira) |
@@ -239,7 +247,9 @@ godot_console --path . -- --shot=C:/temp/carta.png --carta              # carta 
 godot_console --path . -- --shot=C:/temp/pagina.png --page=3            # página do diário do pouso 4
 godot_console --path . -- --shot=C:/temp/marco.png --marco=14 --hour=10 # marco de pedra 14, visto da trilha
 godot_console --path . -- --shot=C:/temp/pista.png --pista=4 --trail=0.42  # painel com a pista do pouso 5
-godot_console --path . -- --shot=C:/temp/garca.png --bicho=garca --dist=5  godot_console --path . -- --shot=C:/temp/escolta.png --escolta   # o Joaquim solto, na toca do Corvo
+godot_console --path . -- --shot=C:/temp/garca.png --bicho=garca --dist=5  godot_console --path . -- --shot=C:/temp/toca.png --toca=0 --lado=1.5 --dist=7.5   # a toca inteira, vista da trilha
+godot_console --path . -- --shot=C:/temp/placa.png --placa=1   # placa da trilha (1 = começo, 2 = fim)
+godot_console --path . -- --shot=C:/temp/escolta.png --escolta   # o Joaquim solto, na toca do Corvo
 godot_console --path . -- --shot=C:/temp/bilhete.png --bilhete=3 --dist=1.4  # bilhete do Corvo (3, 5 ou 7)
 # também curucaca, queroquero, ninho, jararaca, marimbondo, vigia, salteador, onca (--onca=dorme|espreita, --lantern, --n=i, --ang, --hud=vida, --perigo liga os perigos)
 godot_console --path . -- --bench --sem=fauna,perigos,obs   # desempenho sem os sistemas novos (para comparar)

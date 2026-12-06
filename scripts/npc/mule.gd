@@ -90,9 +90,25 @@ func build(p_kind: String, seed_value: int, sounds: Dictionary) -> void:
 	part(tail, tail_xf, cyl(0.05, 0.035, 0.4, coat, 6), Rig.along(tail_base + td.normalized() * 0.2, td))
 	part(tail, tail_xf, cyl(0.04, 0.11, 0.45, dark, 7), Rig.along(tail_base + td.normalized() * 0.58, td))
 
-	# Arreios e carga
+	# Modelo do Blender (art/modelos/personagens/mula.glb, em peças por junta): troca as peças simples
+	# acima pelas do modelo, presas nas mesmas juntas (o passo continua o mesmo).
+	var juntas := [["corpo", body, I], ["pescoco", neck, neck_xf], ["cabeca", head, head_xf], ["cauda", tail, tail_xf]]
+	var nomes := ["de", "dd", "te", "td"]
+	for k in 4:
+		juntas.append(["perna_" + nomes[k], legs[k], Transform3D(Basis(), hips[k])])
+		juntas.append(["canela_" + nomes[k], knees[k], Transform3D(Basis(), (hips[k] as Vector3) + Vector3(0, -0.47, 0))])
 	var blanket_col: Color = [Color(0.55, 0.14, 0.1), Color(0.18, 0.25, 0.45), Color(0.5, 0.4, 0.2), Color(0.3, 0.35, 0.18)][_rng.randi() % 4]
-	part(body, I, box(Vector3(0.86, 0.05, 0.85), blanket_col), Transform3D(Basis(), Vector3(0, 1.47, 0.0)))
+	# A mula de carga tem modelo próprio (mula_carga: a mesma mula com manta, cangalha, bruacas e fardo).
+	var modelo := "personagens/mula"
+	if kind != "madrinha" and kind != "sela" and Modelos.tem("personagens/mula_carga"):
+		modelo = "personagens/mula_carga"
+	var com_carga := modelo == "personagens/mula_carga" and _usar_modelo(modelo, juntas, {"pelo_escuro": dark, "pelo": coat, "focinho": muzzle, "manta": blanket_col})
+	if not com_carga:
+		_usar_modelo("personagens/mula", juntas, {"pelo_escuro": dark, "pelo": coat, "focinho": muzzle})
+
+	# Arreios e carga
+	if not com_carga:
+		part(body, I, box(Vector3(0.86, 0.05, 0.85), blanket_col), Transform3D(Basis(), Vector3(0, 1.47, 0.0)))
 	match kind:
 		"madrinha":
 			part(body, I, box(Vector3(0.5, 0.12, 0.55), Color(0.28, 0.16, 0.08)), Transform3D(Basis(), Vector3(0, 1.54, 0)))
@@ -106,7 +122,8 @@ func build(p_kind: String, seed_value: int, sounds: Dictionary) -> void:
 			part(body, I, box(Vector3(0.12, 0.16, 0.1), Color(0.3, 0.17, 0.08)), Transform3D(Basis(), Vector3(0, 1.64, -0.26)))
 			saddle_xf = Transform3D(Basis(), Vector3(0, 1.6, 0.05))
 		_:
-			_build_load()
+			if not com_carga:
+				_build_load()
 
 	hoof_player = AudioStreamPlayer3D.new()
 	hoof_player.unit_size = 3.0
@@ -155,6 +172,56 @@ func _build_load() -> void:
 		part(body, I, box(Vector3(0.45, 0.3, 0.4), Color(0.4, 0.29, 0.17)), Transform3D(Basis(Vector3.UP, 0.1), Vector3(0, 1.8, 0)))
 	# Cordas.
 	part(body, I, box(Vector3(1.1, 0.025, 0.03), Color(0.5, 0.42, 0.3)), Transform3D(Basis(), Vector3(0, 1.53, 0.12)))
+
+
+## Peças do modelo: nome da peça -> [malha, transformação no espaço do corpo]. Lido uma vez só.
+static var _pecas := {}
+
+
+static func _ler_modelo(nome: String) -> Dictionary:
+	if _pecas.has(nome):
+		return _pecas[nome]
+	var pecas := {}
+	_pecas[nome] = pecas
+	var raiz := Modelos.criar(nome)
+	if raiz == null:
+		return pecas
+	for node: Node in raiz.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var xf := Transform3D()
+		var n: Node = mi
+		while n != null and n != raiz:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		pecas[String(mi.name).to_lower()] = [mi.mesh, xf]
+	raiz.free()
+	return pecas
+
+
+## juntas: [nome da peça, nó da junta, transformação da junta no espaço do corpo]. Devolve se usou o modelo.
+func _usar_modelo(nome_modelo: String, juntas: Array, cores: Dictionary) -> bool:
+	var pecas := _ler_modelo(nome_modelo)
+	if pecas.is_empty():
+		return false
+	for node: Node in body.find_children("*", "MeshInstance3D", true, false):
+		node.free()
+	for j in juntas:
+		var peca: Variant = pecas.get(j[0])
+		if peca == null:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = peca[0]
+		mi.transform = (j[2] as Transform3D).affine_inverse() * (peca[1] as Transform3D)
+		(j[1] as Node3D).add_child(mi)
+		var mesh: Mesh = peca[0]
+		for s in mesh.get_surface_count():
+			var m0 := mesh.surface_get_material(s)
+			var nome := m0.resource_name.to_lower() if m0 else ""
+			for chave: String in cores:
+				if nome.begins_with(chave):
+					mi.set_surface_override_material(s, Rig.mat(cores[chave], 0.8))
+					break
+	return true
 
 
 func attach_rider(r: Node3D) -> void:
