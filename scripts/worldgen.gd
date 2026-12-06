@@ -25,12 +25,15 @@ var trail_mask := PackedFloat32Array()   # 1 = chão batido da trilha
 var trail_dist := PackedFloat32Array()   # distância até a trilha (limitada)
 var clearing := PackedFloat32Array()     # 1 = clareira
 var forest := PackedFloat32Array()       # densidade de mata
+var path_dist := PackedFloat32Array()    # distância até as picadas dos acampamentos
 
 var trail := PackedVector3Array()
 var trail_cum := PackedFloat32Array()    # distância acumulada ao longo da trilha
 var site_points := PackedVector3Array()
 var site_facing := PackedVector3Array()  # direção do acampamento para o ponto de acesso
 var site_access := PackedVector3Array()  # ponto da trilha mais próximo do acampamento
+var site_gate := PackedVector3Array()    # beira da trilha onde começa a picada (fita vermelha)
+var site_path: Array[PackedVector3Array] = []  # picada: da trilha até o acampamento
 var water_level := WATER
 var stream_z := 0.0                      # onde o riacho cruza o vale
 
@@ -155,6 +158,8 @@ func gen_heights() -> void:
 	trail_mask.fill(0.0)
 	trail_dist.fill(99.0)
 	clearing.fill(0.0)
+	path_dist.resize(total)
+	path_dist.fill(99.0)
 	for j in NZ:
 		var z := gz(j)
 		for i in NX:
@@ -336,9 +341,62 @@ func gen_sites(count: int) -> void:
 		face.y = 0.0
 		site_facing.append(face.normalized() if face.length() > 0.1 else -best_side)
 		_stamp_clearing(best, 12.0)
+		_make_picada(s, p, best)
 	var start := trail[0]
 	start.y = height_at(start.x, start.z)
 	_stamp_clearing(start, 8.0)
+
+
+## Picada: caminho estreito e meio apagado da beira da trilha até o acampamento,
+## com uma curva no meio para não dar para ver o acampamento direto da trilha.
+func _make_picada(s: int, access: Vector3, camp: Vector3) -> void:
+	var to := camp - access
+	to.y = 0.0
+	var dir := to.normalized()
+	var side := Vector3(-dir.z, 0.0, dir.x)
+	var gate := access + dir * 3.4
+	var end := camp - dir * 6.0
+	var mid := (gate + end) * 0.5 + side * rng.randf_range(4.0, 7.0) * (1.0 if s % 2 == 0 else -1.0)
+	var pts := PackedVector3Array()
+	var n := int(maxf(gate.distance_to(end), 4.0))
+	for k in n + 1:
+		var t := float(k) / n
+		var a := gate.lerp(mid, t)
+		var b := mid.lerp(end, t)
+		var q := a.lerp(b, t)
+		q.y = height_at(q.x, q.z)
+		pts.append(q)
+	gate.y = height_at(gate.x, gate.z)
+	site_gate.append(gate)
+	site_path.append(pts)
+	var rc := int(ceil(4.5 / RES))
+	for q in pts:
+		var ci := int(round((q.x + HALF_X) / RES))
+		var cj := int(round((q.z + HALF_Z) / RES))
+		for dj in range(-rc, rc + 1):
+			var j := cj + dj
+			if j < 0 or j >= NZ:
+				continue
+			for di in range(-rc, rc + 1):
+				var i := ci + di
+				if i < 0 or i >= NX:
+					continue
+				var d := Vector2(gx(i) - q.x, gz(j) - q.z).length()
+				var id := j * NX + i
+				if d < path_dist[id]:
+					path_dist[id] = d
+	for id in path_dist.size():
+		var d := path_dist[id]
+		if d > 4.5:
+			continue
+		# Chão meio apagado: menos terra que a trilha, com falhas (o shader usa ruído).
+		# (a grade tem 2 m: a faixa precisa ter ~2,5 m para não sumir entre os pontos)
+		trail_mask[id] = maxf(trail_mask[id], 0.62 * (1.0 - smoothstep(1.2, 2.2, d)))
+		forest[id] *= smoothstep(1.5, 4.0, d)
+
+
+func path_dist_at(x: float, z: float) -> float:
+	return sample(path_dist, x, z)
 
 
 func _stamp_clearing(c: Vector3, radius: float) -> void:

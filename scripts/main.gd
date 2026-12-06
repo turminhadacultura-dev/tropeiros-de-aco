@@ -53,6 +53,13 @@ var _fanfare: AudioStreamWAV
 var _voice := true
 var _tts_voice := ""
 var _sparkle_hint_shown := false
+var _fitas: Array[Node3D] = []
+var _missed_hint: Array[bool] = []
+var _trail_k := 0
+var _trail_timer := 0.0
+var _clue_hint_shown := false
+## Distância em que a bússola começa a "sentir" o próximo acampamento.
+const SENSE_DIST := 110.0
 
 
 func _ready() -> void:
@@ -431,7 +438,25 @@ func _fire_resources() -> Dictionary:
 	smoke.scale_curve = _curve([Vector2(0, 0.3), Vector2(1, 1.0)])
 	smoke.color_ramp = _ramp([0.0, 0.2, 1.0], [Color(0.3, 0.3, 0.3, 0), Color(0.32, 0.31, 0.3, 0.28), Color(0.4, 0.4, 0.4, 0)])
 
+	var plume := ParticleProcessMaterial.new()
+	plume.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	plume.emission_sphere_radius = 0.6
+	plume.direction = Vector3(0, 1, 0)
+	plume.spread = 3.0
+	plume.initial_velocity_min = 3.4
+	plume.initial_velocity_max = 4.0
+	plume.gravity = Vector3(0.22, 0.0, -0.1)
+	plume.damping_min = 0.0
+	plume.damping_max = 0.0
+	plume.angular_velocity_min = -8.0
+	plume.angular_velocity_max = 8.0
+	plume.scale_min = 0.8
+	plume.scale_max = 1.2
+	plume.scale_curve = _curve([Vector2(0, 0.35), Vector2(0.5, 0.75), Vector2(1, 1.0)])
+	plume.color_ramp = _ramp([0.0, 0.08, 0.6, 1.0], [Color(0.25, 0.24, 0.23, 0), Color(0.28, 0.27, 0.26, 0.62), Color(0.38, 0.38, 0.4, 0.45), Color(0.5, 0.5, 0.53, 0)])
+
 	return {
+		"plume_pm": plume, "plume_quad": _particle_quad(10.0, Color(1, 1, 1), false, false),
 		"flame_pm": flame, "flame_quad": _particle_quad(0.5, Color(3.0, 2.4, 1.8), true, true),
 		"spark_pm": spark, "spark_quad": _particle_quad(0.05, Color(4.0, 3.0, 2.0), true, true),
 		"smoke_pm": smoke, "smoke_quad": _particle_quad(1.6, Color(1, 1, 1), false, false),
@@ -552,6 +577,16 @@ func _build_challenges() -> void:
 		ch.build(world, sites[i], day, i, _challenge_spec(i), ctx)
 		ch.found.connect(_on_target_found)
 		challenges.append(ch)
+		_missed_hint.append(false)
+		# Fita vermelha na beira da trilha, onde começa a picada.
+		var fita := Props.fita()
+		add_child(fita)
+		var g := world.site_gate[i]
+		fita.global_position = g
+		var into := sites[i].global_position - g
+		into.y = 0.0
+		fita.rotation.y = atan2(into.x, into.z)
+		_fitas.append(fita)
 	day.sky_mat.set_shader_parameter("cross_dir", Challenge.CROSS_DIR.normalized())
 	_sfx = AudioStreamPlayer.new()
 	_sfx.volume_db = -4.0
@@ -707,6 +742,48 @@ func _rest(need: String) -> void:
 		player.enabled = true
 
 
+## Fitas balançando ao vento e o aviso de "passou do acampamento".
+func _update_clues(delta: float, pp: Vector3) -> void:
+	var t := Time.get_ticks_msec() * 0.001
+	for k in _fitas.size():
+		var rib := _fitas[k].get_node_or_null("Fita") as Node3D
+		if rib:
+			rib.rotation = Vector3(sin(t * 2.3 + k) * 0.25, sin(t * 1.7 + k * 2.0) * 0.5, 0.0)
+	if state != State.PLAYING:
+		return
+	_trail_timer -= delta
+	if _trail_timer > 0.0:
+		return
+	_trail_timer = 0.5
+	# Onde o jogador está ao longo da trilha (busca local, a partir da última posição).
+	var best := _trail_k
+	var bd := INF
+	for k in range(maxi(_trail_k - 80, 0), mini(_trail_k + 80, world.trail.size())):
+		var d := Vector2(world.trail[k].x - pp.x, world.trail[k].z - pp.z).length_squared()
+		if d < bd:
+			bd = d
+			best = k
+	if bd > 40.0 * 40.0:
+		best = world.nearest_trail_index(pp)
+		bd = Vector2(world.trail[best].x - pp.x, world.trail[best].z - pp.z).length_squared()
+	_trail_k = best
+	if bd > 15.0 * 15.0:
+		return
+	for i in sites.size():
+		if stage[i] != 0 or _missed_hint[i]:
+			continue
+		var ak := world.nearest_trail_index(world.site_access[i]) if not sites[i].has_meta("ak") else int(sites[i].get_meta("ak"))
+		sites[i].set_meta("ak", ak)
+		var past := world.trail_cum[best] - world.trail_cum[ak]
+		if past > 70.0 and past < 260.0:
+			_missed_hint[i] = true
+			ui.show_toast("Hmm... cheiro de fumaça lá atrás.\nVocê passou por um acampamento! Volte e procure a fita vermelha na beira da trilha.", 6.0)
+			break
+		if not _clue_hint_shown and past > -45.0 and past < 0.0:
+			_clue_hint_shown = true
+			ui.show_toast("Está vendo fumaça subindo da mata?\nOs acampamentos ficam escondidos. Uma fita vermelha marca a entrada.", 6.0)
+
+
 func _update_objective() -> void:
 	if _current < 0 or _current >= sites.size() or stage[_current] >= 3 or state == State.LOADING:
 		ui.set_objective("", [])
@@ -790,7 +867,7 @@ func _start_game() -> void:
 	_set_state(State.PLAYING)
 	var found := collected.count(true)
 	if found == 0:
-		ui.show_toast("Siga a trilha de terra vermelha.\nOs acampamentos estão escondidos na mata, perto do caminho.\nCada um guarda uma história.", 6.0)
+		ui.show_toast("Siga a trilha de terra vermelha para o norte.\nOs acampamentos estão escondidos na mata: procure fumaça e fitas vermelhas.", 6.0)
 	else:
 		ui.show_toast("Bem-vindo de volta. %d de %d histórias encontradas." % [found, obras.size()], 4.0)
 
@@ -947,23 +1024,28 @@ func _process(delta: float) -> void:
 	ui.clock.text = day.clock_text()
 	ui.counter.text = "Histórias  %d / %d" % [collected.count(true), obras.size()]
 
-	# Bússola: rumo atual e pouso mais próximo ainda não descoberto.
+	# Bússola: rumo atual. O acampamento só aparece quando está perto,
+	# e o losango treme mais quanto mais longe (fica certeiro no fim).
 	var fwd := player.forward()
 	ui.compass.heading = atan2(fwd.x, -fwd.z)
 	var best: CampSite = null
 	var best_d := INF
 	for s in sites:
-		if s.collected:
+		if stage[s.index] >= 3:
 			continue
 		var d := Vector2(s.global_position.x - pp.x, s.global_position.z - pp.z).length()
 		if d < best_d:
 			best_d = d
 			best = s
-	ui.compass.has_target = best != null
-	if best:
+	ui.compass.has_target = best != null and best_d < SENSE_DIST
+	if ui.compass.has_target:
 		var to := best.global_position - pp
-		ui.compass.target_bearing = atan2(to.x, -to.z)
-		ui.compass.target_alpha = clampf(1.2 - best_d / 600.0, 0.35, 1.0)
+		var t := Time.get_ticks_msec() * 0.001
+		var fuzz := clampf((best_d - 15.0) / (SENSE_DIST - 15.0), 0.0, 1.0)
+		var wobble := (sin(t * 1.3 + best.index) * 0.6 + sin(t * 3.7) * 0.4) * deg_to_rad(45.0) * fuzz
+		ui.compass.target_bearing = atan2(to.x, -to.z) + wobble
+		ui.compass.target_alpha = clampf(1.15 - best_d / SENSE_DIST, 0.25, 1.0)
+	_update_clues(delta, pp)
 
 	# Chegada a um acampamento: narração e começo do desafio.
 	if state == State.PLAYING and not _args.has("shot"):
@@ -1279,6 +1361,43 @@ func _run_selftest() -> void:
 	all_ok = _check(hidden, "pousos afastados da trilha (escondidos)") and all_ok
 	all_ok = _check(ordered, "pousos em ordem ao longo da viagem") and all_ok
 
+	# Pistas: picada da trilha até o acampamento, fita na entrada e fumaça.
+	var clues_ok := true
+	for i in sites.size():
+		var path := world.site_path[i]
+		var gate := world.site_gate[i]
+		if path.size() < 5 or world.trail_dist_at(gate.x, gate.z) > 5.0 or path[path.size() - 1].distance_to(sites[i].global_position) > 9.0:
+			clues_ok = false
+			print("    picada ruim no acampamento ", i + 1)
+		var mid := path[path.size() / 2]
+		if world.sample(world.forest, mid.x, mid.z) > 0.25 or world.sample(world.trail_mask, mid.x, mid.z) < 0.2:
+			clues_ok = false
+			print("    picada fechada no acampamento ", i + 1)
+		if sites[i].get_node_or_null("Coluna") == null or i >= _fitas.size():
+			clues_ok = false
+	all_ok = _check(clues_ok, "cada acampamento tem picada, fita vermelha e coluna de fumaça") and all_ok
+	# Bússola: muda longe, sente o acampamento quando está perto.
+	var ka := world.nearest_trail_index(world.site_access[5])
+	var kb := world.nearest_trail_index(world.site_access[6])
+	var tm := world.trail[(ka + kb) / 2]
+	player.global_position = Vector3(tm.x, world.height_at(tm.x, tm.z) + 0.1, tm.z)
+	for f in 3:
+		await get_tree().process_frame
+	var far_quiet := not ui.compass.has_target
+	var near_pt := world.site_gate[6]
+	player.global_position = Vector3(near_pt.x, world.height_at(near_pt.x, near_pt.z) + 0.1, near_pt.z)
+	for f in 3:
+		await get_tree().process_frame
+	all_ok = _check(far_quiet and ui.compass.has_target, "bússola só sente o acampamento de perto") and all_ok
+	# Passou direto por um acampamento: aviso para voltar.
+	var kp := mini(world.nearest_trail_index(world.site_access[6]) + 55, world.trail.size() - 1)
+	var tp2 := world.trail[kp]
+	player.global_position = Vector3(tp2.x, world.height_at(tp2.x, tp2.z) + 0.1, tp2.z)
+	_trail_timer = 0.0
+	for f in 10:
+		await get_tree().process_frame
+	all_ok = _check(_missed_hint[6], "aviso ao passar direto por um acampamento") and all_ok
+
 	# Tropas: andam pela trilha, mantêm a fila e param diante do jogador.
 	player.global_position = _far_point(caravans[0].leader().global_position)
 	var c0 := caravans[0]
@@ -1444,6 +1563,24 @@ func _run_shot() -> void:
 		var fin := historia.get("final_completion", {}) as Dictionary
 		ui.show_certificate(str(fin.get("title", "")), str(fin.get("message", "")), _badges())
 		ui.ending.visible = true
+	if _args.has("picada"):
+		# Em pé na fita, olhando picada adentro.
+		var pi := int(_args["picada"])
+		var pth := world.site_path[pi]
+		var g0 := world.site_gate[pi]
+		g0.y = world.height_at(g0.x, g0.z)
+		player.global_position = g0
+		_look_from(g0, pth[mini(int(_args.get("ahead", "12")), pth.size() - 1)] + Vector3(0, 0.6, 0))
+	if _args.has("gate"):
+		# Na trilha, um pouco antes da entrada da picada, olhando para a fita.
+		var gi := int(_args["gate"])
+		var ak := world.nearest_trail_index(world.site_access[gi])
+		var k0 := maxi(ak - int(_args.get("back", "8")), 0)
+		var cp := world.trail[k0]
+		cp.y = world.height_at(cp.x, cp.z)
+		player.global_position = cp
+		var aim := world.site_gate[gi].lerp(sites[gi].global_position, float(_args.get("aim", "0.3"))) + Vector3(0, float(_args.get("up", "1.0")), 0)
+		_look_from(cp, aim)
 	if _args.has("trail"):
 		# Na trilha, numa fração da viagem (0 = início, 1 = Pouso do Iapó), olhando adiante.
 		var target := float(_args["trail"]) * world.trail_length()

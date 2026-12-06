@@ -28,6 +28,16 @@ Feito em **Godot 4.7** (GDScript + shaders). Quase tudo é gerado por código: r
 O progresso é salvo sozinho a cada descoberta e a cada 30 s. A narração em voz alta
 (voz do Windows em português) pode ser desligada na pausa.
 
+## Encontrando os acampamentos
+
+Os acampamentos ficam escondidos na mata, a 20–40 m da trilha. As pistas são:
+
+- **fumaça**: cada acampamento solta uma coluna de fumaça que sobe acima das araucárias;
+- **fita vermelha**: uma estaca com fita na beira da trilha marca a entrada;
+- **picada**: da fita sai um caminho estreito e meio apagado, com uma curva, até o acampamento;
+- **bússola**: o losango só aparece a menos de ~110 m e treme; fica certeiro bem perto;
+- **aviso**: quem passa direto por um acampamento recebe uma dica para voltar.
+
 ## A história e os desafios
 
 A história fica em `data/historia.json` (vinda do arquivo *Criei o Caminho das Tropas*).
@@ -71,7 +81,7 @@ o jogo cria a mesma quantidade de pousos.
 
 | Arquivo | O que faz |
 |---|---|
-| `scripts/worldgen.gd` | Vale estreito e comprido (384 × 2560 m) de sul a norte: encostas de mata, lagoas, riacho com vau, trilha em spline Catmull-Rom (~2,5 km) com terreno aplainado, acampamentos escondidos na mata |
+| `scripts/worldgen.gd` | Vale estreito e comprido (384 × 2560 m) de sul a norte: encostas de mata, lagoas, riacho com vau, trilha em spline Catmull-Rom (~2,5 km) com terreno aplainado, acampamentos escondidos na mata com picadas |
 | `scripts/terrain_builder.gd` | Malha em 6 × 40 blocos, colisão HeightMapShape3D, água |
 | `scripts/flora.gd` + `mesh_buf.gd` | Geração procedural das araucárias (candelabro e jovem), arbustos, pedras, capim |
 | `scripts/vegetation.gd` | Distribui ~milhares de instâncias em MultiMesh por célula, com LOD por distância e colisão nos troncos |
@@ -104,6 +114,8 @@ godot_console --path . -- --shot=C:/temp/vau.png --stream            # travessia
 godot_console --path . -- --shot=C:/temp/tropa.png --hour=16.5 --tropa=0 --member=1 --dist=5
 godot_console --path . -- --shot=C:/temp/sapo.png --target=2,0       # alvo 0 do desafio 3
 godot_console --path . -- --shot=C:/temp/narr.png --site=2 --story=2 # também --reward=i, --sorter, --cert
+godot_console --path . -- --shot=C:/temp/fita.png --gate=3 --back=8   # da trilha, olhando a entrada
+godot_console --path . -- --shot=C:/temp/picada.png --picada=1       # da fita, picada adentro
 ```
 
 Para exportar um `.exe`: no editor, Projeto → Exportar → Windows. Em *Recursos*, inclua

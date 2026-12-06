@@ -1,7 +1,7 @@
 class_name Compass
 extends Control
-## Bússola horizontal no topo da tela. Mostra os pontos cardeais e um
-## losango indicando a obra ainda não descoberta mais próxima.
+## Bússola horizontal no topo da tela. Mostra os pontos cardeais e, quando
+## há um acampamento por perto, um losango (impreciso de longe) na direção dele.
 
 var heading := 0.0          # radianos; 0 = norte (-Z)
 var target_bearing := 0.0

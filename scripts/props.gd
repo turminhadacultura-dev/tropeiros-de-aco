@@ -435,6 +435,25 @@ static func nuvem() -> Node3D:
 	return _node(b, cloud_mat(), false)
 
 
+## Estaca com fita vermelha amarrada: marca a entrada da picada na beira da trilha.
+static func fita() -> Node3D:
+	var b := MeshBuf.new()
+	var wood := Color(0.38, 0.27, 0.16)
+	tube(b, PackedVector3Array([Vector3(0, -0.2, 0), Vector3(0.02, 1.0, 0), Vector3(0.0, 1.9, 0.02)]), 0.055, wood, 7)
+	tube(b, _arc(Vector3(0, 1.75, 0), 0.06, 0.0, TAU, 10), 0.022, Color(0.75, 0.06, 0.04), 5)
+	var n := _node(b)
+	var r := MeshBuf.new()
+	var red := Color(0.8, 0.07, 0.05)
+	box(r, Vector3(0.0, -0.25, 0.32), Vector3(0.008, 0.06, 0.34), red, Basis(Vector3.RIGHT, 0.5))
+	box(r, Vector3(0.0, -0.35, 0.22), Vector3(0.008, 0.05, 0.25), red.darkened(0.15), Basis(Vector3.RIGHT, 0.9))
+	var rib := MeshInstance3D.new()
+	rib.name = "Fita"
+	rib.mesh = r.to_mesh(vc_mat())
+	rib.position = Vector3(0, 1.77, 0.06)
+	n.add_child(rib)
+	return n
+
+
 static func caixote() -> Node3D:
 	var b := MeshBuf.new()
 	box(b, Vector3(0, 0.2, 0), Vector3(0.3, 0.2, 0.22), Color(0.45, 0.33, 0.2))

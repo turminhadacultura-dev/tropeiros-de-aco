@@ -135,6 +135,8 @@ func _free_spot(x: float, z: float, trail_clear: float, max_slope: float) -> boo
 		return false
 	if world.sample(world.clearing, x, z) > 0.02:
 		return false
+	if world.path_dist_at(x, z) < trail_clear * 0.45:
+		return false
 	if 1.0 - world.normal_at(x, z).y > max_slope:
 		return false
 	return true
