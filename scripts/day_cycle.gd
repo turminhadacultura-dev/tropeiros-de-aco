@@ -3,7 +3,7 @@ extends Node
 ## Ciclo do dia: move sol e lua (hemisfério sul, sol ao norte), ajusta cor
 ## e intensidade das luzes, neblina, luz ambiente e os parâmetros do céu.
 
-const SECONDS_PER_HOUR := 100.0   # 1 hora do jogo = 100 s reais
+const SECONDS_PER_HOUR := 62.5   # 1 hora do jogo = 62,5 s reais: dia + noite em 25 min (pedido do usuário)
 
 var hour := 16.75
 var running := true
@@ -12,6 +12,7 @@ var moon: DirectionalLight3D
 var env: Environment
 var sky_mat: ShaderMaterial
 var night := 0.0       # 0..1
+var rain := 0.0        # 0..1: céu fechado de chuva (Chuva)
 var sun_dir := Vector3.UP
 var moon_dir := Vector3.DOWN
 
@@ -53,6 +54,7 @@ func apply() -> void:
 	_orient(moon, moon_dir)
 
 	var sun_energy := smoothstep(-0.03, 0.1, e) * lerpf(0.9, 1.5, day_f)
+	sun_energy *= 1.0 - rain * 0.7
 	sun.light_energy = sun_energy
 	sun.light_color = Color(1.0, 0.5, 0.25).lerp(Color(1.0, 0.95, 0.88), smoothstep(0.0, 0.4, e))
 	sun.visible = sun_energy > 0.005
@@ -73,12 +75,13 @@ func apply() -> void:
 		var dusk_fog := Color(0.85, 0.5, 0.35)
 		var night_fog := Color(0.035, 0.045, 0.08)
 		var fog_col := dusk_fog.lerp(day_fog, day_f).lerp(night_fog, night)
+		fog_col = fog_col.lerp(Color(0.45, 0.48, 0.5) * lerpf(1.0, 0.12, night), rain * 0.8)
 		env.fog_light_color = fog_col
-		env.fog_density = lerpf(0.0024, 0.0038, dusk + night * 0.6)   # sem a volumétrica: um pouco mais densa
+		env.fog_density = lerpf(0.0024, 0.0038, dusk + night * 0.6) + rain * 0.007   # sem a volumétrica: um pouco mais densa
 		env.volumetric_fog_density = lerpf(0.006, 0.018, dusk) + night * 0.006
 		env.volumetric_fog_albedo = Color(0.78, 0.8, 0.85).lerp(Color(0.6, 0.65, 0.8), night)
 		env.volumetric_fog_emission = Color(0.004, 0.006, 0.012) * night
-		env.ambient_light_energy = lerpf(0.35, 1.0, day_f) + night * 0.25
+		env.ambient_light_energy = (lerpf(0.35, 1.0, day_f) + night * 0.25) * (1.0 - rain * 0.25)
 		env.tonemap_exposure = lerpf(1.0, 1.35, night)
 
 

@@ -143,6 +143,14 @@ func _add_bird(kind: String, pos: Vector3, group: int, nest: Vector3) -> void:
 
 
 func _model(kind: String) -> Dictionary:
+	# Modelo do Blender (art/modelos/bichos/<kind>.glb): corpo e asa (a direita;
+	# a esquerda é a mesma espelhada). O jogo bate as asas em torno do ombro.
+	var mod := Modelos.criar("bichos/" + kind)
+	if mod != null:
+		var d := _modelo_ave(mod)
+		if not d.is_empty():
+			return d
+		mod.free()
 	var b := MeshBuf.new()
 	var wing := MeshBuf.new()
 	var shoulder := Vector3.ZERO
@@ -218,7 +226,61 @@ func _model(kind: String) -> Dictionary:
 	return {"root": root, "body": body, "wl": pivots[1], "wr": pivots[0]}
 
 
+## Monta a ave com o modelo do Blender: o corpo fica na raiz, as asas em dois
+## pivôs no ombro (o direito é a peça do modelo, o esquerdo é a mesma espelhada).
+func _modelo_ave(mod: Node3D) -> Dictionary:
+	var corpo := mod.find_child("corpo", true, false) as Node3D
+	var asa := mod.find_child("asa", true, false) as Node3D
+	if corpo == null or asa == null:
+		return {}
+	var cbox := Modelos.caixa_da_peca(mod, "corpo")
+	var abox := Modelos.caixa_da_peca(mod, "asa")
+	var axf := Modelos.transformo(mod, "asa")
+	# O pivô fica na borda do corpo, na altura da asa.
+	var ombro := Vector3(cbox.end.x - 0.02, (abox.position.y + abox.end.y) * 0.5, (abox.position.z + abox.end.z) * 0.5)
+	var dx := axf.origin.x - ombro.x
+	# O corpo sobe para a raiz.
+	var cx := Modelos.transformo(mod, "corpo")
+	corpo.owner = null
+	(corpo.get_parent() as Node3D).remove_child(corpo)
+	mod.add_child(corpo)
+	corpo.transform = cx
+	var mesh := (asa as MeshInstance3D).mesh
+	asa.owner = null
+	# Asa direita.
+	var wr := Node3D.new()
+	wr.position = ombro
+	mod.add_child(wr)
+	var wmr := MeshInstance3D.new()
+	wmr.mesh = mesh
+	wmr.transform = Transform3D(Basis(), Vector3(dx, 0, 0))
+	wr.add_child(wmr)
+	# Asa esquerda: a mesma, espelhada.
+	var wl := Node3D.new()
+	wl.position = Vector3(-ombro.x, ombro.y, ombro.z)
+	mod.add_child(wl)
+	var wml := MeshInstance3D.new()
+	wml.mesh = mesh
+	wml.transform = Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)), Vector3(-dx, 0, 0))
+	wl.add_child(wml)
+	# A asa do modelo some (a do jogo é a de cima).
+	(asa.get_parent() as Node3D).remove_child(asa)
+	asa.queue_free()
+	for node: Node in mod.find_children("*", "GeometryInstance3D", true, false):
+		(node as GeometryInstance3D).visibility_range_end = 260.0
+	return {"root": mod, "body": corpo, "wl": wl, "wr": wr}
+
+
 func _add_nest(p: Vector3) -> void:
+	# Modelo do Blender (art/modelos/bichos/ninho.glb), se existir.
+	var mod := Modelos.criar("bichos/ninho")
+	if mod != null:
+		mod.name = "Ninho"
+		add_child(mod)
+		mod.global_position = p
+		for node: Node in mod.find_children("*", "GeometryInstance3D", true, false):
+			(node as GeometryInstance3D).visibility_range_end = 40.0
+		return
 	var b := MeshBuf.new()
 	Props.ell(b, Vector3(0, 0.01, 0), Vector3(0.22, 0.03, 0.22), Color(0.42, 0.36, 0.22))
 	for k in 3:

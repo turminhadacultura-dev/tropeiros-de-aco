@@ -182,8 +182,37 @@ Ver `CONTINUAR-AQUI.md` (passos e decisões) e `art/modelos/LISTA.md` (peças, t
       `casa_marimbondo`, `onca`, em peças como o código anima), `pedra_1..3`, `capim`, `chao_pinhoes`.
       Ajudante novo `oficina/pecas.py` (toco, anel, elip, linha, curva, pivo, e G()/GR() que convertem medidas
       do jogo para o Blender: x do jogo = −x, z do jogo = y). Estado de cada uma na LISTA (🟡 = falta ligar).
-- [ ] **próximo**: ligar no jogo as 🟡 da LISTA (peças com nomes `Luz`, `Asas`, `Fita`, `Papel`, `corpo`/`asa`,
-      pernas da onça...), autoteste, bench e APK.
+- [x] **ligadas as 🟡 da LISTA** (desktop, 05/12/2026): tudo que faltava.
+  - `scripts/modelos.gd` ganhou `peca()` (traz uma peça do modelo para a raiz, para o jogo mexer nela),
+    `transformo()`, `caixa_da_peca()` e `caixa()` (medir a peça sem saber do Blender).
+  - Trilha (`props.gd`): `fita`, `marco_trilha` (o número vai nas duas faces, medido pela caixa do
+    modelo), `marca_facao` (só visível de perto, como antes) e `bilhete_faca` (o papel some).
+  - Toca (`camp_site.gd`): `poste_sinal` (placa da boca da toca), `bandeira_corvo`, `trempe_caldeirao`,
+    `toca_rede`. Pouso (`rancho.gd`): `cerca`, `bandeirolas`, `toca_rede`.
+  - Paisagem (`main.gd _build_paisagem`): `ponte` (ao lado do vau do Iapó, **sem colisão**: a travessia
+    continua pelo vau e na cheia a ponte fica debaixo d'água), `gruta` (no barranco, boca virada para o
+    caminho) e `placa_seta` (no começo do caminho).
+  - Objetos (`props.gd`): `peixe` e `vaga_lume` (a animação em `challenge.gd` passou a achar a peça pelo
+    tipo: `Props.malha`, `Props.luz`), `lampiao` (peça `Luz` acesa) e `libelula` (peça `Asas` batendo).
+  - Bichos (`fauna.gd`, `perigos.gd`): `garca`, `curucaca`, `quero_quero` (corpo + asa, a esquerda é a
+    direita espelhada), `ninho`, `jararaca` (peça `cabeca` no pescoço), `casa_marimbondo`, `onca`
+    (quatro patas com pivô no quadril + olhos que brilham).
+  - Personagens (`npc/tropeiro.gd`): `joaquim` e `bando_corvo` — o `Tropeiro` ganhou `modelo_nome`
+    ("tropeiro", "joaquim", "bando_corvo"); os braços do modelo saem 10 cm do poncho, senão somem dentro dele.
+  - Vegetação (`vegetation.gd`): `pedra_1..3` (no lugar das pedras por código), `gravata`, `taboa`,
+    `chao_pinhoes`.
+  - **O capim do campo continua por código**: o modelo `vegetacao/capim` é um tufo de lâminas largas;
+    no campo (26 mil instâncias) fica pesado. Ele é usado no objeto "vento" e no capim dourado.
+  - Capturas conferidas: `--toca=0`, `--marco=14`, `--stream`, `--rancho=0`, `--bicho=garca`,
+    `--bicho=vigia`, `--bicho=onca`, `--tropa=0`.
+- [x] **EXE para compartilhar e testar** (05/12/2026): `GerarEXE.bat` (dois cliques) chama
+      `gerar_exe.py`: acha o Godot, instala os export templates do Windows (baixa do GitHub,
+      1,3 GB só na primeira vez, com retomada se a internet cair), importa o projeto, roda o
+      autoteste (avisa) e exporta `build\CaminhoDasTropas.exe` — **um arquivo só** (`embed_pck`),
+      com `export_presets.cfg` (preset "Windows Desktop", x86_64). Conferido: o export só falhava
+      por falta dos templates; com eles o EXE abre e roda igual ao jogo.
+- [ ] **próximo**: tirar as obras/pinturas dos acampamentos (o jogador só acha as pistas), mais
+      vegetação perto dos pousos, e gerar o APK com os modelos novos.
 - [ ] **pedido do usuário para essa mesma fase** (04/12/2026): tirar as obras/pinturas dos acampamentos — o jogador
       só acha as pistas, que liberam a toca e as pistas da próxima (história do Joaquim sequestrado pelo bando);
       ao gerar o mundo, mais araucárias (sobretudo perto dos pousos) e mais árvores e arbustos, como nas referências

@@ -67,8 +67,9 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 	var gigante := _modelo("vegetacao/araucaria_gigante", {"folha": leaves}, bark)
 	var jovem := _modelo("vegetacao/araucaria_jovem", {"folha": young_leaves}, young_bark)
 	var seca := _modelo("vegetacao/araucaria_seca", {"seca": dead_bark}, dead_bark)
+	var adulta_b := _modelo("vegetacao/araucaria_adulta", {"folha": mats.get("leaves_b", leaves)}, bark)
 	for v in adult_variants:
-		var mod := gigante if v == 2 and not gigante.is_empty() else adulta
+		var mod := gigante if v == 2 and not gigante.is_empty() else (adulta_b if v == 3 and not adulta_b.is_empty() else adulta)
 		if not mod.is_empty():
 			kinds[v]["near"] = mod["near"]
 			kinds[v]["far"] = mod["far"]
@@ -97,10 +98,70 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 	var capao_out_kind := _novo_tipo(kinds, _modelo("vegetacao/arvore_capao", {"copa": mats.get("capao_outono", leaves)}, capao_bark))
 	var capao_verde_kind := _novo_tipo(kinds, _modelo("vegetacao/arvore_capao", {"copa": mats.get("capao_verde", leaves)}, capao_bark))
 
+	# Árvores e moitas novas (referências Designer e vegetação 1-2): imbuia de copa larga,
+	# bracatinga fina, erva-mate baixa; moita baixa espalhada e moita alta.
+	var outras: Array[int] = []
+	for tipo in [
+		_novo_tipo(kinds, _modelo("vegetacao/arvore_imbuia", {"copa": mats.get("imbuia_copa", leaves)}, capao_bark)),
+		_novo_tipo(kinds, _modelo("vegetacao/arvore_bracatinga", {"copa": mats.get("bracatinga_copa", leaves)}, mats.get("dead_bark", bark))),
+		_novo_tipo(kinds, _modelo("vegetacao/arvore_erva_mate", {"copa": mats.get("erva_copa", leaves)}, mats.get("dead_bark", bark))),
+		capao_out_kind, capao_verde_kind, jeriva_kind]:
+		if tipo >= 0:
+			outras.append(tipo)
+	var moitas_novas: Array[int] = []
+	for tipo in [
+		_novo_tipo(kinds, _modelo("vegetacao/arbusto_baixo", {"folha": mats.get("bush_b", bush_mat), "galho": twig}, bush_mat)),
+		_novo_tipo(kinds, _modelo("vegetacao/arbusto_alto", {"folha": mats.get("bush_c", bush_mat), "galho": twig}, bush_mat))]:
+		if tipo >= 0:
+			moitas_novas.append(tipo)
+	for k in moitas_novas:
+		kinds[k]["near_end"] = 140.0
+		kinds[k]["far_end"] = 420.0
+	var capim_kind := _novo_tipo(kinds, _modelo("vegetacao/capim_dourado", {"capim": mats.get("capim_dourado", bush_mat)}, bush_mat), false)
+	if capim_kind >= 0:
+		kinds[capim_kind]["near_end"] = 70.0
+		kinds[capim_kind]["far_end"] = 140.0
+	var rochedo_kind := _novo_tipo(kinds, _modelo("vegetacao/rochedo",
+			{"liquen": mats.get("liquen", rock_mat), "musgo": mats.get("musgo", rock_mat)}, rock_mat))
+	if rochedo_kind >= 0:
+		kinds[rochedo_kind]["near_end"] = 160.0
+		kinds[rochedo_kind]["far_end"] = 700.0
+	# Pedras do Blender (pedra_1..3) no lugar das três por código.
+	var musgo_mat: Material = mats.get("musgo", rock_mat)
+	for v in 3:
+		var mod_p := _modelo("vegetacao/pedra_" + str(v + 1),
+				{"pedra": rock_mat, "musgo": musgo_mat, "liquen": mats.get("liquen", rock_mat)}, rock_mat)
+		if not mod_p.is_empty():
+			kinds[adult_variants + 5 + v]["near"] = mod_p["near"]
+			kinds[adult_variants + 5 + v]["far"] = mod_p["far"]
+	# Gravatá (bromélia do chão da mata) e tábua (planta da beira d'água).
+	var gravata_kind := _novo_tipo(kinds, _modelo("vegetacao/gravata",
+			{"folha": mats.get("palm_leaves", leaves), "miolo": mats.get("palm_dead", leaves)}, leaves), false)
+	var taboa_kind := _novo_tipo(kinds, _modelo("vegetacao/taboa",
+			{"folha": mats.get("palm_leaves", leaves), "haste": mats.get("palm_dead", leaves)}, leaves), false)
+	# Chão de pinhões: as grimpas e os pinhões caídos no chão da mata.
+	var pinhao_kind := _novo_tipo(kinds, _modelo("vegetacao/chao_pinhoes",
+			{"pinhao": mats.get("bush_twig", bush_mat), "grimpa": mats.get("dead_bark", bark)}, bush_mat), false)
+	var arvores_com_tronco: Array[int] = [seca_kind, jeriva_kind, capao_out_kind, capao_verde_kind]
+	arvores_com_tronco.append_array(outras)
+
 	var rng := RandomNumberGenerator.new()
 	rng.seed = w.seed_value + 99
+	# Aglomerados de araucária (pedido do usuário, 04/12/2026): manchas onde elas quase tomam
+	# conta, outras com poucas. Fora das manchas o capão é das outras árvores.
+	var aglo := FastNoiseLite.new()
+	aglo.seed = w.seed_value + 313
+	aglo.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	aglo.frequency = 0.0085
+	aglo.fractal_octaves = 2
+	var perto_pouso := func(x: float, z: float) -> float:
+		var best := 0.0
+		for pp in w.pouso_points:
+			var d := Vector2(pp.x - x, pp.z - z).length()
+			best = maxf(best, 1.0 - smoothstep(30.0, 110.0, d))
+		return best
 
-	# Araucárias: grade com jitter; probabilidade segue a densidade dos capões.
+	# Árvores: grade com jitter; probabilidade segue a densidade dos capões e os aglomerados.
 	var spacing := 7.0
 	var cnt_x := int(WorldGen.SIZE_X / spacing)
 	var cnt_z := int(WorldGen.SIZE_Z / spacing)
@@ -111,28 +172,44 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 			var roll := rng.randf()
 			var young_roll := rng.randf()
 			var dens := w.sample(w.forest, x, z)
-			if roll > dens * 0.8 + 0.01:
+			var ag := smoothstep(0.05, 0.4, aglo.get_noise_2d(x, z))
+			var pp: float = perto_pouso.call(x, z)
+			if roll > dens * 0.8 + ag * 0.3 + pp * 0.22 + 0.01:
 				continue
 			if not _free_spot(x, z, 4.5, 0.42):
 				continue
 			var h := w.height_at(x, z)
 			var s := rng.randf_range(0.75, 1.2)
 			var kind := rng.randi_range(0, adult_variants - 1)
+			var hv := fposmod(sin(x * 3.71 + z * 9.13) * 9137.13, 1.0)
+			var arau := 0.22 + ag * 0.75 + pp * 0.6
 			if young_roll < 0.22 + (1.0 - dens) * 0.3:
 				kind = adult_variants + rng.randi_range(0, 1)
 				s = rng.randf_range(0.7, 1.3)
-			else:
-				# De vez em quando outra árvore no lugar da araucária, escolhida pelo lugar
-				# (um "sorteio" pela posição: não mexe no sorteio do resto do mundo).
-				var hv := fposmod(sin(x * 3.71 + z * 9.13) * 9137.13, 1.0)
-				if seca_kind >= 0 and hv < 0.05:
-					kind = seca_kind
-				elif jeriva_kind >= 0 and hv < 0.11:
-					kind = jeriva_kind
-				elif capao_out_kind >= 0 and hv < 0.19:
-					kind = capao_out_kind if fposmod(hv * 977.0, 1.0) < 0.5 else capao_verde_kind
+			elif seca_kind >= 0 and hv < 0.04:
+				kind = seca_kind
+			elif not outras.is_empty() and fposmod(hv * 131.7, 1.0) > arau:
+				kind = outras[int(fposmod(hv * 977.0, 1.0) * outras.size())]
+				s = rng.randf_range(0.8, 1.25)
 			(kinds[kind]["list"] as Array[Transform3D]).append(_xform(rng, x, h - 0.35, z, s, 0.04))
-			if kind < adult_variants or kind in [seca_kind, jeriva_kind, capao_out_kind, capao_verde_kind]:
+			if kind < adult_variants or kind in arvores_com_tronco:
+				_add_trunk(Vector3(x, h, z), s)
+
+	# Araucárias em volta dos pousos: o tropeiro pousava à sombra delas.
+	for pc in w.pouso_points:
+		for attempt in 90:
+			var a := rng.randf() * TAU
+			var r := rng.randf_range(24.0, 95.0)
+			var x := pc.x + cos(a) * r
+			var z := pc.z + sin(a) * r
+			if not _free_spot(x, z, 6.0, 0.42) or w.path_dist_at(x, z) < 3.0:
+				continue
+			var h := w.height_at(x, z)
+			var young := rng.randf() < 0.3
+			var kind := adult_variants + rng.randi_range(0, 1) if young else rng.randi_range(0, adult_variants - 1)
+			var s := rng.randf_range(0.8, 1.25)
+			(kinds[kind]["list"] as Array[Transform3D]).append(_xform(rng, x, h - 0.35, z, s, 0.04))
+			if not young:
 				_add_trunk(Vector3(x, h, z), s)
 
 	# Arbustos: sub-bosque dos capões e bordas da mata.
@@ -153,8 +230,17 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 			var h := w.height_at(x, z)
 			var kind := adult_variants + 2 + rng.randi_range(0, 2)
 			var s := rng.randf_range(0.6, 1.5)
+			if not moitas_novas.is_empty() and rng.randf() < 0.4:
+				kind = moitas_novas[rng.randi_range(0, moitas_novas.size() - 1)]
+				s = rng.randf_range(0.7, 1.3)
 			if fern_kind >= 0 and fposmod(sin(x * 5.17 + z * 2.29) * 7919.3, 1.0) < 0.3:
 				kind = fern_kind   # samambaia: não tapa a vista (sem _add_bush)
+			elif gravata_kind >= 0 and fposmod(sin(x * 2.13 + z * 4.71) * 3571.7, 1.0) < 0.22:
+				kind = gravata_kind
+				s = rng.randf_range(0.8, 1.4)
+			elif taboa_kind >= 0 and h < world.water_level + 1.3 and rng.randf() < 0.35:
+				kind = taboa_kind
+				s = rng.randf_range(0.85, 1.25)
 			(kinds[kind]["list"] as Array[Transform3D]).append(_xform(rng, x, h - 0.15, z, s, 0.1))
 			if kind != fern_kind:
 				_add_bush(x, z, h, s)
@@ -191,7 +277,46 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 			var h := w.height_at(x, z)
 			var kind := adult_variants + 5 + rng.randi_range(0, 2)
 			var t := _xform(rng, x, h - 0.25, z, rng.randf_range(0.4, 1.8), 0.4)
+			if rochedo_kind >= 0 and rng.randf() < 0.3:
+				kind = rochedo_kind
+				t = _xform(rng, x, h - 0.3, z, rng.randf_range(0.6, 1.4), 0.05)
 			(kinds[kind]["list"] as Array[Transform3D]).append(t)
+
+	# Chão de pinhões: aqui e ali, no chão da mata.
+	if pinhao_kind >= 0:
+		spacing = 9.0
+		cnt_x = int(WorldGen.SIZE_X / spacing)
+		cnt_z = int(WorldGen.SIZE_Z / spacing)
+		for gj in cnt_z:
+			for gi in cnt_x:
+				var x := -WorldGen.HALF_X + (gi + rng.randf()) * spacing
+				var z := -WorldGen.HALF_Z + (gj + rng.randf()) * spacing
+				if rng.randf() > 0.35:
+					continue
+				if not _free_spot(x, z, 3.0, 0.8):
+					continue
+				var h := w.height_at(x, z)
+				(kinds[pinhao_kind]["list"] as Array[Transform3D]).append(_xform(rng, x, h - 0.02, z, rng.randf_range(0.7, 1.5), 0.05))
+
+	# Capim dourado: touceiras no campo aberto e na beira da trilha.
+	if capim_kind >= 0:
+		spacing = 4.0
+		cnt_x = int(WorldGen.SIZE_X / spacing)
+		cnt_z = int(WorldGen.SIZE_Z / spacing)
+		for gj in cnt_z:
+			for gi in cnt_x:
+				var x := -WorldGen.HALF_X + (gi + rng.randf()) * spacing
+				var z := -WorldGen.HALF_Z + (gj + rng.randf()) * spacing
+				var roll := rng.randf()
+				var dens := w.sample(w.forest, x, z)
+				var td := w.trail_dist_at(x, z)
+				var beira := 1.0 - smoothstep(4.0, 14.0, td)
+				if roll > (1.0 - dens) * 0.07 + beira * 0.25:
+					continue
+				if td < 3.2 or w.height_at(x, z) < w.water_level + 0.4 or w.sample(w.clearing, x, z) > 0.3:
+					continue
+				var h := w.height_at(x, z)
+				(kinds[capim_kind]["list"] as Array[Transform3D]).append(_xform(rng, x, h - 0.05, z, rng.randf_range(0.7, 1.3), 0.12))
 
 	for k in kinds:
 		var list: Array[Transform3D] = k["list"]

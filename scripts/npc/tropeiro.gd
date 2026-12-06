@@ -25,6 +25,8 @@ var name_tag := ""
 ## Cores forçadas (alfa > 0): o bando do Corvo veste poncho e chapéu pretos.
 var poncho_override := Color(0, 0, 0, 0)
 var hat_override := Color(0, 0, 0, 0)
+## Qual modelo do Blender usar: "tropeiro", "joaquim" ou "bando_corvo".
+var modelo_nome := "tropeiro"
 
 var _move := 0.0
 var _t := 0.0
@@ -133,31 +135,34 @@ func build(seed_value: int) -> void:
 	add_child(bubble)
 
 
-## Peças do modelo: nome da peça -> [malha, transformação no espaço do corpo]. Lido uma vez só.
+## Peças do modelo: nome do modelo -> {nome da peça: [malha, transformação]}.
+## Lido uma vez só por modelo.
 static var _pecas := {}
 
 
-static func _ler_modelo() -> bool:
-	if not _pecas.is_empty():
-		return true
-	var raiz := Modelos.criar("personagens/tropeiro")
-	if raiz == null:
-		return false
-	for node: Node in raiz.find_children("*", "MeshInstance3D", true, false):
-		var mi := node as MeshInstance3D
-		var xf := Transform3D()
-		var n: Node = mi
-		while n != null and n != raiz:
-			xf = (n as Node3D).transform * xf
-			n = n.get_parent()
-		_pecas[String(mi.name).to_lower()] = [mi.mesh, xf]
-	raiz.free()
-	return not _pecas.is_empty()
+static func _ler_modelo(nome: String) -> bool:
+	if _pecas.has(nome):
+		return not (_pecas[nome] as Dictionary).is_empty()
+	var d := {}
+	var raiz := Modelos.criar("personagens/" + nome)
+	if raiz != null:
+		for node: Node in raiz.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			var xf := Transform3D()
+			var n: Node = mi
+			while n != null and n != raiz:
+				xf = (n as Node3D).transform * xf
+				n = n.get_parent()
+			d[String(mi.name).to_lower()] = [mi.mesh, xf]
+		raiz.free()
+	_pecas[nome] = d
+	return not d.is_empty()
 
 
 func _usar_modelo(skin: Color, poncho: Color, hat: Color) -> void:
-	if not _ler_modelo():
+	if not _ler_modelo(modelo_nome):
 		return
+	var pecas: Dictionary = _pecas[modelo_nome]
 	for node: Node in pelvis.find_children("*", "MeshInstance3D", true, false):
 		node.free()
 	var cores := {
@@ -166,19 +171,23 @@ func _usar_modelo(skin: Color, poncho: Color, hat: Color) -> void:
 		"chapeu_fita": hat.darkened(0.45), "chapeu": hat,
 	}
 	# [nome da peça, junta, posição da junta no espaço do corpo]; índice 0 = esquerda (x < 0).
+	# O quarto item, se houver, é um empurrão da peça em relação à junta: os braços
+	# do modelo ficam escondidos dentro do poncho, e precisam sair um pouco.
 	var juntas := [
 		["corpo", pelvis, Vector3(0, HIP_Y, 0)], ["cabeca", head, Vector3(0, 1.44, 0)],
 		["coxa_e", hips[0], Vector3(-0.11, HIP_Y, 0)], ["coxa_d", hips[1], Vector3(0.11, HIP_Y, 0)],
 		["canela_e", knees[0], Vector3(-0.11, 0.4, 0)], ["canela_d", knees[1], Vector3(0.11, 0.4, 0)],
-		["braco_e", arms[0], Vector3(-0.25, 1.32, 0)], ["braco_d", arms[1], Vector3(0.25, 1.32, 0)],
+		["braco_e", arms[0], Vector3(-0.25, 1.32, 0), Vector3(-0.1, 0, 0)],
+		["braco_d", arms[1], Vector3(0.25, 1.32, 0), Vector3(0.1, 0, 0)],
 	]
 	for j in juntas:
-		var peca: Variant = _pecas.get(j[0])
+		var peca: Variant = pecas.get(j[0])
 		if peca == null:
 			continue
 		var mi := MeshInstance3D.new()
 		mi.mesh = peca[0]
-		mi.transform = Transform3D(Basis(), j[2]).affine_inverse() * (peca[1] as Transform3D)
+		var empurra: Vector3 = j[3] if j.size() > 3 else Vector3.ZERO
+		mi.transform = Transform3D(Basis(), j[2]).affine_inverse() * (Transform3D(Basis(), empurra) * (peca[1] as Transform3D))
 		(j[1] as Node3D).add_child(mi)
 		var mesh: Mesh = peca[0]
 		for s in mesh.get_surface_count():

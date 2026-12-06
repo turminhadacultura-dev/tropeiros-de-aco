@@ -452,8 +452,9 @@ func open_viewer(index: int, total: int, data: Dictionary, tex: Texture2D, page:
 	viewer_page.text = ""
 	if page.has("title"):
 		viewer_page.text = "📖  %s\n%s" % [str(page["title"]), str(page.get("text", ""))]
-	viewer_num.text = "Obra %d de %d" % [index + 1, total]
+	viewer_num.text = "Página %d de %d" % [index + 1, total]
 	viewer_tex.texture = tex
+	viewer_tex.visible = tex != null
 	viewer_title.text = str(data.get("titulo", ""))
 	viewer_text.text = str(data.get("texto", ""))
 	viewer.visible = true
@@ -486,7 +487,7 @@ func _build_journal() -> void:
 	box.add_child(journal_grid)
 	journal_badges = _label("", 40)
 	box.add_child(journal_badges)
-	box.add_child(_label("Clique numa obra para vê-la de novo.   [Tab] ou [Esc] para fechar", 17, Color(0.7, 0.65, 0.55)))
+	box.add_child(_label("Clique numa página para lê-la de novo.   [Tab] ou [Esc] para fechar", 17, Color(0.7, 0.65, 0.55)))
 
 
 func fill_journal(obras: Array, textures: Array, collected: Array[bool], badges: Array[String] = [], clue: String = "", caderno: String = "") -> void:
@@ -515,7 +516,7 @@ func fill_journal(obras: Array, textures: Array, collected: Array[bool], badges:
 		b.add_theme_stylebox_override("focus", sbh)
 		b.add_theme_stylebox_override("disabled", sb)
 		if collected[i]:
-			b.icon = textures[i]
+			b.icon = textures[i] if i < textures.size() else null
 			b.expand_icon = true
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
@@ -720,7 +721,7 @@ func _build_sorter() -> void:
 	box.add_theme_constant_override("separation", 16)
 	sorter.add_child(box)
 	box.add_child(_label("Montando as Memórias", 46, ACCENT))
-	box.add_child(_label("Clique nas imagens na ordem em que aconteceram na viagem: da primeira até a última.", 22))
+	box.add_child(_label("Clique nas tocas na ordem em que você passou por elas: da primeira até a última.", 22))
 	_sort_grid = GridContainer.new()
 	_sort_grid.columns = 5
 	_sort_grid.add_theme_constant_override("h_separation", 14)
@@ -751,6 +752,7 @@ func open_sorter(textures: Array, titles: Array) -> void:
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(240, 190)
 		b.icon = textures[i]
+		b.custom_minimum_size = Vector2(240, 190) if textures[i] != null else Vector2(240, 90)
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
@@ -785,7 +787,7 @@ func sort_pick(b: Button) -> void:
 		_sort_next += 1
 		b.disabled = true
 		(b.get_node("Num") as Label).text = str(_sort_next)
-		_sort_feedback.text = "Isso! Agora a %dª imagem." % (_sort_next + 1) if _sort_next < _sort_buttons.size() else "Você montou todas as memórias da viagem!"
+		_sort_feedback.text = "Isso! E depois?" if _sort_next < _sort_buttons.size() else "Você refez a viagem inteira!"
 		if _sort_next >= _sort_buttons.size():
 			sort_done.emit()
 	else:

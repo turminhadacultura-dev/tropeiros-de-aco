@@ -29,6 +29,7 @@ var riding := false
 var crouching := false
 ## Multiplica a velocidade (o veneno da jararaca deixa o passo lento).
 var speed_mult := 1.0
+var subida := 0.0   # inclinação da subida sob os pés (0 = plano; 0,3 = 30%)
 var _running := false
 var _eye := EYE
 var _body_col: CollisionShape3D
@@ -172,6 +173,17 @@ func _physics_process(delta: float) -> void:
 		speed = CROUCH
 	if in_water:
 		speed *= 0.8 if riding else 0.55
+	# Subida forte cansa (pedido do usuário, 04/12/2026): quanto mais íngreme, mais
+	# devagar; a pé sofre mais que montado na mula. Na descida, um pouco mais leve.
+	subida = 0.0
+	if is_on_floor() and input.length() > 0.1:
+		var n := get_floor_normal()
+		var mv := (transform.basis * Vector3(input.x, 0.0, input.y))
+		mv.y = 0.0
+		if mv.length() > 0.01 and n.y > 0.2:
+			subida = -Vector2(n.x, n.z).dot(Vector2(mv.x, mv.z).normalized()) / n.y
+			if subida > 0.06:
+				speed *= clampf(1.0 - (subida - 0.06) * (1.1 if riding else 2.2), 0.4 if riding else 0.32, 1.0)
 	speed *= speed_mult
 	_running = running and input.length() > 0.1 and not crouching
 	var dir := (transform.basis * Vector3(input.x, 0.0, input.y))

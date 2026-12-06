@@ -1,8 +1,10 @@
 class_name Enchente
 extends Node3D
-## Enchente do rio Iapó: ciclo aleatório. Calmo por alguns minutos, a água sobe,
-## fica cheia (o vau fica intransponível) e depois baixa. Durante a cheia,
-## uma barreira invisível segue o leito do rio e as tropas param antes do vau.
+## Enchente do rio Iapó, ligada à história (pedido do usuário, 04/12/2026): a chuva
+## começa um pouco antes do Pouso de Santana do Iapó (`start_storm`), a água sobe e o
+## vau fica intransponível até o jogador dormir uma noite no pouso (`recede_now`).
+## Durante a cheia, uma barreira invisível segue o leito do rio (a ponte rio acima
+## também fica debaixo d'água) e as tropas param antes do vau.
 
 signal changed(state: String)
 
@@ -79,6 +81,18 @@ func flooding() -> bool:
 	return state != "calmo"
 
 
+## A chuva começou: o rio sobe e fica cheio até `recede_now`.
+func start_storm() -> void:
+	if state == "calmo":
+		state = "subindo"
+		changed.emit(state)
+
+
+## Passou a noite: de manhã a água já baixou.
+func recede_now() -> void:
+	force("calmo")
+
+
 ## Força um estado (autoteste e capturas): "cheio" ou "calmo".
 func force(s: String) -> void:
 	state = s
@@ -104,19 +118,10 @@ func _process(dt: float) -> void:
 		return
 	var prev := state
 	match state:
-		"calmo":
-			timer -= dt
-			if timer <= 0.0:
-				state = "subindo"
 		"subindo":
 			level = minf(level + dt / RISE, 1.0)
 			if level >= 1.0:
 				state = "cheio"
-				timer = _rng.randf_range(FULL_MIN, FULL_MAX)
-		"cheio":
-			timer -= dt
-			if timer <= 0.0:
-				state = "baixando"
 		"baixando":
 			level = maxf(level - dt / RISE, 0.0)
 			if level <= 0.0:

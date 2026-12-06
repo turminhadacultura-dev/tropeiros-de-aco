@@ -41,6 +41,11 @@ var _ctrl: Array[Vector2] = []           # pontos de controle da trilha
 var _spline := PackedVector2Array()
 var _valley_x := PackedFloat32Array()    # centro do vale por linha da grade
 var _valley_w := PackedFloat32Array()    # meia-largura do fundo do vale por linha
+## Serras em cima da trilha (pedido do usuário, 04/12/2026): trechos de subida forte,
+## longe dos pousos e do vau. Vector3(x, z, altura).
+const SERRAS := [0.18, 0.41, 0.69, 0.94]
+const SERRA_RAIO := 40.0
+var serras: Array[Vector3] = []
 
 var _n_base := FastNoiseLite.new()
 var _n_ridge := FastNoiseLite.new()
@@ -128,6 +133,11 @@ func gen_layout() -> void:
 	# O riacho cruza o vale perto de 27% da viagem.
 	stream_z = HALF_Z - SIZE_Z * 0.27
 
+	serras.clear()
+	for f: float in SERRAS:
+		var p := _spline[int(f * (_spline.size() - 1))]
+		serras.append(Vector3(p.x + rng.randf_range(-8.0, 8.0), p.y, rng.randf_range(15.0, 19.0)))
+
 
 func raw_height(x: float, z: float, j: int) -> float:
 	var vx := _valley_x[j]
@@ -136,6 +146,11 @@ func raw_height(x: float, z: float, j: int) -> float:
 	# Fundo do vale: coxilhas suaves, com algumas lagoas.
 	var h := 3.0 + _n_base.get_noise_2d(x, z) * 7.0
 	h += _n_detail.get_noise_2d(x, z) * 0.8
+	# Serras atravessando a trilha.
+	for s in serras:
+		var dd := (Vector2(x - s.x, (z - s.y) * 0.8)).length() / SERRA_RAIO
+		if dd < 3.0:
+			h += s.z * exp(-dd * dd)
 	# Encostas: sobem forte a partir da borda do fundo, com cristas.
 	var wall := smoothstep(vw, vw + 75.0, d)
 	var r := _n_ridge.get_noise_2d(x, z) * 0.5 + 0.5

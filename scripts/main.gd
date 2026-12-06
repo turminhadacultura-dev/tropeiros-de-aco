@@ -10,7 +10,7 @@ var save_path := SAVE_PATH
 const GRASS_RADIUS := 36.0
 const GRASS_SPACING := 0.38
 const ARRIVE_DIST := 11.0
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3   # 3: mundo com serras e sem obras
 
 var state := State.LOADING
 var world: WorldGen
@@ -70,6 +70,10 @@ const POUSOS := [
 ]
 var ranchos: Array[Rancho] = []
 var enchente: Enchente
+var chuva: Chuva
+## A chuva do Iapó começa quando o jogador chega a esta distância (pela trilha) do pouso.
+const CHUVA_ANTES := 260.0
+var _dormir_em: Rancho
 var esperas: Array[Espera] = []
 var _flood_warn_t := 0.0
 ## Quanto tempo o jogador está procurando o esconderijo da pista atual.
@@ -253,6 +257,7 @@ func _generate() -> void:
 	_build_pousos()
 	_build_challenges()
 	_build_clues()
+	_build_paisagem()
 	await _step("Arreando as tropas...")
 	_build_caravans()
 	_build_enchente()
@@ -388,6 +393,17 @@ func _make_materials() -> void:
 	_mats["capao_bark"] = _tree_mat(Color(0.38, 0.29, 0.22), Color(0.33, 0.26, 0.2), 0.12, 2.5, 6.0, 0.95, 0.0, Vector2(3.0, 0.7))
 	_mats["capao_outono"] = _tree_mat(Color(0.52, 0.27, 0.1), Color(0.6, 0.37, 0.14), 0.12, 2.5, 6.0, 0.8, 0.45, Vector2(2.0, 2.0))
 	_mats["capao_verde"] = _tree_mat(Color(0.24, 0.34, 0.13), Color(0.34, 0.42, 0.17), 0.12, 2.5, 6.0, 0.8, 0.45, Vector2(2.0, 2.0))
+	# Tons diferentes de folhagem (pedido do usuário, 04/12/2026): cada árvore nova com o seu verde,
+	# e uma segunda copa de araucária um pouco mais azulada.
+	_mats["leaves_b"] = _tree_mat(Color(0.17, 0.29, 0.15), Color(0.25, 0.35, 0.17), 0.22, 11.0, 10.0, 0.8, 0.5, Vector2(2.0, 2.0))
+	_mats["imbuia_copa"] = _tree_mat(Color(0.2, 0.3, 0.12), Color(0.28, 0.37, 0.15), 0.1, 4.0, 6.0, 0.8, 0.45, Vector2(2.0, 2.0))
+	_mats["bracatinga_copa"] = _tree_mat(Color(0.32, 0.4, 0.2), Color(0.4, 0.45, 0.24), 0.16, 5.0, 5.0, 0.8, 0.5, Vector2(2.0, 2.0))
+	_mats["erva_copa"] = _tree_mat(Color(0.15, 0.26, 0.1), Color(0.21, 0.32, 0.12), 0.08, 2.0, 3.0, 0.8, 0.45, Vector2(2.0, 2.0))
+	_mats["bush_b"] = _tree_mat(Color(0.26, 0.36, 0.14), Color(0.35, 0.44, 0.18), 0.05, 0.0, 2.0, 0.8, 0.45, Vector2(2.0, 2.0))
+	_mats["bush_c"] = _tree_mat(Color(0.28, 0.35, 0.15), Color(0.34, 0.4, 0.17), 0.06, 0.0, 2.5, 0.8, 0.45, Vector2(2.0, 2.0))
+	_mats["capim_dourado"] = _tree_mat(Color(0.62, 0.47, 0.2), Color(0.72, 0.56, 0.26), 0.12, 0.0, 1.0, 0.9, 0.5, Vector2(2.0, 2.0))
+	_mats["liquen"] = _tree_mat(Color(0.66, 0.64, 0.48), Color(0.6, 0.6, 0.44), 0.0, 0.0, 1.0, 1.0, 0.0, Vector2(1.5, 1.5))
+	_mats["musgo"] = _tree_mat(Color(0.27, 0.37, 0.14), Color(0.32, 0.4, 0.16), 0.0, 0.0, 1.0, 1.0, 0.0, Vector2(1.5, 1.5))
 	_mats["bush"] = _tree_mat(Color(0.22, 0.33, 0.12), Color(0.36, 0.42, 0.16), 0.05, 0.0, 2.0, 0.8, 0.45, Vector2(2.0, 2.0))
 	_mats["rock"] = _tree_mat(Color(0.5, 0.48, 0.45), Color(0.42, 0.41, 0.39), 0.0, 0.0, 1.0, 0.95, 0.0, Vector2(1.5, 1.5))
 
@@ -485,6 +501,9 @@ func _build_grass() -> void:
 	_grass_mat.set_shader_parameter("noise_tex", _noise_tex)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	# O capim do campo continua com o tufo fino por código: o modelo do Blender
+	# (vegetacao/capim) é um tufo de lâminas largas, bonito de perto (é o que o
+	# jogo usa no "vento" e no capim dourado), mas no campo inteiro fica pesado.
 	mm.mesh = Flora.grass_clump(_grass_mat)
 	var cells := int(GRASS_RADIUS * 2.0 / GRASS_SPACING)
 	mm.instance_count = cells * cells
@@ -693,6 +712,10 @@ func _build_enchente() -> void:
 	add_child(enchente)
 	enchente.setup(world, player, _mats["water"], SEED + 5)
 	enchente.changed.connect(_on_flood_changed)
+	chuva = Chuva.new()
+	chuva.name = "Chuva"
+	add_child(chuva)
+	chuva.setup(day, day.sky_mat)
 	var fire_res := _fire_resources()
 	var crackle := Ambience.make_crackle(11)
 	var fk := world.ford_index()
@@ -733,6 +756,71 @@ func _on_flood_changed(s: String) -> void:
 		"calmo":
 			if near:
 				ui.show_toast("A água do Iapó baixou. O vau está livre de novo.", 4.0)
+
+
+func _rancho_iapo() -> Rancho:
+	for r in ranchos:
+		if r.nome.contains("Iapó"):
+			return r
+	return null
+
+
+## A chuva do Iapó: começa um pouco antes do pouso de Santana e só para depois que o
+## jogador dorme lá uma noite (aí o rio baixa).
+func _update_chuva() -> void:
+	if chuva == null or enchente == null:
+		return
+	if bool(_get_flag("iapo_dormiu")):
+		chuva.alvo = 0.0
+		return
+	if not bool(_get_flag("chuva_iapo")):
+		var r := _rancho_iapo()
+		if r == null or state != State.PLAYING or _args.has("shot") or _args.has("selftest"):
+			return
+		var pp := player.global_position
+		var ri := ranchos.find(r)
+		var cum := world.trail_cum[world.nearest_trail_index(pp)]
+		var ao_sul := pp.z > enchente.stream_center(pp.x)
+		if ao_sul and cum > world.pouso_cum[ri] - CHUVA_ANTES:
+			_set_flag("chuva_iapo", true)
+			enchente.start_storm()
+			ui.show_toast("Começou a chover forte. Nesse ritmo, o rio Iapó vai encher.
+O Pouso de Santana do Iapó fica logo adiante.", 6.0)
+		else:
+			return
+	chuva.alvo = 1.0
+
+
+## Dormir numa casa de pouso: a noite passa e o dia raia.
+func _dormir(r: Rancho) -> void:
+	player.enabled = false
+	var tw := create_tween()
+	tw.tween_property(ui.fade, "color:a", 1.0, 1.0)
+	await tw.finished
+	day.hour = 6.0
+	day.apply()
+	vida = VIDA_MAX
+	_poison_t = 0.0
+	ui.set_vida(vida, VIDA_MAX)
+	var msg := "Você dormiu no %s. O dia está raiando." % r.nome
+	if r == _rancho_iapo() and bool(_get_flag("chuva_iapo")) and not bool(_get_flag("iapo_dormiu")):
+		_set_flag("iapo_dormiu", true)
+		chuva.agora(0.0)
+		enchente.recede_now()
+		msg = "Choveu a noite inteira, mas de madrugada o tempo abriu.
+O Iapó baixou: o vau está livre de novo."
+	_save_progress()
+	await get_tree().create_timer(0.8).timeout
+	var tw2 := create_tween()
+	tw2.tween_property(ui.fade, "color:a", 0.0, 1.4)
+	ui.show_toast(msg, 6.0)
+	if state == State.PLAYING:
+		player.enabled = true
+
+
+## O jogador está preso deste lado do Iapó, esperando a água baixar?
+func _preso_na_cheia() -> bool:
+	return enchente != null and bool(_get_flag("chuva_iapo")) and not bool(_get_flag("iapo_dormiu"))
 
 
 # ================================================================ fauna e perigos
@@ -817,6 +905,7 @@ func _start_escort(at_camp: bool) -> void:
 		joaquim.name = "Joaquim"
 		joaquim.poncho_override = Color(0.52, 0.5, 0.46)
 		joaquim.hat_override = Color(0.38, 0.3, 0.22)
+		joaquim.modelo_nome = "joaquim"
 		add_child(joaquim)
 		joaquim.build(1871)
 	var p := player.global_position + player.global_basis.x * 1.6
@@ -1197,6 +1286,84 @@ func _caderno_text() -> String:
 func _build_start_sign() -> void:
 	_trail_sign(2, "Caminho de Viamão\n↓ Viamão     Sorocaba ↑", 1.0)
 	_trail_sign(world.trail.size() - 8, "Caminho de Viamão\nRumo a Itararé e Sorocaba ↑", -1.0)
+
+
+## Peças grandes do cenário: a ponte velha sobre o riacho, a gruta no barranco
+## e a placa de setas no começo do caminho.
+func _build_paisagem() -> void:
+	_ponte_no_vau()
+	_gruta_no_barranco()
+	_placa_de_setas()
+
+
+## A correnteza do riacho num ponto x (mesma conta do Enchente).
+func _correnteza(x: float) -> float:
+	return 14.0 * 0.025 * cos(x * 0.025) + 4.0 * 0.07 * cos(x * 0.07 + 1.0)
+
+
+## Onde o leito do riacho passa nesse x.
+func _leito(x: float) -> float:
+	return world.stream_z + sin(x * 0.025) * 14.0 + sin(x * 0.07 + 1.0) * 4.0
+
+
+## Ponte velha de tábuas sobre o riacho, ao lado do vau. É cenário: a travessia
+## continua pelo vau, e na cheia a ponte some debaixo d'água.
+func _ponte_no_vau() -> void:
+	var m := Modelos.criar("cenario/ponte")
+	if m == null:
+		return
+	var k := _trail_index_at(maxf(_stream_cum, 0.0))
+	var p := world.trail[k]
+	# A ponte atravessa o riacho: fica de perpendicular ao leito.
+	var dir := Vector3(-_correnteza(p.x), 0.0, 1.0).normalized()
+	var meio := p + Vector3(dir.x, 0.0, dir.z) * 0.0 + Vector3(6.0, 0.0, 0.0)
+	var a := meio - dir * 4.2
+	var b := meio + dir * 4.2
+	var h := (world.height_at(a.x, a.z) + world.height_at(b.x, b.z)) * 0.5
+	add_child(m)
+	m.global_position = Vector3(meio.x, h - 0.9, meio.z)
+	m.basis = Basis.looking_at(dir, Vector3.UP)
+
+
+## Gruta no barranco, com o sol pintado na pedra: a marca que dá para ver de longe.
+func _gruta_no_barranco() -> void:
+	var m := Modelos.criar("cenario/gruta")
+	if m == null:
+		return
+	var k := _trail_index_at(maxf(_stream_cum, 0.0))
+	var p := world.trail[k]
+	# Longe do leito do riacho: a gruta fica no barranco, em terra seca.
+	var x := p.x + 20.0
+	var sc := _leito(x)
+	var alto := -1.0e9
+	var z_gruta := sc
+	for dz: float in [-26.0, 26.0]:
+		var zz: float = sc + dz
+		var hh := world.height_at(x, zz)
+		if hh > alto:
+			alto = hh
+			z_gruta = zz
+	var pos := Vector3(x, alto - 0.2, z_gruta)
+	add_child(m)
+	m.global_position = pos
+	# A boca da gruta olha para o caminho.
+	m.basis = Basis.looking_at(Vector3(p.x - pos.x, 0.0, p.z - pos.z), Vector3.UP)
+
+
+## Placa de setas no começo do caminho: as duas setas apontam para o norte e o sul.
+func _placa_de_setas() -> void:
+	var m := Modelos.criar("cenario/placa_seta")
+	if m == null:
+		return
+	var k := _trail_index_at(24.0)
+	var p := world.trail[k]
+	var dir := world.trail_direction(k)
+	var side := Vector3(-dir.z, 0.0, dir.x)
+	var pos := p + side * 4.6 + dir * 2.0
+	pos.y = world.height_at(pos.x, pos.z)
+	add_child(m)
+	m.global_position = pos
+	m.basis = Basis(Vector3.UP, PI * 0.5)
 
 
 ## Ranchos de pouso ao longo do caminho (posições escolhidas no WorldGen).
@@ -1724,6 +1891,9 @@ func _close_story() -> void:
 	if kind == "resgate":
 		_start_escort(true)
 		return
+	if _current >= 0 and challenges[_current].type == "sort_images" and _missing_before(_current) == 0:
+		_open_sorter()
+		return
 	if _current >= 0 and not _sparkle_hint_shown:
 		var t := challenges[_current]
 		for tg in t.targets:
@@ -1762,15 +1932,23 @@ func _complete(i: int) -> void:
 		page = r["educational_page"] as Dictionary
 	elif r.has("story_unlock"):
 		page = r["story_unlock"] as Dictionary
-	var next := "Descubra a pintura no cavalete: a página do diário está com ela."
+	# Sem obras (pedido do usuário, 04/12/2026): vencer o desafio já entrega a página do
+	# diário que o Joaquim escondeu na toca, com a pista da toca seguinte.
+	stage[i] = 3
+	collected[i] = true
+	sites[i].reveal(false)
+	if i < sites.size() - 1 and c.has("diario"):
+		_pending_page = i
+	_save_progress()
+	var next := "Você achou a página do diário que o Joaquim escondeu aqui: ela diz onde fica a próxima toca."
 	if bool(r.get("certificate_unlock", false)):
-		next = "Descubra a última pintura no cavalete."
+		next = ""
 	if i == MULE_CAMP and montaria == null:
-		next = "Os tropeiros de Santana do Iapó mandaram uma mula para a busca. Depois, descubra a pintura no cavalete."
-	# A página educativa não é despejada aqui: fica guardada com a pintura, no diário.
+		next = "Os tropeiros de Santana do Iapó mandaram uma mula para a busca. " + next
+	# A página educativa não é despejada aqui: fica guardada no diário [Tab].
 	var aviso := {}
 	if page.has("title"):
-		aviso = {"title": str(page["title"]), "text": "Página nova no diário: leia quando quiser, abrindo a pintura deste esconderijo [Tab]."}
+		aviso = {"title": str(page["title"]), "text": "Página nova no diário: leia quando quiser [Tab]."}
 	ui.show_reward(str(b.get("icon", "🏅")), str(b.get("title", "")), str(c.get("completion_text", "")), aviso, next)
 	_set_state(State.REWARD)
 	_say(str(c.get("completion_text", "")))
@@ -1783,6 +1961,12 @@ func _close_reward() -> void:
 	_set_state(State.PLAYING)
 	if _reward_index == MULE_CAMP and montaria == null:
 		_present_mule()
+	if _pending_page >= 0:
+		var pi := _pending_page
+		_pending_page = -1
+		_show_page(pi)
+		return
+	_check_ending()
 
 
 # ---------------------------------------------------------------- mula
@@ -1847,9 +2031,11 @@ func _missing_before(i: int) -> int:
 func _open_sorter() -> void:
 	# Só as imagens, sem os títulos: é a memória da viagem que conta.
 	var titles: Array = []
-	for o in obras:
-		titles.append("")
-	ui.open_sorter(textures, titles)
+	var vazias: Array = []
+	for k in sites.size():
+		titles.append(str(_camp(k).get("title", "")))
+		vazias.append(null)
+	ui.open_sorter(vazias, titles)
 	_set_state(State.SORT)
 
 
@@ -1901,6 +2087,10 @@ func _update_objective() -> void:
 		var dist := int(goal.global_position.distance_to(player.global_position)) if goal else 0
 		ui.set_objective("Leve o Joaquim ao Pouso de Jaguariaíva", ["Pela estrada, de volta para o sul (~%d m)" % dist, "Salteadores na beira da estrada: passe agachado [C]", "Não deixe o Joaquim para trás"] as Array[String])
 		return
+	if _preso_na_cheia() and not (_current >= 0 and _current < sites.size() and stage[_current] == 1):
+		var lines: Array[String] = ["A chuva encheu o Iapó: ninguém atravessa o vau.", "☐  Durma no Pouso de Santana do Iapó (na porta da casa) para a água baixar"]
+		ui.set_objective("Esperar a cheia baixar", lines)
+		return
 	if _current < 0 or _current >= sites.size() or stage[_current] >= 3:
 		var k := _next_clue()
 		if k >= 0:
@@ -1911,13 +2101,13 @@ func _update_objective() -> void:
 	var i := _current
 	var ch := challenges[i]
 	if stage[i] == 2:
-		ui.set_objective("Descubra a obra no cavalete", [] as Array[String])
+		ui.set_objective("", [] as Array[String])
 		return
 	var spec := _challenge_spec(i)
 	var lines := ch.checklist()
 	if ch.type == "sort_images":
 		var miss := _missing_before(i)
-		lines = ["☐  Organize as imagens (no cavalete)"] as Array[String]
+		lines = ["☐  Organize as tocas na ordem da viagem (junto ao fogo)"] as Array[String]
 		if miss > 0:
 			lines = ["Faltam %d acampamentos antes" % miss] as Array[String]
 	ui.set_objective(str(spec.get("title", "Desafio")), lines)
@@ -1931,6 +2121,10 @@ func _prompt_text() -> String:
 			return "[E]  Montar na mula"
 		"dismount":
 			return "[E]  Descer da mula      [Shift]  Galopar"
+		"dormir":
+			if _preso_na_cheia() and _dormir_em == _rancho_iapo():
+				return "[E]  Dormir no pouso: de manhã a água deve baixar"
+			return "[E]  Dormir no pouso até o dia raiar"
 		"fire":
 			return "[E]  Descansar junto ao fogo até anoitecer" if _rest_need == "night" else "[E]  Descansar junto ao fogo até o Sol voltar"
 		"painting":
@@ -1939,12 +2133,8 @@ func _prompt_text() -> String:
 				1:
 					if challenges[i].type == "sort_images":
 						var miss := _missing_before(i)
-						return "[E]  Montar as memórias da viagem" if miss == 0 else "Ainda faltam %d acampamentos para montar as memórias" % miss
-					return "Complete o desafio para descobrir a obra"
-				2:
-					return "[E]  Descobrir a obra"
-				3:
-					return "[E]  Ver a obra de novo"
+						return "[E]  Organizar as tocas na ordem da viagem" if miss == 0 else "Ainda faltam %d tocas antes desta" % miss
+					return ""
 	return ""
 
 
@@ -2042,7 +2232,7 @@ func _input(event: InputEvent) -> void:
 			elif event.is_action_pressed("pause"):
 				_set_state(State.PAUSED)
 			elif event.is_action_pressed("journal"):
-				ui.fill_journal(obras, textures, collected, _badges(), _journal_clue(), _caderno_text())
+				ui.fill_journal(_journal_cards(), [], collected, _badges(), _journal_clue(), _caderno_text())
 				_set_state(State.JOURNAL)
 			elif event.is_action_pressed("interact"):
 				_interact()
@@ -2102,6 +2292,9 @@ Para descer, aperte [E].", 6.0)
 		"dismount":
 			montaria.dismount()
 			return
+		"dormir":
+			await _dormir(_dormir_em)
+			return
 		"painting":
 			pass
 		_:
@@ -2112,21 +2305,10 @@ Para descer, aperte [E].", 6.0)
 		if challenges[i].type == "sort_images" and _missing_before(i) == 0:
 			_open_sorter()
 		elif challenges[i].type == "sort_images":
-			ui.show_toast("Encontre as obras dos outros acampamentos primeiro.", 3.0)
+			ui.show_toast("Encontre as outras tocas primeiro.", 3.0)
 		else:
 			ui.show_toast("Primeiro, complete o desafio: %s" % str(_challenge_spec(i).get("title", "")), 3.0)
 		return
-	if stage[i] == 2:
-		s.reveal(true)
-		stage[i] = 3
-		collected[i] = true
-		if i < sites.size() - 1 and _camp(i).has("diario"):
-			_pending_page = i
-		_save_progress()
-		var found := collected.count(true)
-		ui.show_toast("Pintura encontrada: %s   (%d/%d)" % [str(s.data.get("titulo", "")), found, obras.size()], 3.5)
-		player.enabled = false
-		await get_tree().create_timer(1.1).timeout
 	_open_viewer(i, State.PLAYING)
 
 
@@ -2136,7 +2318,9 @@ func _open_viewer(i: int, return_to: State) -> void:
 	var page := {}
 	if stage[i] >= 2:
 		page = (r.get("educational_page", r.get("story_unlock", {}))) as Dictionary
-	ui.open_viewer(i, obras.size(), obras[i] as Dictionary, textures[i], page)
+	var d := _camp(i).get("diario", {}) as Dictionary
+	var texto := str(d.get("texto", str(_camp(i).get("completion_text", "")))).replace("{pista}", _clue_long(i + 1) if i + 1 < sites.size() else "")
+	ui.open_viewer(i, obras.size(), {"titulo": str(d.get("titulo", _camp(i).get("title", ""))), "texto": texto.strip_edges()}, null, page)
 	_set_state(State.VIEWER)
 
 
@@ -2189,6 +2373,14 @@ func _show_final() -> void:
 	_set_state(State.PLAYING)
 
 
+## Cartões do diário: uma página por toca (sem as obras).
+func _journal_cards() -> Array:
+	var out: Array = []
+	for k in sites.size():
+		out.append({"titulo": "Página %d\n%s" % [k + 1, str(_camp(k).get("title", ""))]})
+	return out
+
+
 func _on_journal_pick(i: int) -> void:
 	_open_viewer(i, State.JOURNAL)
 
@@ -2210,6 +2402,7 @@ func _process(delta: float) -> void:
 	for r in ranchos:
 		r.set_night(day.night)
 	_update_search(delta, flood_block)
+	_update_chuva()
 	if perigos != null:
 		_update_dangers(delta)
 		_update_corvo(delta)
@@ -2250,6 +2443,8 @@ func _process(delta: float) -> void:
 		if _focus_kind == "":
 			var closest := 3.6
 			for s in sites:
+				if stage[s.index] != 1 or challenges[s.index].type != "sort_images":
+					continue
 				var d := cam.distance_to(s.painting_global)
 				if d < closest and (s.painting_global - cam).normalized().dot(fwd) > 0.5:
 					closest = d
@@ -2265,6 +2460,13 @@ func _process(delta: float) -> void:
 					_focus = sites[i]
 					_focus_kind = "fire"
 					_rest_need = need
+					break
+		if _focus_kind == "" and not (montaria != null and montaria.ridden()):
+			for r in ranchos:
+				var porta := r.global_transform * Vector3(0, 1.2, 7.2)
+				if cam.distance_to(porta) < 5.0 and (porta - cam).normalized().dot(fwd) > 0.55:
+					_focus_kind = "dormir"
+					_dormir_em = r
 					break
 		if _focus_kind == "" and montaria != null:
 			if montaria.ridden():
@@ -2367,6 +2569,9 @@ func _load_progress() -> bool:
 	if bool(cfg.get_value("progresso", "lanterna", false)):
 		player.set_lantern(true)
 	_flags = cfg.get_value("progresso", "flags", {})
+	if _preso_na_cheia():
+		enchente.force("cheio")
+		chuva.agora(1.0)
 	if montaria != null and montaria.ridden():
 		montaria.dismount()
 	if _mule_unlocked():
@@ -2440,12 +2645,7 @@ func _run_selftest() -> void:
 	all_ok = _check(state == State.NARRATION and stage[0] == 1, "narração da história ao chegar") and all_ok
 	_close_story()
 	all_ok = _check(state == State.PLAYING and challenges[0].active, "desafio começou") and all_ok
-	_look_from(stand, s.painting_global)
-	for f in 5:
-		await get_tree().process_frame
-	all_ok = _check(_focus == s and _focus_kind == "painting", "obra em foco ao olhar para o cavalete") and all_ok
-	await _interact()
-	all_ok = _check(not s.collected, "obra continua coberta antes do desafio") and all_ok
+	all_ok = _check(not collected[0], "página ainda não achada antes do desafio") and all_ok
 
 	# Acha os objetos como uma criança: chega perto, olha e aperta [E].
 	var ch0 := challenges[0]
@@ -2469,17 +2669,9 @@ func _run_selftest() -> void:
 			ch0.mark_found(t, true)
 	all_ok = _check(looked, "olhou e pegou os %d objetos do desafio" % ch0.targets.size()) and all_ok
 	await get_tree().create_timer(1.3).timeout
-	all_ok = _check(state == State.REWARD and stage[0] == 2, "medalha ao completar o desafio") and all_ok
-	_close_reward()
-	player.global_position = stand
-	_look_from(stand, s.painting_global)
-	for f in 5:
-		await get_tree().process_frame
-	await _interact()
-	all_ok = _check(collected[0] and s.collected and stage[0] == 3, "obra descoberta depois do desafio") and all_ok
-	all_ok = _check(state == State.VIEWER, "visualizador aberto") and all_ok
+	all_ok = _check(state == State.REWARD and stage[0] == 3 and collected[0], "medalha e página ao completar o desafio (sem obra)") and all_ok
 	all_ok = _check(plume0.emitting, "fumaça sobe do pouso depois de encontrado") and all_ok
-	_close_viewer()
+	_close_reward()
 	var page_text := (_story_labels_text())
 	all_ok = _check(state == State.NARRATION and _story_kind == "page" and page_text.contains("marco"), "página 1 do diário com a pista do 2º pouso") and all_ok
 	_close_story()

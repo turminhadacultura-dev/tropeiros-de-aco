@@ -195,6 +195,11 @@ Veja `art/modelos/LISTA.md`: nomes dos arquivos, tamanhos e regras. Os desenhos 
 `art/desenhos/`. Os arquivos `.blend` ficam em `art/blender/`: comece pelo `MODELO-BASE.blend` e exporte
 com o script `exportar_para_o_jogo.py` que vem dentro dele.
 
+Todas as peças já estão ligadas no jogo (as que faltavam foram ligadas em 05/12/2026). A única exceção
+é o **capim do campo**: ele continua com o tufo fino feito por código, porque o modelo
+(`art/modelos/vegetacao/capim.glb`) é um tufo de lâminas largas, que no campo inteiro (26 mil
+instâncias) fica pesado. O modelo é usado no objeto "vento" e no capim dourado.
+
 ## Como funciona
 
 | Arquivo | O que faz |
@@ -219,6 +224,29 @@ com o script `exportar_para_o_jogo.py` que vem dentro dele.
 | `scripts/audio.gd` | Vento e grilos sintetizados em tempo real; passos, cascos, cincerro, assobio e fogueira gerados por código |
 | `scripts/game_ui.gd`, `compass.gd` | Título, HUD com bússola e lista do desafio, narração, medalha, visualizador, caderno com medalhas, montagem das memórias, pausa, certificado |
 | `scripts/main.gd` | Orquestra tudo, estados do jogo, salvamento, autoteste e capturas |
+
+## Gerar o EXE (para compartilhar e testar)
+
+Dois cliques em **`GerarEXE.bat`** e o jogo vira um arquivo só:
+`build\CaminhoDasTropas.exe` — dá para mandar por e-mail, pendrive ou Google Drive
+e rodar em qualquer Windows (precisa do driver Vulkan, que já vem com a NVIDIA).
+
+O que o script faz (`gerar_exe.py`, se quiser chamar na mão):
+
+1. acha o Godot 4.7;
+2. instala os **export templates** do Windows, se faltarem (baixa do GitHub, 1,3 GB
+   **só na primeira vez**; depois fica instalado e o EXE sai em menos de um minuto);
+3. importa o projeto (para os modelos do Blender virarem recurso de verdade);
+4. roda o autoteste (só avisa se algum teste falhar);
+5. exporta o EXE com o jogo inteiro dentro (`embed_pck`).
+
+```
+GerarEXE.bat             # gera o EXE
+GerarEXE.bat --testar    # gera e ainda abre o EXE numa captura de tela
+python gerar_exe.py --sem_teste   # pula o autoteste
+```
+
+O preset fica em `export_presets.cfg` (platforma "Windows Desktop", 64 bits).
 
 ## Ferramentas de desenvolvimento
 

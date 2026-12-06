@@ -4,13 +4,13 @@
   "target_age": "12+",
   "carta": {
     "titulo": "Uma carta sem remetente",
-    "texto": "Caminho de Viamão, outono de 1871.\n\nSe esta carta chegou até você, é porque eu não voltei. Sou eu, Joaquim, o velho tropeiro que te ensinou a ler o caminho.\n\nO bando do Corvo está na minha cola. Eles se escondem em tocas no meio da mata, longe da estrada, e mudam de toca toda noite. Se me pegarem, vou deixar em cada toca uma página deste diário e uma das pinturas que fiz da viagem. Cada página vai dizer onde fica a toca seguinte.\n\nOs marcos de pedra da beira do caminho contam a estrada de cem em cem metros. Use-os. O bando marca a entrada das tocas com fita vermelha e o caminho com marcas de facão, mas também amarra fitas falsas para enganar quem vem atrás. Só a pista certa separa uma da outra.\n\n{pista}"
+    "texto": "Caminho de Viamão, outono de 1871.\n\nSe esta carta chegou até você, é porque eu não voltei. Sou eu, Joaquim, o velho tropeiro que te ensinou a ler o caminho.\n\nO bando do Corvo está na minha cola. Eles se escondem em tocas no meio da mata, longe da estrada, e mudam de toca toda noite. Se me pegarem, vou deixar em cada toca uma página deste diário. Cada página vai dizer onde fica a toca seguinte.\n\nOs marcos de pedra da beira do caminho contam a estrada de cem em cem metros. Use-os. O bando marca a entrada das tocas com fita vermelha e o caminho com marcas de facão, mas também amarra fitas falsas para enganar quem vem atrás. Só a pista certa separa uma da outra.\n\n{pista}"
   },
   "acampamentos": [
     {
       "id": 1,
       "title": "A Primeira Toca",
-      "narration": "No meio do mato fechado, uma clareira que ninguém da estrada enxerga. Cinza ainda morna, cangalhas tombadas, uma barraca remendada: é uma toca do bando do Corvo, deixada às pressas. E no cavalete, coberto por um pano, um quadro que bandido nenhum pintaria.",
+      "narration": "No meio do mato fechado, uma clareira que ninguém da estrada enxerga. Cinza ainda morna, cangalhas tombadas, uma barraca remendada: é uma toca do bando do Corvo, deixada às pressas. Em algum lugar por aqui, o Joaquim deve ter escondido uma página do diário.",
       "challenge": {
         "title": "Rastro do Saque",
         "instruction": "O bando revirou as coisas do Joaquim e largou o que não quis no mato. Recupere a sela, a ferradura e o saco de mantimentos.",
@@ -278,16 +278,16 @@
       },
       "diario": {
         "titulo": "Diário de Joaquim, página 9",
-        "texto": "Última página. Amanhã o Corvo me leva para a toca dele, a mais funda de todas. Escondi lá a última pintura. Quem juntar todas as páginas vai entender o que eu carrego, e por que não posso deixar o Corvo ficar com isso.\n\n{pista}"
+        "texto": "Última página. Amanhã o Corvo me leva para a toca dele, a mais funda de todas. Vou esconder lá a última página. Quem juntar todas as páginas vai entender o que eu carrego, e por que não posso deixar o Corvo ficar com isso.\n\n{pista}"
       }
     },
     {
       "id": 10,
       "title": "A Toca do Corvo",
-      "narration": "A toca do Corvo: a mais escondida de todas, num buraco da mata onde nem a lua entra. Ninguém à vista, mas a brasa está quente. No cavalete, a última pintura do Joaquim espera, ainda coberta.",
+      "narration": "A toca do Corvo: a mais escondida de todas, num buraco da mata onde nem a lua entra. Ninguém à vista, mas a brasa está quente. Nas cinzas do fogo, alguém riscou com carvão os nomes das tocas, todos fora de ordem.",
       "challenge": {
         "title": "A Rota do Joaquim",
-        "instruction": "Organize as pinturas na ordem da viagem. Só quem fez o caminho inteiro sabe a sequência certa, e é ela que revela o segredo.",
+        "instruction": "Organize as tocas na ordem da viagem. Só quem fez o caminho inteiro sabe a sequência certa, e é ela que revela o segredo.",
         "type": "sort_images",
         "required_order": [
           1,
@@ -302,7 +302,7 @@
           10
         ]
       },
-      "completion_text": "Na ordem certa, as pinturas formam o mapa do Caminho de Viamão, de pouso em pouso: as aguadas, os vaus, os atalhos e onde as tropas dormem. Era isso que o Corvo queria: com esse mapa, ele saberia onde emboscar cada tropa.",
+      "completion_text": "Na ordem certa, as páginas do diário formam o mapa do Caminho de Viamão, de pouso em pouso: as aguadas, os vaus, os atalhos e onde as tropas dormem. Era isso que o Corvo queria: com esse mapa, ele saberia onde emboscar cada tropa.",
       "reward": {
         "badge": {
           "id": "tropeiro",
@@ -319,7 +319,7 @@
   ],
   "final_completion": {
     "title": "Tropeiro do Caminho de Viamão",
-    "message": "No Pouso de Jaguariaíva, o Joaquim mal recupera o fôlego e já conta tudo. A Dona Firmina manda esconder a carga no mato e deixa os tropeiros de vigia, com as lanternas apagadas.\n\nDe madrugada o Corvo chega com o bando e encontra o terreiro vazio. De repente, um círculo de lanternas se acende em volta. O bando foge pela mata e nunca mais é visto no Caminho de Viamão.\n\nSó um não corre: o moço que tinha pena do Joaquim. \"Ele me deixou ficar com a cuia\", diz o velho. \"Merece uma chance.\" E o moço segue viagem com a tropa, de tropeiro aprendiz, como um dia você foi.\n\nO mapa do caminho, pintura por pintura, agora está com quem sabe usá-lo: com você.",
+    "message": "No Pouso de Jaguariaíva, o Joaquim mal recupera o fôlego e já conta tudo. A Dona Firmina manda esconder a carga no mato e deixa os tropeiros de vigia, com as lanternas apagadas.\n\nDe madrugada o Corvo chega com o bando e encontra o terreiro vazio. De repente, um círculo de lanternas se acende em volta. O bando foge pela mata e nunca mais é visto no Caminho de Viamão.\n\nSó um não corre: o moço que tinha pena do Joaquim. \"Ele me deixou ficar com a cuia\", diz o velho. \"Merece uma chance.\" E o moço segue viagem com a tropa, de tropeiro aprendiz, como um dia você foi.\n\nO mapa do caminho, página por página, agora está com quem sabe usá-lo: com você.",
     "rewards": []
   },
   "resgate": {

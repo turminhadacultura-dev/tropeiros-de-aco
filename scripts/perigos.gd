@@ -172,6 +172,38 @@ func _add_snake(p: Vector3) -> void:
 	add_child(root)
 	root.global_position = p
 	root.rotation.y = _rng.randf() * TAU
+	# Modelo do Blender (art/modelos/bichos/jararaca.glb): corpo enrolado e
+	# cabeça ("cabeca") à parte, presa no pescoço, que sobe quando ela chia.
+	var mod := Modelos.criar("bichos/jararaca")
+	if mod != null:
+		var corpo := mod.find_child("corpo", true, false) as Node3D
+		var cabeca := mod.find_child("cabeca", true, false) as Node3D
+		if corpo != null and cabeca != null:
+			root.add_child(mod)
+			var cx := Modelos.transformo(mod, "corpo")
+			var hx := Modelos.transformo(mod, "cabeca")
+			corpo.owner = null
+			cabeca.owner = null
+			(corpo.get_parent() as Node3D).remove_child(corpo)
+			mod.add_child(corpo)
+			corpo.transform = cx
+			var neck := Node3D.new()
+			neck.position = Vector3(0, 0.08, 0)
+			mod.add_child(neck)
+			(cabeca.get_parent() as Node3D).remove_child(cabeca)
+			neck.add_child(cabeca)
+			cabeca.transform = Transform3D(Basis(), Vector3(0, -0.08, 0)) * hx
+			neck.scale = Vector3(1, 0.35, 1)
+			for node: Node in mod.find_children("*", "GeometryInstance3D", true, false):
+				(node as GeometryInstance3D).visibility_range_end = 30.0
+			var snd := AudioStreamPlayer3D.new()
+			snd.stream = _hiss
+			snd.unit_size = 3.0
+			snd.max_distance = 18.0
+			mod.add_child(snd)
+			cobras.append({"n": mod, "neck": neck, "snd": snd, "home": p, "alert": 0.0, "bite_cd": 0.0, "lunge": 0.0, "hiss_cd": 0.0})
+			return
+		mod.free()
 	var b := MeshBuf.new()
 	var base := Color(0.46, 0.36, 0.22)
 	var dark := Color(0.2, 0.14, 0.08)
@@ -253,6 +285,16 @@ func _add_nest(p: Vector3) -> void:
 	add_child(root)
 	root.global_position = p
 	root.rotation.y = _rng.randf() * TAU
+	# Modelo do Blender (art/modelos/bichos/casa_marimbondo.glb): galho seco com
+	# a casa de papel pendurada (a boca fica embaixo, no mesmo lugar do código).
+	var mod := Modelos.criar("bichos/casa_marimbondo")
+	if mod != null:
+		for node: Node in mod.find_children("*", "GeometryInstance3D", true, false):
+			(node as GeometryInstance3D).visibility_range_end = 70.0
+		root.add_child(mod)
+		var nest_pos := root.global_transform * Vector3(0.62, 1.95, 0.07)
+		_marimbondos(root, nest_pos, p)
+		return
 	var b := MeshBuf.new()
 	var wood := Color(0.35, 0.27, 0.19)
 	# Galho seco espetado, com um braço de onde pende a casa de papel.
@@ -274,6 +316,12 @@ func _add_nest(p: Vector3) -> void:
 	mi.visibility_range_end = 70.0
 	root.add_child(mi)
 	var nest_pos := root.global_transform * Vector3(0.62, 2.0, 0.07)
+	_marimbondos(root, nest_pos, p)
+
+
+## Enxame em volta da casa de papel: os marimbondos zanzam e vêm na direção do
+## peito de quem chega perto demais.
+func _marimbondos(root: Node3D, nest_pos: Vector3, p: Vector3) -> void:
 	# Enxame: 28 marimbondos (MultiMesh), poucos em volta da casa quando calmo.
 	var bug := MeshBuf.new()
 	Props.ell(bug, Vector3(0, 0, 0.012), Vector3(0.012, 0.012, 0.022), Color(0.15, 0.12, 0.05))
@@ -375,6 +423,7 @@ func _add_vigia(i: int, site: CampSite) -> void:
 	t.name = "Vigia%d" % (i + 1)
 	t.poncho_override = Color(0.09, 0.08, 0.08)
 	t.hat_override = Color(0.06, 0.05, 0.05)
+	t.modelo_nome = "bando_corvo"
 	add_child(t)
 	t.build(900 + i * 37)
 	t.global_position = pts[0]
@@ -541,6 +590,7 @@ func _add_salteador(cum: float, site: int) -> void:
 	t.name = "Salteador%d" % (vigias.size() + 1)
 	t.poncho_override = Color(0.32, 0.07, 0.06)
 	t.hat_override = Color(0.06, 0.05, 0.05)
+	t.modelo_nome = "bando_corvo"
 	add_child(t)
 	t.build(1300 + vigias.size() * 41)
 	t.global_position = pts[1]
@@ -559,6 +609,16 @@ func _add_onca(home: Vector3) -> void:
 	root.rotation.y = _rng.randf() * TAU
 	var pivot := Node3D.new()
 	root.add_child(pivot)
+	# Modelo do Blender (art/modelos/bichos/onca.glb): corpo, quatro patas
+	# (perna_fd, perna_fe, perna_td, perna_te) e os olhos, à parte.
+	var mod := Modelos.criar("bichos/onca")
+	if mod != null:
+		var o := _onca_de_modelo(mod, pivot, root, home)
+		if not o.is_empty():
+			oncas.append(o)
+			_onca_pose(o, 0.0, 0.0)
+			return
+		mod.free()
 	var gold := Color(0.86, 0.6, 0.22)
 	var cream := Color(0.93, 0.86, 0.7)
 	var dark := Color(0.1, 0.08, 0.06)
@@ -629,7 +689,64 @@ func _add_onca(home: Vector3) -> void:
 	_onca_pose(o, 0.0, 0.0)
 
 
-## Postura: deitada (dormindo de dia), em pé, agachada (espreitando) e passada das patas.
+## Monta a onça com o modelo do Blender: o corpo fica no pivô e cada pata tem o
+## seu pivô no quadril, para o jogo poder mover as patas e agachar o bicho.
+func _onca_de_modelo(mod: Node3D, pivot: Node3D, root: Node3D, home: Vector3) -> Dictionary:
+	var corpo := mod.find_child("corpo", true, false) as Node3D
+	var olhos := mod.find_child("olhos", true, false) as Node3D
+	if corpo == null or olhos == null:
+		return {}
+	# As peças do modelo vêm em coordenadas do modelo: sobe para o pivô.
+	var cx := Modelos.transformo(mod, "corpo")
+	corpo.owner = null
+	(corpo.get_parent() as Node3D).remove_child(corpo)
+	pivot.add_child(corpo)
+	corpo.transform = cx
+	var legs: Array[Node3D] = []
+	# Ordem do código: dianteira direita, dianteira esquerda, traseira direita, traseira esquerda.
+	for nome in ["perna_fd", "perna_fe", "perna_td", "perna_te"]:
+		var peca := mod.find_child(nome, true, false) as Node3D
+		if peca == null:
+			return {}
+		var px := Modelos.transformo(mod, nome)
+		peca.owner = null
+		var box := Modelos.caixa_da_peca(mod, nome)
+		var frente := box.position.z < -0.1
+		var lado := 1.0 if box.position.x > 0.0 else -1.0
+		var quadril := Vector3(lado * 0.15, 0.58, -0.4 if frente else 0.42)
+		var pv := Node3D.new()
+		pv.position = quadril
+		pivot.add_child(pv)
+		(peca.get_parent() as Node3D).remove_child(peca)
+		pv.add_child(peca)
+		peca.transform = Transform3D(Basis(), -quadril) * px
+		legs.append(pv)
+	# Olhos que brilham na luz (de noite dá para vê-los no escuro).
+	var ox := Modelos.transformo(mod, "olhos")
+	olhos.owner = null
+	(olhos.get_parent() as Node3D).remove_child(olhos)
+	pivot.add_child(olhos)
+	olhos.transform = ox
+	var om := olhos as MeshInstance3D
+	if om:
+		om.material_override = _eye_mat
+		om.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for node: Node in pivot.find_children("*", "GeometryInstance3D", true, false):
+		if node != olhos:
+			(node as GeometryInstance3D).visibility_range_end = 120.0
+	var snd := AudioStreamPlayer3D.new()
+	snd.stream = _esturro
+	snd.unit_size = 14.0
+	snd.max_distance = 110.0
+	root.add_child(snd)
+	# O modelo em si já não serve: as peças foram para o pivô.
+	mod.free()
+	return {"n": root, "pivot": pivot, "legs": legs, "eyes": olhos, "snd": snd, "home": home,
+		"state": "dorme", "d": ONCA_STALK, "cd": 0.0, "calm": 0.0, "gaze": 0.0, "phase": 0.0,
+		"off": _rng.randf() * TAU, "goal": home, "goal_t": 0.0, "jump": 0.0, "from": home, "ride_t": 0.0}
+
+
+## Postura: deitada (dormendo de dia), em pé, agachada (espreitando) e passada das patas.
 func _onca_pose(o: Dictionary, moved: float, dt: float) -> void:
 	var pivot: Node3D = o["pivot"]
 	var st: String = o["state"]

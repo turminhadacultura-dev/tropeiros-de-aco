@@ -126,14 +126,11 @@ static func _arc(center: Vector3, r: float, a0: float, a1: float, n: int, y: flo
 # ---------------------------------------------------------------- objetos
 
 static func make(id: String) -> Node3D:
-	# Modelo do Blender (art/modelos/objetos/<id>), se existir. O peixe e o
-	# vaga-lume ficam de fora: a animação deles (challenge.gd) usa as peças
-	# internas feitas aqui (get_child(0) e a luz em get_child(1)).
-	if id not in ["peixe", "vaga_lume"]:
-		var arquivo := "pedras_empilhadas" if id.begins_with("pedra_empilhada") else id
-		var m := Modelos.criar("objetos/" + arquivo)
-		if m != null:
-			return m
+	# Modelo do Blender (art/modelos/objetos/<id>), se existir.
+	var arquivo := "pedras_empilhadas" if id.begins_with("pedra_empilhada") else id
+	var m := Modelos.criar("objetos/" + arquivo)
+	if m != null:
+		return m
 	match id:
 		"sela": return sela()
 		"ferradura": return ferradura()
@@ -218,6 +215,21 @@ static func cuia() -> Node3D:
 
 
 static func lampiao() -> Node3D:
+	# Modelo do Blender (art/modelos/objetos/lampiao): o vidro vem à parte ("Luz"),
+	# e é essa peça que fica acesa.
+	var mod := Modelos.criar("objetos/lampiao")
+	if mod != null:
+		var luz := Modelos.peca(mod, "Luz") as MeshInstance3D
+		if luz:
+			luz.material_override = glow_mat()
+			luz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var light := OmniLight3D.new()
+		light.light_color = Color(1.0, 0.7, 0.35)
+		light.light_energy = 0.8
+		light.omni_range = 3.5
+		light.position = Vector3(0, 0.2, 0)
+		mod.add_child(light)
+		return mod
 	var b := MeshBuf.new()
 	var metal := Color(0.2, 0.17, 0.14)
 	box(b, Vector3(0, 0.03, 0), Vector3(0.1, 0.03, 0.1), metal)
@@ -304,6 +316,15 @@ static func sapo() -> Node3D:
 
 
 static func libelula() -> Node3D:
+	# Modelo do Blender (art/modelos/objetos/libelula): as asas vêm à parte ("Asas"),
+	# e é essa peça que o jogo bate.
+	var mod := Modelos.criar("objetos/libelula")
+	if mod != null:
+		var asas := Modelos.peca(mod, "Asas") as MeshInstance3D
+		if asas:
+			asas.material_override = wing_mat()
+			asas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return mod
 	var b := MeshBuf.new()
 	var blue := Color(0.1, 0.45, 0.85)
 	tube(b, PackedVector3Array([Vector3(0, 0, -0.05), Vector3(0, 0, 0.1), Vector3(0, 0.01, 0.2)]), 0.012, blue, 6)
@@ -324,6 +345,10 @@ static func libelula() -> Node3D:
 
 
 static func peixe() -> Node3D:
+	# Modelo do Blender (art/modelos/objetos/peixe): o peixe que pula no riacho.
+	var mod := Modelos.criar("objetos/peixe")
+	if mod != null:
+		return mod
 	var b := MeshBuf.new()
 	var silver := Color(0.75, 0.6, 0.35)
 	ell(b, Vector3(0, 0, 0), Vector3(0.05, 0.08, 0.2), silver)
@@ -412,6 +437,23 @@ static func marco() -> Node3D:
 
 
 static func vaga_lume() -> Node3D:
+	# Modelo do Blender (art/modelos/objetos/vaga_lume): o brilho vem à parte ("Luz").
+	var mod := Modelos.criar("objetos/vaga_lume")
+	if mod != null:
+		var luz := Modelos.peca(mod, "Luz") as MeshInstance3D
+		if luz:
+			var gm := glow_mat().duplicate() as StandardMaterial3D
+			gm.albedo_color = Color(0.85, 1.0, 0.4)
+			gm.emission = Color(0.7, 1.0, 0.25)
+			gm.emission_energy_multiplier = 6.0
+			luz.material_override = gm
+			luz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var l := OmniLight3D.new()
+		l.light_color = Color(0.7, 1.0, 0.3)
+		l.light_energy = 0.5
+		l.omni_range = 1.6
+		mod.add_child(l)
+		return mod
 	var n := Node3D.new()
 	var b := MeshBuf.new()
 	ell(b, Vector3.ZERO, Vector3(0.04, 0.04, 0.04), Color.WHITE, Basis(), 4, 8)
@@ -445,6 +487,12 @@ static func nuvem() -> Node3D:
 
 ## Estaca com fita vermelha amarrada: marca a entrada da picada na beira da trilha.
 static func fita() -> Node3D:
+	# Modelo do Blender (art/modelos/cenario/fita): estaca com a fita amarrada.
+	# A fita vem à parte ("Fita") para o jogo poder balançá-la.
+	var mod := Modelos.criar("cenario/fita")
+	if mod != null:
+		Modelos.peca(mod, "Fita")
+		return mod
 	var b := MeshBuf.new()
 	var wood := Color(0.38, 0.27, 0.16)
 	tube(b, PackedVector3Array([Vector3(0, -0.2, 0), Vector3(0.02, 1.0, 0), Vector3(0.0, 1.9, 0.02)]), 0.055, wood, 7)
@@ -465,6 +513,26 @@ static func fita() -> Node3D:
 ## Marco de pedra da beira da trilha, com o número gravado dos dois lados
 ## (um marco a cada 100 m: é a régua das pistas do diário).
 static func marco_trilha(n: int) -> Node3D:
+	# Modelo do Blender (art/modelos/cenario/marco_trilha): pedra com as faces
+	# lisas; o número é escrito pelo jogo nas duas faces.
+	var mod := Modelos.criar("cenario/marco_trilha")
+	if mod != null:
+		var box := Modelos.caixa(mod, 0.6)   # a parte de cima, sem a base
+		var frente := box.end.z - 0.02
+		var fundo := box.position.z + 0.02
+		var altura := box.position.y + (box.end.y - box.position.y) * 0.45
+		for side in [1.0, -1.0]:
+			var l := Label3D.new()
+			l.text = str(n)
+			l.font_size = 128
+			l.pixel_size = 0.0035
+			l.modulate = Color(0.12, 0.09, 0.07)
+			l.outline_size = 0
+			l.double_sided = false
+			l.position = Vector3(0, altura, frente if side > 0.0 else fundo)
+			l.rotation.y = 0.0 if side > 0.0 else PI
+			mod.add_child(l)
+		return mod
 	var b := MeshBuf.new()
 	var stone := Color(0.86, 0.84, 0.78)
 	box(b, Vector3(0, 0.7, 0), Vector3(0.24, 0.8, 0.15), stone)
@@ -490,6 +558,15 @@ static func marco_trilha(n: int) -> Node3D:
 const MARCA_RANGE := 22.0
 
 static func marca_facao(seed_value: int) -> Node3D:
+	# Modelo do Blender (art/modelos/cenario/marca_facao): mourão com o X talhado.
+	var mod := Modelos.criar("cenario/marca_facao")
+	if mod != null:
+		for node: Node in mod.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			mi.visibility_range_end = MARCA_RANGE
+			mi.visibility_range_end_margin = 4.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		return mod
 	var b := MeshBuf.new()
 	var bark := Color(0.32, 0.23, 0.15)
 	var cut := Color(0.86, 0.74, 0.52)
@@ -511,6 +588,12 @@ static func marca_facao(seed_value: int) -> Node3D:
 ## Bilhete do Corvo: um mourão com um papel pregado por uma faca. O papel é um
 ## nó à parte ("Papel"), que some quando o jogador arranca o bilhete.
 static func bilhete_faca(seed_value: int) -> Node3D:
+	# Modelo do Blender (art/modelos/cenario/bilhete_faca): mourão, faca e papel.
+	# O papel vem à parte ("Papel"), porque some quando o jogador arranca o bilhete.
+	var mod := Modelos.criar("cenario/bilhete_faca")
+	if mod != null:
+		Modelos.peca(mod, "Papel")
+		return mod
 	var b := MeshBuf.new()
 	var bark := Color(0.27, 0.19, 0.12)
 	var lean := Basis(Vector3.UP, sin(seed_value * 2.3) * 0.0)
@@ -534,3 +617,17 @@ static func caixote() -> Node3D:
 	var b := MeshBuf.new()
 	box(b, Vector3(0, 0.2, 0), Vector3(0.3, 0.2, 0.22), Color(0.45, 0.33, 0.2))
 	return _node(b)
+
+
+## A primeira malha de um objeto: serve tanto para a peça feita por código
+## (uma malha só) quanto para o modelo do Blender (várias peças).
+static func malha(n: Node) -> MeshInstance3D:
+	var ms := n.find_children("*", "MeshInstance3D", true, false)
+	return ms[0] as MeshInstance3D if ms.size() > 0 else null
+
+
+## A luz de um objeto (o vaga-lume): com o modelo do Blender ela vem dentro do
+## modelo, então não dá para contar os filhos pela ordem.
+static func luz(n: Node) -> OmniLight3D:
+	var ls := n.find_children("*", "OmniLight3D", true, false)
+	return ls[0] as OmniLight3D if ls.size() > 0 else null

@@ -111,12 +111,30 @@ func setup(i: int, d: Dictionary, tex: Texture2D, shared: Dictionary) -> void:
 		crate2.material = wood
 		_add_mesh(crate2, Transform3D(Basis(Vector3.UP, -0.3), Vector3(2.5, 0.7, 2.25)))
 
-	# --- Cavalete com a obra
-	_painting_root = Node3D.new()
-	_painting_root.position = Vector3(2.6, 0.0, -3.0)
-	_painting_root.rotation.y = deg_to_rad(-20.0)
-	add_child(_painting_root)
-	_build_easel(wood, cloth_mat, body)
+	# Sem cavalete (pedido do usuário, 04/12/2026): o jogo é só achar as pistas. O ponto de
+	# "montar as memórias no último" é o fogo.
+	painting_global = global_transform * Vector3(0, 0.8, 0)
+
+	# --- Caldeirão pendurado numa trave, ao lado do fogo
+	var cal := Modelos.criar("cenario/trempe_caldeirao")
+	if cal:
+		cal.position = Vector3(1.8, 0.0, 0.9)
+		cal.rotation.y = -0.6
+		add_child(cal)
+
+	# --- Bandeira do bando do Corvo (a pano rasgado com o corvo pintado)
+	var flag := Modelos.criar("cenario/bandeira_corvo")
+	if flag:
+		flag.position = Vector3(-1.2, 0.0, -4.2)
+		flag.rotation.y = 0.25
+		add_child(flag)
+
+	# --- Rede esticada entre dois paus, com cobertor
+	var rede := Modelos.criar("cenario/toca_rede")
+	if rede:
+		rede.position = Vector3(2.6, 0.0, -1.2)
+		rede.rotation.y = -0.35
+		add_child(rede)
 
 	# --- Placa (opcional)
 	if d.has("placa"):
@@ -267,17 +285,24 @@ func _build_easel(wood: Material, cloth_mat: Material, body: StaticBody3D) -> vo
 
 
 func _signpost(text: String, wood: Material, pos: Vector3) -> void:
-	var post := MeshBuf.new()
-	post.box(Vector3(0, 0.9, 0), Vector3(0.06, 0.9, 0.06), Basis())
-	post.box(Vector3(0, 1.55, 0), Vector3(0.65, 0.25, 0.04), Basis())
-	var mi := _add_mesh(post.to_mesh(wood), Transform3D(Basis(), pos))
+	# Modelo do Blender (art/modelos/cenario/poste_sinal): poste com tábua lisa
+	# na frente; o nome do pouso é escrito pelo jogo na tábua.
+	var mi: Node3D = Modelos.criar("cenario/poste_sinal")
+	if mi != null:
+		mi.position = pos
+		add_child(mi)
+	else:
+		var post := MeshBuf.new()
+		post.box(Vector3(0, 0.9, 0), Vector3(0.06, 0.9, 0.06), Basis())
+		post.box(Vector3(0, 1.55, 0), Vector3(0.65, 0.25, 0.04), Basis())
+		mi = _add_mesh(post.to_mesh(wood), Transform3D(Basis(), pos))
 	var label := Label3D.new()
 	label.text = text
 	label.font_size = 52
 	label.outline_size = 0
 	label.modulate = Color(0.12, 0.07, 0.03)
 	label.pixel_size = 0.0045
-	label.position = Vector3(0, 1.55, -0.05)
+	label.position = Vector3(0, 1.55, -0.06)
 	label.rotation.y = PI
 	label.double_sided = false
 	mi.add_child(label)

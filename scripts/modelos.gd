@@ -59,3 +59,90 @@ static func criar(nome: String, colisao: bool = false) -> Node3D:
 	n.rotation.y = PI
 	root.add_child(n)
 	return root
+
+
+## Traz uma peça do modelo (o objeto com esse nome no Blender) para a raiz,
+## para o jogo poder mexer nela: a fita que balança, o papel que some quando o
+## jogador arranca o bilhete, a luz do lampião, as asas da libélula.
+static func peca(raiz: Node3D, nome: String) -> Node3D:
+	if raiz == null:
+		return null
+	var alvo := raiz.find_child(nome, true, false) as Node3D
+	if alvo == null:
+		return null
+	# A transformação da peça em relação à raiz, antes de trocar de pai.
+	var xf := Transform3D()
+	var n: Node = alvo
+	while n != null and n != raiz:
+		xf = (n as Node3D).transform * xf
+		n = n.get_parent()
+	alvo.owner = null
+	var pai := alvo.get_parent()
+	pai.remove_child(alvo)
+	raiz.add_child(alvo)
+	alvo.transform = xf
+	return alvo
+
+
+## A transformação de uma peça do modelo em relação à raiz.
+static func transformo(raiz: Node3D, nome: String) -> Transform3D:
+	var alvo := raiz.find_child(nome, true, false)
+	if alvo == null:
+		return Transform3D()
+	var xf := Transform3D()
+	var n: Node = alvo
+	while n != null and n != raiz:
+		xf = (n as Node3D).transform * xf
+		n = n.get_parent()
+	return xf
+
+
+## A caixa de uma peça do modelo (em coordenadas da raiz).
+static func caixa_da_peca(raiz: Node3D, nome: String) -> AABB:
+	var alvo := raiz.find_child(nome, true, false)
+	if alvo == null:
+		return AABB()
+	var box := AABB()
+	var achou := false
+	for node: Node in alvo.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var xf := Transform3D()
+		var n: Node = mi
+		while n != null and n != raiz:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		var aabb := mi.get_aabb()
+		for i in 8:
+			var c := xf * aabb.get_endpoint(i)
+			if not achou:
+				box = AABB(c, Vector3.ZERO)
+				achou = true
+			else:
+				box = box.expand(c)
+	return box
+
+
+## A caixa que envolve o modelo, em coordenadas da raiz. Serve para o jogo
+## descobrir o tamanho da peça (onde está a frente, a altura do texto) sem
+## precisar saber nada do Blender.
+static func caixa(raiz: Node3D, y_min := -1.0e9) -> AABB:
+	var box := AABB()
+	var achou := false
+	for node: Node in raiz.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var xf := Transform3D()
+		var n: Node = mi
+		while n != null and n != raiz:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		var aabb := mi.get_aabb()
+		for i in 8:
+			var c := xf * aabb.get_endpoint(i)
+			if c.y < y_min:
+				continue
+			if not achou:
+				box = AABB(c, Vector3.ZERO)
+				achou = true
+			else:
+				box = box.expand(c)
+	return box

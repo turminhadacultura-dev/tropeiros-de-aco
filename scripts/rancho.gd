@@ -30,6 +30,9 @@ func build(p_nome: String, seed_value: int) -> void:
 	mi.mesh = b.to_mesh(Props.vc_mat())
 	add_child(mi)
 	_placa(Vector3(5.5, 0, -10.5))
+	_cerca(Vector3(-8.0, 0, 11.0), 0.35)
+	_bandeirolas(Vector3(6.5, 0, 6.0))
+	_rede(Vector3(-4.5, 0, 6.5), 0.3)
 	# Luz da porta (lamparina lá dentro), só aparece à noite e de perto.
 	var lamp := OmniLight3D.new()
 	lamp.name = "Lamparina"
@@ -154,6 +157,36 @@ func _palanque(b: MeshBuf, c: Vector3) -> void:
 		_box(b, c + Vector3(0, 0.6, dz), Vector3(0.1, 0.7, 0.1), MADEIRA, Basis(), true)
 	_box(b, c + Vector3(0, 1.1, 0), Vector3(0.06, 0.06, 2.35), MADEIRA)
 	_box(b, c + Vector3(0.6, 0.2, 0.8), Vector3(0.35, 0.2, 0.35), Color(0.3, 0.3, 0.28))
+
+
+## Cerca de mourões tortos e varas: fecha o fundo do terreiro.
+func _cerca(pos: Vector3, yaw: float) -> void:
+	var m := Modelos.criar("cenario/cerca")
+	if m == null:
+		return
+	m.position = pos
+	m.rotation.y = yaw
+	add_child(m)
+
+
+## Cordão de bandeirolas vermelhas entre dois mourões: a festa do pouso.
+func _bandeirolas(pos: Vector3) -> void:
+	var m := Modelos.criar("cenario/bandeirolas")
+	if m == null:
+		return
+	m.position = pos
+	m.rotation.y = 0.0
+	add_child(m)
+
+
+## Rede esticada entre dois paus, com cobertor: onde o tropeiro dorme.
+func _rede(pos: Vector3, yaw: float) -> void:
+	var m := Modelos.criar("cenario/toca_rede")
+	if m == null:
+		return
+	m.position = pos
+	m.rotation.y = yaw
+	add_child(m)
 
 
 func _placa(pos: Vector3) -> void:

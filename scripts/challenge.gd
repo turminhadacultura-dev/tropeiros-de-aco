@@ -614,10 +614,14 @@ func _process(delta: float) -> void:
 				if u <= 1.0:
 					n.global_position = base + Vector3(0.0, sin(PI * u) * 0.9, (u - 0.5) * 0.9)
 					n.rotation.x = lerpf(-0.9, 0.9, u)
-					(n.get_child(0) as MeshInstance3D).visible = true
+					var pm := Props.malha(n)
+					if pm:
+						pm.visible = true
 				else:
 					n.global_position = base + Vector3(0, -0.4, 0)
-					(n.get_child(0) as MeshInstance3D).visible = false
+					var pf := Props.malha(n)
+					if pf:
+						pf.visible = false
 			"sway":
 				n.rotation.z = sin(_t * 1.7 + ph) * 0.09 + sin(_t * 3.3) * 0.04
 				n.rotation.x = sin(_t * 1.3 + ph) * 0.06
@@ -627,6 +631,6 @@ func _process(delta: float) -> void:
 			"firefly":
 				var w := _t * 0.35 + ph
 				n.global_position = base + Vector3(sin(w) * 1.2, sin(w * 1.7) * 0.4, cos(w * 0.8) * 1.2)
-				var l := n.get_child(1) as OmniLight3D
+				var l := Props.luz(n)
 				if l:
 					l.light_energy = 0.3 + 0.5 * maxf(sin(_t * 2.5 + ph * 3.0), 0.0)
