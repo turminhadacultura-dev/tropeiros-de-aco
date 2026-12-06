@@ -35,7 +35,7 @@ const FALAS := [
 	"O Pouso do Iapó fica mais adiante, vivente.",
 	"Cuidado no vau, que a água sobe ligeiro.",
 	"Essa madrinha conhece o caminho melhor do que eu.",
-	"Já achou as histórias que deixaram nos pousos?",
+	"Procurando o velho Joaquim? Você e mais um monte de gente.",
 	"Daqui até Sorocaba é chão que não acaba mais.",
 	"Arreda um pouquinho, que a tropa vai passar!",
 	"Fogo aceso no pouso é sinal de gente boa por perto.",
@@ -47,6 +47,8 @@ var hour := 17.0
 var night := 0.0
 var label := ""
 var base_speed := 1.15
+## Boatos sobre o Joaquim (dados pelo jogo; às vezes trazem parte da pista).
+var rumor: Callable
 
 var members: Array[Dictionary] = []
 var tropeiros: Array[Tropeiro] = []
@@ -390,6 +392,8 @@ func _fala(k: int) -> String:
 		return FALAS_POUSO[_rng.randi() % FALAS_POUSO.size()]
 	if blocked:
 		return "Arreda um pouquinho, que a tropa vai passar!"
+	if rumor.is_valid() and _rng.randf() < 0.45:
+		return str(rumor.call())
 	return FALAS[_rng.randi() % FALAS.size()]
 
 

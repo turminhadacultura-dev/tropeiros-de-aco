@@ -1,11 +1,12 @@
 # Caminho das Tropas
 
 Exploração 3D em primeira pessoa por uma floresta de araucárias nos Campos Gerais.
-O jogador segue a antiga trilha dos tropeiros por um vale comprido, procura os dez
-acampamentos escondidos na mata e, em cada um, ouve um capítulo da história, cumpre
-um desafio, ganha uma medalha e descobre uma ilustração da Turminha da Cultura.
-No fim, monta as memórias da viagem e recebe o certificado de **Tropeiro Mirim dos
-Campos Gerais**. Pensado para crianças de 5 a 8 anos.
+Campos Gerais, 1871. O velho tropeiro **Joaquim** sumiu na trilha, perseguido pelo
+bando do **Corvo**, e escondeu as páginas do seu diário e as pinturas da viagem nos dez
+pousos escondidos na mata. O jogador começa com uma carta dele e segue as pistas: cada
+página diz onde está o próximo pouso. Em cada pouso cumpre um desafio, descobre a pintura
+(ilustração da Turminha da Cultura) e recupera uma página. No fim, monta a rota do Joaquim
+no Pouso do Iapó. Pensado para jovens e adolescentes (12+).
 
 Feito em **Godot 4.7** (GDScript + shaders). Quase tudo é gerado por código: relevo,
 árvores, grama, céu e sons.
@@ -23,7 +24,7 @@ Feito em **Godot 4.7** (GDScript + shaders). Quase tudo é gerado por código: r
 | E | pegar, olhar, escutar, descobrir a obra, descansar junto ao fogo |
 | F | lanterna |
 | R | assobiar para a mula vir (depois do 3º acampamento) |
-| Tab ou J | caderno de viagem |
+| Tab ou J | diário: pinturas, conquistas e a pista atual |
 | Esc | pausa (sensibilidade, volume, sair) |
 
 O progresso é salvo sozinho a cada descoberta e a cada 30 s. A narração em voz alta
@@ -44,32 +45,41 @@ Antes disso, **R** só avisa que ainda não há mula.
 
 ## Encontrando os acampamentos
 
-Os acampamentos ficam escondidos na mata, a 20–40 m da trilha. As pistas são:
+Os acampamentos ficam escondidos na mata, a 20–40 m da trilha. O jogo não aponta o
+caminho: quem acha o pouso é o jogador, lendo a pista.
 
-- **fumaça**: cada acampamento solta uma coluna de fumaça que sobe acima das araucárias;
-- **fita vermelha**: uma estaca com fita na beira da trilha marca a entrada;
-- **picada**: da fita sai um caminho estreito e meio apagado, com uma curva, até o acampamento;
-- **bússola**: o losango só aparece a menos de ~110 m e treme; fica certeiro bem perto;
-- **aviso**: quem passa direto por um acampamento recebe uma dica para voltar.
+- **carta e páginas do diário**: a carta (no começo) dá a pista do 1º pouso; a página
+  achada com a pintura de cada pouso dá a pista do seguinte. A pista é calculada a partir
+  do mundo (`_clue_long` em `scripts/main.gd`): trecho entre dois marcos, lado da trilha
+  (nascente/leste ou poente/oeste), antes ou depois do vau, e quantos passos de picada;
+- **painel no canto da tela** e **diário [Tab]**: mostram a pista atual;
+- **marcos de pedra**: numerados, a cada 100 m de trilha, do lado direito de quem vai para o norte;
+- **fita vermelha**: marca a entrada da picada. Mas há **14 fitas falsas** do Corvo, iguais,
+  sem picada, nunca no mesmo trecho e lado de uma verdadeira. Só a pista decide;
+- **picada**: da fita sai um caminho estreito e meio apagado, com uma curva, até o pouso;
+- **bússola**: só mostra o rumo (N, L, S, O), sem marcar o pouso;
+- **fumaça alta**: só sobe dos pousos já encontrados (serve de referência na volta);
+- **boatos**: os tropeiros das tropas às vezes contam um pedaço da pista (o lado ou o marco).
 
 ## A história e os desafios
 
-A história fica em `data/historia.json` (vinda do arquivo *Criei o Caminho das Tropas*).
-Cada acampamento tem narração, desafio, texto de conclusão e recompensa (medalha e página
-educativa). O acampamento *n* da história usa a obra *n* de `data/obras.json`.
+A história fica em `data/historia.json`: a `carta` do começo, um capítulo por pouso
+(narração, desafio, texto de conclusão, conquista, página educativa e a página do
+`diario` do Joaquim) e o final (`final_completion`). No texto da carta e das páginas,
+`{pista}` é trocado pela pista do pouso seguinte. O pouso *n* usa a obra *n* de `data/obras.json`.
 
-| # | Acampamento | Desafio | Como funciona no jogo |
+| # | Pouso | Desafio | Como funciona no jogo |
 |---|---|---|---|
-| 1 | A Partida | Preparando a Viagem | achar sela, ferradura e saco de mantimentos |
-| 2 | Terra Vermelha | Seguindo Pegadas | 5 pegadas de bota na trilha, perto da entrada do acampamento |
-| 3 | O Riacho | Amigos da Água | sapo na margem, libélula e peixe pulando no riacho |
-| 4 | As Araucárias | Caça aos Pinhões | 5 pinhões em volta do acampamento |
-| 5 | O Entardecer | Observador do Céu | olhar fixo para uma nuvem, o Sol e a araucária gigante |
-| 6 | A Fogueira | Objetos da Fogueira | achar cuia, lampião e panela |
-| 7 | Continuando a Jornada | Escutando a Floresta | seguir o som do vento, do grilo e da gralha-azul |
-| 8 | Estamos Chegando | Seguindo os Sinais | 2 pilhas de pedras e um marco antigo |
-| 9 | A Noite Chegou | Explorando o Céu Noturno | olhar a Lua e o Cruzeiro do Sul (ao sul) e pegar 5 vaga-lumes |
-| 10 | Pouso do Iapó | Montando as Memórias | pôr as 10 imagens na ordem da viagem |
+| 1 | A Partida | Rastro do Saque | achar sela, ferradura e saco de mantimentos |
+| 2 | Terra Vermelha | Rastro de Bota | 5 pegadas de bota na trilha, perto da entrada do pouso |
+| 3 | O Riacho | Água Boa | sapo na margem, libélula e peixe pulando no riacho |
+| 4 | As Araucárias | Comida da Mata | 5 pinhões em volta do pouso |
+| 5 | O Entardecer | Ler o Céu | olhar fixo para uma nuvem, o Sol e a araucária gigante |
+| 6 | A Fogueira | Objetos Esquecidos | achar cuia, lampião e panela |
+| 7 | Mata Fechada | Ouvido de Tropeiro | seguir o som do vento, do grilo e da gralha-azul |
+| 8 | Sinais de Pedra | Sinais de Pedra | 2 pilhas de pedras e um marco antigo |
+| 9 | A Noite Chegou | O Céu do Sul | olhar a Lua e o Cruzeiro do Sul (ao sul) e pegar 5 vaga-lumes |
+| 10 | Pouso do Iapó | A Rota do Joaquim | pôr as 10 pinturas na ordem da viagem |
 
 Os objetos brilham em dourado enquanto não são achados. Se o desafio precisa da noite
 (ou do Sol) e não é a hora certa, dá para **descansar junto ao fogo** e passar o tempo.
@@ -144,6 +154,10 @@ godot_console --path . -- --shot=C:/temp/picada.png --picada=1       # da fita, 
 godot_console --path . -- --shot=C:/temp/mula.png --trail=0.3 --mula     # a mula parada à frente
 godot_console --path . -- --shot=C:/temp/pouso.png --hour=21 --pouso=0  # tropa 0 acampada (--frac, --cx, --cz)
 godot_console --path . -- --shot=C:/temp/montado.png --trail=0.3 --montado --walk=150   # montado, andando
+godot_console --path . -- --shot=C:/temp/carta.png --carta              # carta do Joaquim (1ª pista)
+godot_console --path . -- --shot=C:/temp/pagina.png --page=3            # página do diário do pouso 4
+godot_console --path . -- --shot=C:/temp/marco.png --marco=14 --hour=10 # marco de pedra 14, visto da trilha
+godot_console --path . -- --shot=C:/temp/pista.png --pista=4 --trail=0.42  # painel com a pista do pouso 5
 ```
 
 Para exportar um `.exe`: no editor, Projeto → Exportar → Windows. Em *Recursos*, inclua

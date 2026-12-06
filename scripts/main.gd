@@ -54,17 +54,32 @@ var _voice := true
 var _tts_voice := ""
 var _sparkle_hint_shown := false
 var _fitas: Array[Node3D] = []
-var _missed_hint: Array[bool] = []
-var _trail_k := 0
-var _trail_timer := 0.0
-var _clue_hint_shown := false
 var montaria: Montaria
 var _npc_sounds := {}
 var _reward_index := -1
 ## Acampamento cujo desafio libera a mula (o 3º).
 const MULE_CAMP := 2
-## Distância em que a bússola começa a "sentir" o próximo acampamento.
-const SENSE_DIST := 110.0
+
+## Pistas do diário: marcos de pedra a cada MARCO_STEP metros de trilha,
+## fitas verdadeiras (entrada da picada) e fitas falsas do bando do Corvo.
+const MARCO_STEP := 100.0
+const DECOYS := 14
+var marcos: Array[Node3D] = []
+var decoys: Array[Vector3] = []
+var _gate_cum: Array[float] = []
+var _stream_cum := -1.0
+## Qual painel de papel está aberto: "carta", "camp" (chegada) ou "page" (diário).
+var _story_kind := ""
+## Página do diário que aparece quando o visualizador da obra fecha.
+var _pending_page := -1
+const RUMORES := [
+	"Faz uma semana que ninguém vê o velho Joaquim.",
+	"Dizem que o Joaquim leva um mapa que vale mais que ouro.",
+	"Viu um homem de poncho preto? Se vir, não pare pra prosear.",
+	"Fita vermelha na beira da trilha era sinal de pouso. Agora já não sei.",
+	"O Joaquim mede o caminho pelos marcos de pedra. Velho teimoso.",
+	"O bando do Corvo anda perguntando por um diário. Diário de quê?",
+]
 
 
 func _ready() -> void:
@@ -132,11 +147,13 @@ func _generate() -> void:
 	_build_sites()
 	_build_start_sign()
 	_build_challenges()
+	_build_clues()
 	await _step("Arreando as tropas...")
 	_build_caravans()
 	ambience = Ambience.new()
 	add_child(ambience)
 	var has_save := _load_progress()
+	_update_plumes()
 	print("Mundo gerado em %d ms" % (Time.get_ticks_msec() - t0))
 
 	if _args.has("shot"):
@@ -144,6 +161,9 @@ func _generate() -> void:
 		return
 	if _args.has("selftest"):
 		await _run_selftest()
+		return
+	if _args.has("bench"):
+		await _run_bench()
 		return
 	state = State.TITLE
 	ui.show_title(has_save)
@@ -532,6 +552,7 @@ func _build_caravans() -> void:
 		add_child(c)
 		c.setup(world, player, t["comp"], float(t["ini"]), float(t["dir"]), 40 + i * 13, sounds)
 		c.set_fire(fire_res, crackle)
+		c.rumor = _rumor
 		caravans.append(c)
 
 
@@ -586,22 +607,209 @@ func _build_challenges() -> void:
 		ch.build(world, sites[i], day, i, _challenge_spec(i), ctx)
 		ch.found.connect(_on_target_found)
 		challenges.append(ch)
-		_missed_hint.append(false)
-		# Fita vermelha na beira da trilha, onde começa a picada.
-		var fita := Props.fita()
-		add_child(fita)
-		var g := world.site_gate[i]
-		fita.global_position = g
-		var into := sites[i].global_position - g
-		into.y = 0.0
-		fita.rotation.y = atan2(into.x, into.z)
-		_fitas.append(fita)
 	day.sky_mat.set_shader_parameter("cross_dir", Challenge.CROSS_DIR.normalized())
 	_sfx = AudioStreamPlayer.new()
 	_sfx.volume_db = -4.0
 	add_child(_sfx)
 	_chime = Ambience.make_chime()
 	_fanfare = Ambience.make_fanfare()
+
+
+# ================================================================ pistas
+
+## Índice do ponto da trilha a `cum` metros do começo.
+func _trail_index_at(cum: float) -> int:
+	var lo := 0
+	var hi := world.trail_cum.size() - 1
+	while lo < hi:
+		var mid := (lo + hi) / 2
+		if world.trail_cum[mid] < cum:
+			lo = mid + 1
+		else:
+			hi = mid
+	return lo
+
+
+func _place_fita(pos: Vector3, into: Vector3) -> Node3D:
+	var fita := Props.fita()
+	add_child(fita)
+	fita.global_position = pos
+	into.y = 0.0
+	fita.rotation.y = atan2(into.x, into.z)
+	_fitas.append(fita)
+	return fita
+
+
+## Lado da trilha (+1 = leste/nascente, -1 = oeste/poente) de um ponto fora dela.
+func _side_of(p: Vector3, trail_pt: Vector3) -> int:
+	return 1 if p.x > trail_pt.x else -1
+
+
+## Trecho entre marcos onde fica a fita do acampamento i, e de que lado.
+func _gate_key(i: int) -> Vector2i:
+	return Vector2i(int(_gate_cum[i] / MARCO_STEP), _side_of(sites[i].global_position, world.site_access[i]))
+
+
+func _build_clues() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SEED + 77
+	var best_d := INF
+	for k in world.trail.size():
+		var dd := absf(world.trail[k].z - world.stream_z)
+		if dd < best_d:
+			best_d = dd
+			_stream_cum = world.trail_cum[k]
+	# Fitas verdadeiras, na entrada de cada picada.
+	var real_keys: Array[Vector2i] = []
+	for i in sites.size():
+		var g := world.site_gate[i]
+		_gate_cum.append(world.trail_cum[world.nearest_trail_index(g)])
+		_place_fita(g, sites[i].global_position - g)
+		real_keys.append(_gate_key(i))
+	# Marcos de pedra numerados, do lado direito de quem segue viagem.
+	var n := 1
+	while n * MARCO_STEP < world.trail_length() - 20.0:
+		var k := _trail_index_at(n * MARCO_STEP)
+		var placed := false
+		for shift in [0, 3, -3, 6, -6, 10, -10]:
+			var kk := clampi(k + int(shift), 0, world.trail.size() - 1)
+			var dir := world.trail_direction(kk)
+			var pos := world.trail[kk] + Vector3(-dir.z, 0.0, dir.x) * 4.2
+			pos.y = world.height_at(pos.x, pos.z)
+			var near_gate := false
+			for g in world.site_gate:
+				if Vector2(g.x - pos.x, g.z - pos.z).length() < 4.0:
+					near_gate = true
+			if pos.y < world.water_level + 0.15 or near_gate:
+				continue
+			var m := Props.marco_trilha(n)
+			m.name = "Marco%02d" % n
+			add_child(m)
+			m.global_position = pos
+			m.rotation.y = atan2(-dir.x, -dir.z)
+			marcos.append(m)
+			placed = true
+			break
+		if not placed:
+			push_warning("marco %d sem lugar seco" % n)
+		n += 1
+	# Fitas falsas do Corvo: iguais às verdadeiras, mas sem picada. Nunca no
+	# mesmo trecho e lado de uma fita verdadeira, para a pista do diário decidir.
+	var tries := 0
+	var decoy_cum: Array[float] = []
+	while decoys.size() < DECOYS and tries < 400:
+		tries += 1
+		var cum := rng.randf_range(60.0, world.trail_length() - 60.0)
+		var side := 1 if rng.randf() < 0.5 else -1
+		var key := Vector2i(int(cum / MARCO_STEP), side)
+		if key in real_keys:
+			continue
+		var ok := true
+		for gc in _gate_cum:
+			if absf(gc - cum) < 45.0:
+				ok = false
+		for dc in decoy_cum:
+			if absf(dc - cum) < 60.0:
+				ok = false
+		if not ok:
+			continue
+		var k := _trail_index_at(cum)
+		var tp := world.trail[k]
+		var dir := world.trail_direction(k)
+		var east := Vector3(-dir.z, 0.0, dir.x)
+		if east.x < 0.0:
+			east = -east
+		var pos := tp + east * 3.4 * side
+		pos.y = world.height_at(pos.x, pos.z)
+		if pos.y < world.water_level + 0.15:
+			continue
+		_place_fita(pos, east * side)
+		decoys.append(pos)
+		decoy_cum.append(cum)
+
+
+## O acampamento i já tem pista: o 1º pela carta, os outros pela página anterior.
+func _clue_known(i: int) -> bool:
+	if i == 0:
+		return bool(_get_flag("carta_lida"))
+	return stage[i - 1] >= 3
+
+
+## Próximo acampamento ainda não visitado cuja pista o jogador já tem.
+func _next_clue() -> int:
+	for i in sites.size():
+		if stage[i] == 0 and _clue_known(i):
+			return i
+	return -1
+
+
+func _path_len(i: int) -> float:
+	var path := world.site_path[i]
+	var total := 0.0
+	for k in range(1, path.size()):
+		total += path[k].distance_to(path[k - 1])
+	return total + 6.0
+
+
+func _clue_parts(i: int) -> Dictionary:
+	var key := _gate_key(i)
+	var a := key.x
+	var trecho := "entre o começo da trilha e o marco 1"
+	if a >= marcos.size():
+		trecho = "depois do marco %d" % a
+	elif a > 0:
+		trecho = "entre o marco %d e o marco %d" % [a, a + 1]
+	var vau := ""
+	if _stream_cum > 0.0:
+		vau = "antes do vau do riacho" if _gate_cum[i] < _stream_cum else "depois do vau do riacho"
+	return {
+		"a": a, "trecho": trecho, "vau": vau,
+		"lado": "nascente (leste)" if key.y > 0 else "poente (oeste)",
+		"lado_curto": "leste (L)" if key.y > 0 else "oeste (O)",
+		"lado_prosa": "nascente" if key.y > 0 else "poente",
+		"passos": maxi(int(round(_path_len(i) / 0.75 / 5.0)) * 5, 20),
+	}
+
+
+## A pista por extenso, como o Joaquim escreveria.
+func _clue_long(i: int) -> String:
+	if i < 0 or i >= sites.size():
+		return ""
+	var p := _clue_parts(i)
+	var onde := str(p["trecho"])
+	if str(p["vau"]) != "":
+		onde += ", " + str(p["vau"])
+	return "O próximo pouso fica %s, do lado do %s. Amarrei uma fita vermelha na beira da trilha; dali são uns %d passos de picada, mata adentro." % [onde, p["lado"], p["passos"]]
+
+
+## A pista resumida para o painel do HUD.
+func _clue_lines(i: int) -> Array[String]:
+	var p := _clue_parts(i)
+	var t := str(p["trecho"])
+	var lines: Array[String] = [t.substr(0, 1).to_upper() + t.substr(1), "Lado %s da trilha" % p["lado_curto"]]
+	if str(p["vau"]) != "":
+		lines.append(str(p["vau"]).substr(0, 1).to_upper() + str(p["vau"]).substr(1))
+	lines.append("Fita vermelha, %d passos de picada" % p["passos"])
+	return lines
+
+
+## A fumaça alta só sobe dos pousos que o jogador já encontrou.
+func _update_plumes() -> void:
+	for i in sites.size():
+		var c := sites[i].get_node_or_null("Coluna") as GPUParticles3D
+		if c:
+			c.emitting = stage[i] >= 1
+
+
+## O que os tropeiros contam: às vezes um pedaço verdadeiro da próxima pista.
+func _rumor() -> String:
+	var k := _next_clue()
+	if k >= 0 and randf() < 0.5:
+		var p := _clue_parts(k)
+		if randf() < 0.5:
+			return "Vi um velho entrar na mata do lado do %s, dias atrás." % p["lado_prosa"]
+		return "Ouvi um assobio no mato, lá pelo marco %d." % clampi(int(p["a"]) + 1, 1, maxi(marcos.size(), 1))
+	return RUMORES[randi() % RUMORES.size()]
 
 
 # ================================================================ história
@@ -615,7 +823,7 @@ func _setup_voice() -> void:
 
 
 func _say(text: String) -> void:
-	if not _voice or _tts_voice == "" or _args.has("shot") or _args.has("selftest"):
+	if not _voice or _tts_voice == "" or _args.has("shot") or _args.has("selftest") or _args.has("notts"):
 		return
 	DisplayServer.tts_stop()
 	DisplayServer.tts_speak(text, _tts_voice, 80)
@@ -635,20 +843,52 @@ func _arrive(i: int) -> void:
 	stage[i] = 1
 	_current = i
 	challenges[i].activate()
+	_update_plumes()
 	_save_progress()
 	var c := _camp(i)
 	var ch := _challenge_spec(i)
-	ui.show_story("Acampamento %d de %d" % [i + 1, sites.size()], str(c.get("title", "")), str(c.get("narration", "")),
-		str(ch.get("title", "")), str(ch.get("instruction", "")))
+	ui.show_story("Pouso %d de %d" % [i + 1, sites.size()], str(c.get("title", "")), str(c.get("narration", "")),
+		"Desafio: " + str(ch.get("title", "")), str(ch.get("instruction", "")), "Vamos lá   [E]")
+	_story_kind = "camp"
 	_set_state(State.NARRATION)
 	_say(str(c.get("narration", "")) + " " + str(ch.get("instruction", "")))
+
+
+## A carta do Joaquim, no começo de um jogo novo: traz a pista do 1º pouso.
+func _show_letter() -> void:
+	var carta := historia.get("carta", {}) as Dictionary
+	var text := str(carta.get("texto", "{pista}")).replace("{pista}", _clue_long(0))
+	ui.show_story("Carta", str(carta.get("titulo", "Uma carta")), text, "", "", "Pegar a trilha   [E]")
+	_story_kind = "carta"
+	_set_state(State.NARRATION)
+	_say(text)
+
+
+## Página do diário achada com a obra do pouso i: conta a história e
+## traz a pista do pouso seguinte.
+func _show_page(i: int) -> void:
+	var d := _camp(i).get("diario", {}) as Dictionary
+	var text := str(d.get("texto", "{pista}")).replace("{pista}", _clue_long(i + 1))
+	ui.show_story("Página %d do diário" % (i + 1), str(d.get("titulo", "Diário de Joaquim")), text, "", "", "Guardar a página   [E]")
+	_story_kind = "page"
+	_set_state(State.NARRATION)
+	_say(text)
 
 
 func _close_story() -> void:
 	if state != State.NARRATION:
 		return
 	_stop_voice()
+	var kind := _story_kind
+	_story_kind = ""
 	_set_state(State.PLAYING)
+	if kind == "carta":
+		_set_flag("carta_lida", true)
+		ui.show_toast("Siga a trilha para o norte e conte os marcos de pedra.\nA pista fica no canto da tela e no diário [Tab].", 6.0)
+		return
+	if kind == "page":
+		_check_ending()
+		return
 	if _current >= 0 and not _sparkle_hint_shown:
 		var t := challenges[_current]
 		for tg in t.targets:
@@ -687,11 +927,11 @@ func _complete(i: int) -> void:
 		page = r["educational_page"] as Dictionary
 	elif r.has("story_unlock"):
 		page = r["story_unlock"] as Dictionary
-	var next := "Agora descubra a obra no cavalete!"
+	var next := "Descubra a pintura no cavalete: a página do diário está com ela."
 	if bool(r.get("certificate_unlock", false)):
-		next = "Descubra a última obra no cavalete e receba o seu certificado!"
+		next = "Descubra a última pintura no cavalete."
 	if i == MULE_CAMP and montaria == null:
-		next = "Os tropeiros têm uma surpresa para você: uma mula para a viagem! Depois, descubra a obra no cavalete."
+		next = "Os tropeiros de rio abaixo mandaram uma mula para a busca. Depois, descubra a pintura no cavalete."
 	ui.show_reward(str(b.get("icon", "🏅")), str(b.get("title", "")), str(c.get("completion_text", "")), page, next)
 	_set_state(State.REWARD)
 	_say(str(c.get("completion_text", "")) + " " + str(page.get("text", "")))
@@ -799,51 +1039,25 @@ func _rest(need: String) -> void:
 		player.enabled = true
 
 
-## Fitas balançando ao vento e o aviso de "passou do acampamento".
-func _update_clues(delta: float, pp: Vector3) -> void:
+## Fitas (verdadeiras e falsas) balançando ao vento.
+func _update_clues() -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	for k in _fitas.size():
 		var rib := _fitas[k].get_node_or_null("Fita") as Node3D
 		if rib:
 			rib.rotation = Vector3(sin(t * 2.3 + k) * 0.25, sin(t * 1.7 + k * 2.0) * 0.5, 0.0)
-	if state != State.PLAYING:
-		return
-	_trail_timer -= delta
-	if _trail_timer > 0.0:
-		return
-	_trail_timer = 0.5
-	# Onde o jogador está ao longo da trilha (busca local, a partir da última posição).
-	var best := _trail_k
-	var bd := INF
-	for k in range(maxi(_trail_k - 80, 0), mini(_trail_k + 80, world.trail.size())):
-		var d := Vector2(world.trail[k].x - pp.x, world.trail[k].z - pp.z).length_squared()
-		if d < bd:
-			bd = d
-			best = k
-	if bd > 40.0 * 40.0:
-		best = world.nearest_trail_index(pp)
-		bd = Vector2(world.trail[best].x - pp.x, world.trail[best].z - pp.z).length_squared()
-	_trail_k = best
-	if bd > 15.0 * 15.0:
-		return
-	for i in sites.size():
-		if stage[i] != 0 or _missed_hint[i]:
-			continue
-		var ak := world.nearest_trail_index(world.site_access[i]) if not sites[i].has_meta("ak") else int(sites[i].get_meta("ak"))
-		sites[i].set_meta("ak", ak)
-		var past := world.trail_cum[best] - world.trail_cum[ak]
-		if past > 70.0 and past < 260.0:
-			_missed_hint[i] = true
-			ui.show_toast("Hmm... cheiro de fumaça lá atrás.\nVocê passou por um acampamento! Volte e procure a fita vermelha na beira da trilha.", 6.0)
-			break
-		if not _clue_hint_shown and past > -45.0 and past < 0.0:
-			_clue_hint_shown = true
-			ui.show_toast("Está vendo fumaça subindo da mata?\nOs acampamentos ficam escondidos. Uma fita vermelha marca a entrada.", 6.0)
 
 
 func _update_objective() -> void:
-	if _current < 0 or _current >= sites.size() or stage[_current] >= 3 or state == State.LOADING:
+	if state == State.LOADING:
 		ui.set_objective("", [])
+		return
+	if _current < 0 or _current >= sites.size() or stage[_current] >= 3:
+		var k := _next_clue()
+		if k >= 0:
+			ui.set_objective("Pista do diário: pouso %d" % (k + 1), _clue_lines(k))
+		else:
+			ui.set_objective("", [])
 		return
 	var i := _current
 	var ch := challenges[i]
@@ -927,11 +1141,10 @@ func _start_game() -> void:
 	if state != State.TITLE:
 		return
 	_set_state(State.PLAYING)
-	var found := collected.count(true)
-	if found == 0:
-		ui.show_toast("Siga a trilha de terra vermelha para o norte.\nOs acampamentos estão escondidos na mata: procure fumaça e fitas vermelhas.", 6.0)
-	else:
-		ui.show_toast("Bem-vindo de volta. %d de %d histórias encontradas." % [found, obras.size()], 4.0)
+	if not bool(_get_flag("carta_lida")):
+		_show_letter()
+		return
+	ui.show_toast("De volta à trilha. %d de %d páginas do diário recuperadas." % [collected.count(true), obras.size()], 4.0)
 
 
 func _restart() -> void:
@@ -965,7 +1178,7 @@ func _input(event: InputEvent) -> void:
 			elif event.is_action_pressed("pause"):
 				_set_state(State.PAUSED)
 			elif event.is_action_pressed("journal"):
-				ui.fill_journal(obras, textures, collected, _badges())
+				ui.fill_journal(obras, textures, collected, _badges(), _journal_clue())
 				_set_state(State.JOURNAL)
 			elif event.is_action_pressed("interact"):
 				_interact()
@@ -1043,9 +1256,11 @@ Para descer, aperte [E].", 6.0)
 		s.reveal(true)
 		stage[i] = 3
 		collected[i] = true
+		if i < sites.size() - 1 and _camp(i).has("diario"):
+			_pending_page = i
 		_save_progress()
 		var found := collected.count(true)
-		ui.show_toast("História encontrada: %s   (%d/%d)" % [str(s.data.get("titulo", "")), found, obras.size()], 3.5)
+		ui.show_toast("Pintura encontrada: %s   (%d/%d)" % [str(s.data.get("titulo", "")), found, obras.size()], 3.5)
 		player.enabled = false
 		await get_tree().create_timer(1.1).timeout
 	_open_viewer(i, State.PLAYING)
@@ -1065,6 +1280,25 @@ func _close_viewer() -> void:
 	if _viewer_return == State.JOURNAL:
 		_set_state(State.JOURNAL)
 		return
+	if _pending_page >= 0:
+		var pi := _pending_page
+		_pending_page = -1
+		_show_page(pi)
+		return
+	_check_ending()
+
+
+func _journal_clue() -> String:
+	var k := _next_clue()
+	if k >= 0:
+		return "Pista para o pouso %d:  %s" % [k + 1, _clue_long(k)]
+	if collected.count(false) == 0:
+		return "Todas as páginas recuperadas."
+	return "Encontre o próximo pouso para achar mais uma página."
+
+
+## Depois da última pintura (e da página dela), o final da jornada.
+func _check_ending() -> void:
 	if collected.count(false) == 0 and not bool(_get_flag("ending_seen")):
 		_set_flag("ending_seen", true)
 		var fin := historia.get("final_completion", {}) as Dictionary
@@ -1097,30 +1331,13 @@ func _process(delta: float) -> void:
 		c.night = day.night
 		c.hour = day.hour
 	ui.clock.text = day.clock_text()
-	ui.counter.text = "Histórias  %d / %d" % [collected.count(true), obras.size()]
+	ui.counter.text = "Páginas  %d / %d" % [collected.count(true), obras.size()]
 
-	# Bússola: rumo atual. O acampamento só aparece quando está perto,
-	# e o losango treme mais quanto mais longe (fica certeiro no fim).
+	# Bússola: só o rumo (N, L, S, O). Achar o pouso é com a pista do diário.
 	var fwd := player.forward()
 	ui.compass.heading = atan2(fwd.x, -fwd.z)
-	var best: CampSite = null
-	var best_d := INF
-	for s in sites:
-		if stage[s.index] >= 3:
-			continue
-		var d := Vector2(s.global_position.x - pp.x, s.global_position.z - pp.z).length()
-		if d < best_d:
-			best_d = d
-			best = s
-	ui.compass.has_target = best != null and best_d < SENSE_DIST
-	if ui.compass.has_target:
-		var to := best.global_position - pp
-		var t := Time.get_ticks_msec() * 0.001
-		var fuzz := clampf((best_d - 15.0) / (SENSE_DIST - 15.0), 0.0, 1.0)
-		var wobble := (sin(t * 1.3 + best.index) * 0.6 + sin(t * 3.7) * 0.4) * deg_to_rad(45.0) * fuzz
-		ui.compass.target_bearing = atan2(to.x, -to.z) + wobble
-		ui.compass.target_alpha = clampf(1.15 - best_d / SENSE_DIST, 0.25, 1.0)
-	_update_clues(delta, pp)
+	ui.compass.has_target = false
+	_update_clues()
 
 	# Chegada a um acampamento: narração e começo do desafio.
 	if state == State.PLAYING and not _args.has("shot"):
@@ -1290,7 +1507,14 @@ func _run_selftest() -> void:
 	print("Autoteste:")
 	state = State.TITLE
 	_start_game()
-	all_ok = _check(state == State.PLAYING and player.enabled, "título -> jogando") and all_ok
+	var letter_ok := state == State.NARRATION and _story_kind == "carta" and _clue_long(0) != "" and ui.story.visible
+	all_ok = _check(letter_ok, "jogo novo abre com a carta do Joaquim e a 1ª pista") and all_ok
+	all_ok = _check(_next_clue() == -1, "sem pista antes de ler a carta") and all_ok
+	_close_story()
+	all_ok = _check(state == State.PLAYING and player.enabled and _next_clue() == 0, "carta lida -> jogando, com pista do 1º pouso") and all_ok
+	all_ok = _check(not ui.compass.has_target, "bússola sem marcador do acampamento") and all_ok
+	var plume0 := sites[0].get_node_or_null("Coluna") as GPUParticles3D
+	all_ok = _check(plume0 != null and not plume0.emitting, "sem fumaça alta em pouso ainda não encontrado") and all_ok
 	for f in 30:
 		await get_tree().physics_frame
 	all_ok = _check(player.is_on_floor(), "jogador apoiado no terreno") and all_ok
@@ -1352,8 +1576,13 @@ func _run_selftest() -> void:
 	await _interact()
 	all_ok = _check(collected[0] and s.collected and stage[0] == 3, "obra descoberta depois do desafio") and all_ok
 	all_ok = _check(state == State.VIEWER, "visualizador aberto") and all_ok
+	all_ok = _check(plume0.emitting, "fumaça sobe do pouso depois de encontrado") and all_ok
 	_close_viewer()
-	all_ok = _check(state == State.PLAYING, "voltou a jogar") and all_ok
+	var page_text := (_story_labels_text())
+	all_ok = _check(state == State.NARRATION and _story_kind == "page" and page_text.contains("marco"), "página 1 do diário com a pista do 2º pouso") and all_ok
+	_close_story()
+	all_ok = _check(state == State.PLAYING and _next_clue() == 1, "voltou a jogar, pista agora aponta o 2º pouso") and all_ok
+	all_ok = await _test_clues() and all_ok
 
 	# Todos os desafios da história montados e alcançáveis.
 	var built := true
@@ -1470,27 +1699,6 @@ func _run_selftest() -> void:
 		if sites[i].get_node_or_null("Coluna") == null or i >= _fitas.size():
 			clues_ok = false
 	all_ok = _check(clues_ok, "cada acampamento tem picada, fita vermelha e coluna de fumaça") and all_ok
-	# Bússola: muda longe, sente o acampamento quando está perto.
-	var ka := world.nearest_trail_index(world.site_access[5])
-	var kb := world.nearest_trail_index(world.site_access[6])
-	var tm := world.trail[(ka + kb) / 2]
-	player.global_position = Vector3(tm.x, world.height_at(tm.x, tm.z) + 0.1, tm.z)
-	for f in 3:
-		await get_tree().process_frame
-	var far_quiet := not ui.compass.has_target
-	var near_pt := world.site_gate[6]
-	player.global_position = Vector3(near_pt.x, world.height_at(near_pt.x, near_pt.z) + 0.1, near_pt.z)
-	for f in 3:
-		await get_tree().process_frame
-	all_ok = _check(far_quiet and ui.compass.has_target, "bússola só sente o acampamento de perto") and all_ok
-	# Passou direto por um acampamento: aviso para voltar.
-	var kp := mini(world.nearest_trail_index(world.site_access[6]) + 55, world.trail.size() - 1)
-	var tp2 := world.trail[kp]
-	player.global_position = Vector3(tp2.x, world.height_at(tp2.x, tp2.z) + 0.1, tp2.z)
-	_trail_timer = 0.0
-	for f in 10:
-		await get_tree().process_frame
-	all_ok = _check(_missed_hint[6], "aviso ao passar direto por um acampamento") and all_ok
 
 	# Tropas: andam pela trilha, mantêm a fila e param diante do jogador (de dia).
 	day.hour = 12.0
@@ -1555,6 +1763,95 @@ func _run_selftest() -> void:
 	print("  info  trilha com %.0f m, nível da água %.1f m" % [trail_len, world.water_level])
 	print("RESULTADO: " + ("TUDO OK" if all_ok else "HÁ FALHAS"))
 	get_tree().quit(0 if all_ok else 1)
+
+
+## Desempenho: percorre a trilha inteira (de dia, ~40 s) e mede o FPS.
+## Uso: godot --path . -- --bench [--hour=10] [--secs=40]
+func _run_bench() -> void:
+	ui.loading.visible = false
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	_set_state(State.PLAYING)
+	player.enabled = false
+	player.set_physics_process(false)
+	day.running = false
+	day.hour = float(_args.get("hour", "10.0"))
+	day.apply()
+	for f in 60:
+		await get_tree().process_frame
+	var secs := float(_args.get("secs", "40"))
+	var times: Array[float] = []
+	var t := 0.0
+	var last := Time.get_ticks_usec()
+	while t < secs:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		var dt := (now - last) / 1000000.0
+		last = now
+		t += dt
+		times.append(dt)
+		var cum := clampf(t / secs, 0.0, 1.0) * (world.trail_length() - 10.0)
+		var k := _trail_index_at(cum)
+		var tp := world.trail[k]
+		var td := world.trail_direction(k)
+		player.global_position = Vector3(tp.x, world.height_at(tp.x, tp.z), tp.z)
+		player.rotation.y = atan2(-td.x, -td.z) + sin(t * 0.7) * 0.6
+	times.sort()
+	var total := 0.0
+	for x in times:
+		total += x
+	var avg := times.size() / total
+	var p99 := 1.0 / times[int(times.size() * 0.99)]
+	var worst := 1.0 / times[times.size() - 1]
+	print("BENCH  quadros=%d  FPS médio=%.1f  1%% pior=%.1f  pior quadro=%.1f  GPU=%s" % [times.size(), avg, p99, worst, RenderingServer.get_video_adapter_name()])
+	get_tree().quit()
+
+
+func _story_labels_text() -> String:
+	return (ui._story_labels["text"] as Label).text
+
+
+## Pistas: marcos numerados em ordem na beira da trilha, cada pista aponta o
+## trecho certo, e as fitas falsas nunca ocupam o trecho e o lado de uma verdadeira.
+func _test_clues() -> bool:
+	var ok := true
+	var expected := int((world.trail_length() - 20.0) / MARCO_STEP)
+	var cums: Array[float] = []
+	var marcos_ok := marcos.size() == expected
+	for m in marcos:
+		var mp := m.global_position
+		if mp.y < world.water_level + 0.1 or world.trail_dist_at(mp.x, mp.z) > 7.0:
+			marcos_ok = false
+		cums.append(world.trail_cum[world.nearest_trail_index(mp)])
+	for k in range(1, cums.size()):
+		if cums[k] <= cums[k - 1]:
+			marcos_ok = false
+	ok = _check(marcos_ok, "%d marcos de pedra em ordem, na beira da trilha e no seco" % marcos.size()) and ok
+	var clue_ok := true
+	for i in sites.size():
+		var a := _gate_key(i).x
+		var lo := cums[a - 1] if a >= 1 and a - 1 < cums.size() else 0.0
+		var hi := cums[a] if a < cums.size() else INF
+		if _gate_cum[i] < lo - 12.0 or _gate_cum[i] > hi + 12.0 or not _clue_long(i).contains("fita"):
+			clue_ok = false
+			print("    pista errada no pouso ", i + 1, ": ", _clue_long(i))
+	ok = _check(clue_ok, "pista de cada pouso aponta o trecho certo entre os marcos") and ok
+	var real_keys: Array[Vector2i] = []
+	for i in sites.size():
+		real_keys.append(_gate_key(i))
+	var decoy_ok := decoys.size() >= DECOYS - 4
+	for d in decoys:
+		var k := world.nearest_trail_index(d)
+		var key := Vector2i(int(world.trail_cum[k] / MARCO_STEP), _side_of(d, world.trail[k]))
+		if key in real_keys or world.path_dist_at(d.x, d.z) < 3.0:
+			decoy_ok = false
+			print("    fita falsa confundível: ", d)
+	ok = _check(decoy_ok, "%d fitas falsas, nenhuma no trecho e lado de uma verdadeira" % decoys.size()) and ok
+	var rumor_ok := true
+	for k in 20:
+		if _rumor() == "":
+			rumor_ok = false
+	ok = _check(rumor_ok and caravans.size() > 0 and caravans[0].rumor.is_valid(), "tropeiros contam boatos sobre o Joaquim") and ok
+	return ok
 
 
 ## Pouso noturno: à noite a tropa sai da trilha, acende o fogo, senta,
@@ -1800,6 +2097,27 @@ func _run_shot() -> void:
 		var chs := _challenge_spec(si)
 		ui.show_story("Acampamento %d de %d" % [si + 1, sites.size()], str(c.get("title", "")), str(c.get("narration", "")), str(chs.get("title", "")), str(chs.get("instruction", "")))
 		ui.story.visible = true
+	if _args.has("carta"):
+		_show_letter()
+		ui.story.visible = true
+	if _args.has("page"):
+		_show_page(int(_args["page"]))
+		ui.story.visible = true
+	if _args.has("marco"):
+		# Na trilha, alguns metros antes do marco n, olhando para ele.
+		var mk := marcos[clampi(int(_args["marco"]) - 1, 0, marcos.size() - 1)]
+		var k0 := maxi(world.nearest_trail_index(mk.global_position) - int(_args.get("back", "4")), 0)
+		var cp := world.trail[k0]
+		cp.y = world.height_at(cp.x, cp.z)
+		player.global_position = cp
+		_look_from(cp, mk.global_position + Vector3(0, 0.5, 0))
+	if _args.has("pista"):
+		# Painel do HUD com a pista do pouso indicado.
+		_set_flag("carta_lida", true)
+		var pk := int(_args["pista"])
+		for k in pk:
+			stage[k] = 3
+		_update_objective()
 	if _args.has("reward"):
 		var ri := int(_args["reward"])
 		stage[ri] = 2

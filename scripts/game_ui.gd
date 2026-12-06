@@ -48,6 +48,7 @@ var vol_slider: HSlider
 var ending: Control
 var viewer_page: Label
 var journal_badges: Label
+var journal_clue: Label
 var story: Control
 var reward: Control
 var sorter: Control
@@ -207,7 +208,7 @@ func _build_title() -> void:
 	title.add_child(box)
 	box.add_child(_label("CAMINHO", 96, INK, HORIZONTAL_ALIGNMENT_LEFT))
 	box.add_child(_label("DAS TROPAS", 96, ACCENT, HORIZONTAL_ALIGNMENT_LEFT))
-	var sub := _label("Uma caminhada pelos Campos Gerais, entre araucárias,\natrás das histórias que os tropeiros deixaram pelo caminho.", 24, Color(0.85, 0.8, 0.7), HORIZONTAL_ALIGNMENT_LEFT)
+	var sub := _label("Campos Gerais, 1871. Um velho tropeiro desapareceu na trilha.\nO diário dele está escondido nos pousos, e você não é o único atrás dele.", 24, Color(0.85, 0.8, 0.7), HORIZONTAL_ALIGNMENT_LEFT)
 	box.add_child(sub)
 	var sp := Control.new()
 	sp.custom_minimum_size = Vector2(0, 40)
@@ -218,7 +219,7 @@ func _build_title() -> void:
 	restart_btn.visible = false
 	restart_btn.pressed.connect(func() -> void: restart_pressed.emit())
 	box.add_child(restart_btn)
-	var keys := _label("WASD  andar      Shift  correr      Espaço  pular      E  interagir\nF  lanterna      Tab  caderno de viagem      Esc  pausa", 18, Color(0.75, 0.7, 0.62), HORIZONTAL_ALIGNMENT_LEFT)
+	var keys := _label("WASD  andar      Shift  correr      Espaço  pular      E  interagir\nF  lanterna      R  assobiar para a mula      Tab  diário e pista      Esc  pausa", 18, Color(0.75, 0.7, 0.62), HORIZONTAL_ALIGNMENT_LEFT)
 	keys.position = Vector2(110, 0)
 	keys.anchor_top = 1.0
 	keys.anchor_bottom = 1.0
@@ -400,7 +401,11 @@ func _build_journal() -> void:
 	box.grow_vertical = Control.GROW_DIRECTION_BOTH
 	box.add_theme_constant_override("separation", 22)
 	journal.add_child(box)
-	box.add_child(_label("Caderno de Viagem", 46, ACCENT))
+	box.add_child(_label("Diário de Joaquim", 46, ACCENT))
+	journal_clue = _label("", 22, INK)
+	journal_clue.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	journal_clue.custom_minimum_size = Vector2(1240, 0)
+	box.add_child(journal_clue)
 	journal_grid = GridContainer.new()
 	journal_grid.columns = 5
 	journal_grid.add_theme_constant_override("h_separation", 16)
@@ -411,11 +416,13 @@ func _build_journal() -> void:
 	box.add_child(_label("Clique numa obra para vê-la de novo.   [Tab] ou [Esc] para fechar", 17, Color(0.7, 0.65, 0.55)))
 
 
-func fill_journal(obras: Array, textures: Array, collected: Array[bool], badges: Array[String] = []) -> void:
+func fill_journal(obras: Array, textures: Array, collected: Array[bool], badges: Array[String] = [], clue: String = "") -> void:
+	journal_clue.text = clue
+	journal_clue.visible = clue != ""
 	var row := PackedStringArray()
 	for b in badges:
 		row.append(b if b != "" else "○")
-	journal_badges.text = "Medalhas   " + "  ".join(row) if not badges.is_empty() else ""
+	journal_badges.text = "Conquistas   " + "  ".join(row) if not badges.is_empty() else ""
 	for c in journal_grid.get_children():
 		c.queue_free()
 	for i in obras.size():
@@ -493,7 +500,7 @@ func _build_ending() -> void:
 	ending = _full(Control.new())
 	ending.add_child(_dim(0.75))
 	var box := _paper_panel(ending, 1060)
-	box.add_child(_label("C E R T I F I C A D O", 26, PAPER_ACCENT))
+	box.add_child(_label("F I M   D A   J O R N A D A", 26, PAPER_ACCENT))
 	_cert_labels["title"] = _paper_label("", 50, PAPER_INK)
 	box.add_child(_cert_labels["title"])
 	_cert_labels["msg"] = _paper_label("", 24, PAPER_INK)
@@ -568,18 +575,25 @@ func _build_story() -> void:
 	box.add_child(sep)
 	box.add_child(_story_labels["ch_title"])
 	box.add_child(_story_labels["ch_text"])
-	var b := _button("Vamos lá!   [E]")
+	var b := _button("Vamos lá   [E]")
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	b.pressed.connect(func() -> void: story_closed.emit())
 	box.add_child(b)
+	_story_labels["button"] = b
+	_story_labels["sep"] = sep
 
 
-func show_story(num_text: String, title_text: String, narration: String, ch_title: String, ch_text: String) -> void:
+## Painel de papel da história: chegada a um pouso, carta ou página do diário.
+func show_story(num_text: String, title_text: String, narration: String, ch_title: String, ch_text: String, button_text: String = "Vamos lá   [E]") -> void:
 	(_story_labels["num"] as Label).text = num_text
 	(_story_labels["title"] as Label).text = title_text
 	(_story_labels["text"] as Label).text = narration
-	(_story_labels["ch_title"] as Label).text = ("Desafio: " + ch_title) if ch_title != "" else ""
+	(_story_labels["ch_title"] as Label).text = ch_title
 	(_story_labels["ch_text"] as Label).text = ch_text
+	(_story_labels["sep"] as Control).visible = ch_title != ""
+	(_story_labels["ch_title"] as Control).visible = ch_title != ""
+	(_story_labels["ch_text"] as Control).visible = ch_text != ""
+	(_story_labels["button"] as Button).text = button_text
 	story.modulate.a = 0.0
 	create_tween().tween_property(story, "modulate:a", 1.0, 0.5)
 
@@ -588,7 +602,7 @@ func _build_reward() -> void:
 	reward = _full(Control.new())
 	reward.add_child(_dim(0.5))
 	var box := _paper_panel(reward, 900)
-	box.add_child(_paper_label("Medalha conquistada!", 24, PAPER_ACCENT))
+	box.add_child(_paper_label("Conquista", 24, PAPER_ACCENT))
 	_reward_labels["icon"] = _paper_label("", 110, PAPER_INK)
 	_reward_labels["badge"] = _paper_label("", 42, PAPER_INK)
 	_reward_labels["text"] = _paper_label("", 24, PAPER_INK)

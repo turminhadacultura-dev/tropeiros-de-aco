@@ -1,0 +1,46 @@
+# Caminho das Tropas — notas para o Claude Code
+
+Jogo em Godot 4.7.2 (GDScript), tudo gerado por código. O `LEIAME.md` descreve os arquivos.
+A pasta fica no OneDrive e é aberta em dois PCs (notebook RTX 3050 e desktop RTX 3060).
+
+## Rodar e testar (sempre depois de mudar código)
+
+O Godot vem do winget (`winget install GodotEngine.GodotEngine`). O console fica em
+`%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine...\Godot_v4.7.2-stable_win64_console.exe`.
+
+- Autoteste (sem janela): `godot_console --headless --path . -- --selftest` → precisa terminar em `RESULTADO: TUDO OK`.
+- Desempenho: `godot_console --path . -- --bench` → FPS médio e 1% pior percorrendo a trilha.
+  Referência (notebook RTX 3050, 1600×900): 68.7 médio / 52 no 1% pior, antes da etapa 6.
+- Capturas: ver `LEIAME.md` (`--shot=...`). Rode com Start-Process e tempo limite; o pipe direto pode travar.
+- Antes de cada etapa grande: copiar o projeto (sem `.godot`) para `..\backups\etapaN-...`.
+
+## Direção do jogo (decidida com o usuário)
+
+- Público: jovens e adolescentes (12+). Tom de mistério e aventura, com a história dos tropeiros.
+- Enredo: 1871. O velho tropeiro Joaquim sumiu, perseguido pelo bando do Corvo. O jogador
+  segue as pistas do diário dele para encontrá-lo. Os desafios de cada acampamento continuam.
+- Achar os acampamentos tem de ser trabalho do jogador: nada visível de longe, só pistas
+  (algumas falsas). Ele nunca deve ficar perdido: só precisa andar mais.
+- O usuário quer, nesta ordem de prioridade (etapa 6):
+  1. Acampamentos (dos bandidos) bem dentro da mata, longe da trilha, sem fogo/fumaça visível de longe.
+  2. Mais arbustos na mata.
+  3. A trilha é o **Caminho de Viamão** (Viamão → Sorocaba). Pousos de tropeiros ao longo dela
+     são ranchos de sapé e barro (pau a pique). O pouso do vau do rio é **Santana do Iapó**.
+  4. As tropas que dormem no caminho vão para esses pousos (não acampam em qualquer lugar).
+  5. Enchente do Iapó: ciclo aleatório; por alguns minutos o vau fica intransponível e
+     juntam-se mais tropeiros que o normal no pouso (como acontecia historicamente).
+  6. Os tropeiros encontrados no caminho sempre trazem notícias (boatos, às vezes pistas).
+
+## Progresso
+
+Ver a seção "Etapa 6" no fim deste arquivo (atualizada a cada passo concluído).
+
+## Etapa 6
+- [ ] backup etapa6
+- [ ] acampamentos fundos na mata + rastro de sinais até eles + fitas/sinais falsos
+- [ ] mais arbustos (medir FPS depois)
+- [ ] Caminho de Viamão: placas, nomes dos pousos, roteiro
+- [ ] ranchos de sapé e barro; tropas dormem neles
+- [ ] enchente do Iapó (ciclo, travessia bloqueada, tropeiros reunidos)
+- [ ] notícias dos tropeiros
+- [ ] autoteste + bench + LEIAME

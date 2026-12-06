@@ -454,6 +454,29 @@ static func fita() -> Node3D:
 	return n
 
 
+## Marco de pedra da beira da trilha, com o número gravado dos dois lados
+## (um marco a cada 100 m: é a régua das pistas do diário).
+static func marco_trilha(n: int) -> Node3D:
+	var b := MeshBuf.new()
+	var stone := Color(0.86, 0.84, 0.78)
+	box(b, Vector3(0, 0.7, 0), Vector3(0.24, 0.8, 0.15), stone)
+	box(b, Vector3(0, 1.53, 0), Vector3(0.2, 0.05, 0.12), stone.darkened(0.1))
+	box(b, Vector3(0, -0.05, 0), Vector3(0.34, 0.12, 0.24), stone.darkened(0.3))
+	var root := _node(b)
+	for side in [1.0, -1.0]:
+		var l := Label3D.new()
+		l.text = str(n)
+		l.font_size = 128
+		l.pixel_size = 0.0035
+		l.modulate = Color(0.12, 0.09, 0.07)
+		l.outline_size = 0
+		l.double_sided = false
+		l.position = Vector3(0, 1.15, 0.155 * side)
+		l.rotation.y = 0.0 if side > 0.0 else PI
+		root.add_child(l)
+	return root
+
+
 static func caixote() -> Node3D:
 	var b := MeshBuf.new()
 	box(b, Vector3(0, 0.2, 0), Vector3(0.3, 0.2, 0.22), Color(0.45, 0.33, 0.2))
