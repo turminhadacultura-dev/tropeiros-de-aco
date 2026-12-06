@@ -63,9 +63,11 @@ func _generate() -> void:
 	_load_obras()
 	await _step("Erguendo as coxilhas...")
 	world = WorldGen.new(SEED)
+	world.gen_layout()
 	world.gen_heights()
-	await _step("Enchendo os lagos e abrindo a trilha dos tropeiros...")
+	await _step("Enchendo as lagoas e abrindo a trilha dos tropeiros...")
 	world.gen_water()
+	world.gen_stream()
 	world.gen_trail()
 	world.gen_sites(obras.size())
 	await _step("Moldando o terreno...")
@@ -258,9 +260,9 @@ func _build_grass() -> void:
 	_grass_mat.shader = load("res://shaders/grass.gdshader")
 	_grass_mat.set_shader_parameter("heightmap", ImageTexture.create_from_image(world.height_image()))
 	_grass_mat.set_shader_parameter("maskmap", ImageTexture.create_from_image(world.mask_image()))
-	_grass_mat.set_shader_parameter("half_size", WorldGen.HALF)
+	_grass_mat.set_shader_parameter("half_size", Vector2(WorldGen.HALF_X, WorldGen.HALF_Z))
 	_grass_mat.set_shader_parameter("cell_res", WorldGen.RES)
-	_grass_mat.set_shader_parameter("grid_n", float(WorldGen.N))
+	_grass_mat.set_shader_parameter("grid_n", Vector2(WorldGen.NX, WorldGen.NZ))
 	_grass_mat.set_shader_parameter("spacing", GRASS_SPACING)
 	_grass_mat.set_shader_parameter("radius", GRASS_RADIUS)
 	_grass_mat.set_shader_parameter("water_level", world.water_level)
@@ -775,8 +777,33 @@ func _run_selftest() -> void:
 		if site.global_position.y < world.water_level + 0.5 or site.texture == null:
 			dry = false
 	all_ok = _check(dry, "%d pousos em terra firme, com obra" % sites.size()) and all_ok
+	# Mundo linear: vale de ponta a ponta, vau no riacho, pousos escondidos e em ordem.
+	var t0p := world.trail[0]
+	var t1p := world.trail[world.trail.size() - 1]
+	all_ok = _check(t0p.z > WorldGen.HALF_Z - 150.0 and t1p.z < -WorldGen.HALF_Z + 150.0, "trilha atravessa o vale de sul a norte (%.0f m)" % world.trail_length()) and all_ok
+	var inside := true
+	for tp in world.trail:
+		if not world.in_bounds(tp.x, tp.z, 40.0):
+			inside = false
+	all_ok = _check(inside, "trilha inteira dentro do vale") and all_ok
+	var ford := false
+	for tp in world.trail:
+		if absf(tp.z - world.stream_z) < 60.0 and tp.y <= world.water_level - 0.05:
+			ford = true
+	all_ok = _check(ford, "trilha cruza o riacho a vau") and all_ok
+	var hidden := true
+	var ordered := true
+	for i in sites.size():
+		var sp := sites[i].global_position
+		if world.trail_dist_at(sp.x, sp.z) < 16.0:
+			hidden = false
+		if i > 0 and sp.z > sites[i - 1].global_position.z:
+			ordered = false
+	all_ok = _check(hidden, "pousos afastados da trilha (escondidos)") and all_ok
+	all_ok = _check(ordered, "pousos em ordem ao longo da viagem") and all_ok
+
 	# Tropas: andam pela trilha, mantêm a fila e param diante do jogador.
-	player.global_position = Vector3(400, world.height_at(400, 400), 400)
+	player.global_position = _far_point(caravans[0].leader().global_position)
 	var c0 := caravans[0]
 	var l0 := c0.leader().global_position
 	for f in 180:
@@ -808,7 +835,7 @@ func _run_selftest() -> void:
 			spoke = true
 	all_ok = _check(spoke, "tropeiro cumprimenta") and all_ok
 	# Simula 20 min de viagem (passos grandes) para testar a volta na ponta da trilha.
-	player.global_position = Vector3(450, world.height_at(450, 450), 450)
+	player.global_position = _far_point(caravans[0].leader().global_position)
 	var dir0 := c0.dir
 	c0.place_at(1.0 if dir0 > 0.0 else 0.0)
 	var flipped := false
@@ -830,6 +857,13 @@ func _run_selftest() -> void:
 	print("  info  trilha com %.0f m, nível da água %.1f m" % [trail_len, world.water_level])
 	print("RESULTADO: " + ("TUDO OK" if all_ok else "HÁ FALHAS"))
 	get_tree().quit(0 if all_ok else 1)
+
+
+## Um ponto no alto da encosta, bem longe de `from` (para testes e capturas).
+func _far_point(from: Vector3) -> Vector3:
+	var z := clampf(from.z + (700.0 if from.z < 0.0 else -700.0), -WorldGen.HALF_Z + 80.0, WorldGen.HALF_Z - 80.0)
+	var x := WorldGen.HALF_X - 30.0
+	return Vector3(x, world.height_at(x, z) + 0.2, z)
 
 
 # ================================================================ capturas
@@ -869,7 +903,7 @@ func _run_shot() -> void:
 	if _args.has("tropa"):
 		# Deixa a tropa andar um pouco e enquadra pela lateral.
 		var c := caravans[int(_args["tropa"])]
-		player.global_position = Vector3(450, world.height_at(450, 450), 450)
+		player.global_position = _far_point(caravans[0].leader().global_position)
 		for f in int(_args.get("walk", "240")):
 			await get_tree().physics_frame
 		var mid_i := int(_args.get("member", "2"))
@@ -882,6 +916,31 @@ func _run_shot() -> void:
 		var look := mid.global_position + Vector3(0, 0.6, 0) - (cam + Vector3(0, Player.EYE, 0))
 		player.rotation.y = atan2(-look.x, -look.z)
 		player.head.rotation.x = atan2(look.y, Vector2(look.x, look.z).length())
+	if _args.has("trail"):
+		# Na trilha, numa fração da viagem (0 = início, 1 = Pouso do Iapó), olhando adiante.
+		var target := float(_args["trail"]) * world.trail_length()
+		var k := 0
+		while k < world.trail_cum.size() - 1 and world.trail_cum[k] < target:
+			k += 1
+		var tp := world.trail[k]
+		var td := world.trail_direction(k)
+		player.global_position = Vector3(tp.x, world.height_at(tp.x, tp.z), tp.z)
+		player.rotation.y = atan2(-td.x, -td.z)
+	if _args.has("stream"):
+		# Na trilha, um pouco antes de cruzar o riacho, olhando para ele.
+		var best_k := 0
+		var best_d := INF
+		for k in world.trail.size():
+			var dd := absf(world.trail[k].z - world.stream_z)
+			if dd < best_d:
+				best_d = dd
+				best_k = k
+		var k0 := maxi(best_k - 12, 0)
+		var sp := world.trail[k0]
+		var to := world.trail[best_k] - sp
+		player.global_position = Vector3(sp.x, world.height_at(sp.x, sp.z), sp.z)
+		player.rotation.y = atan2(-to.x, -to.z)
+		player.head.rotation.x = deg_to_rad(-8.0)
 	if _args.has("pos"):
 		var parts := str(_args["pos"]).split(",")
 		var x := float(parts[0])

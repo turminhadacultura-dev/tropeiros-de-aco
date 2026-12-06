@@ -6,9 +6,9 @@ render_mode diffuse_burley, cull_disabled;
 
 uniform sampler2D heightmap : filter_linear;
 uniform sampler2D maskmap : filter_linear;
-uniform float half_size = 512.0;
+uniform vec2 half_size = vec2(192.0, 1280.0);
 uniform float cell_res = 2.0;
-uniform float grid_n = 513.0;
+uniform vec2 grid_n = vec2(193.0, 1281.0);
 uniform float spacing = 0.5;
 uniform float radius = 40.0;
 uniform float water_level = 0.0;

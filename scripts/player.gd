@@ -110,9 +110,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 	# Limite do mundo.
-	var lim := WorldGen.HALF - 40.0
-	global_position.x = clampf(global_position.x, -lim, lim)
-	global_position.z = clampf(global_position.z, -lim, lim)
+	global_position.x = clampf(global_position.x, -WorldGen.HALF_X + 25.0, WorldGen.HALF_X - 25.0)
+	global_position.z = clampf(global_position.z, -WorldGen.HALF_Z + 40.0, WorldGen.HALF_Z - 40.0)
 	if world and global_position.y < world.height_at(global_position.x, global_position.z) - 2.0:
 		global_position.y = world.height_at(global_position.x, global_position.z) + 0.5
 		velocity = Vector3.ZERO
