@@ -518,6 +518,8 @@ func _build_caravans() -> void:
 	var steps: Dictionary = player.steps
 	var sounds := {"bell": Ambience.make_bell(), "whistle": Ambience.make_whistle(), "hooves": steps["dirt"]}
 	_npc_sounds = sounds
+	var fire_res := _fire_resources()
+	var crackle := Ambience.make_crackle(7)
 	var tropas := [
 		{"nome": "Tropa do Seu Bento", "comp": ["tropeiro", "madrinha", "carga", "carga", "carga", "carga", "sela_cavaleiro"], "ini": 0.33, "dir": 1.0},
 		{"nome": "Tropa da Dona Firmina", "comp": ["sela_cavaleiro", "madrinha", "carga", "carga", "carga", "tropeiro"], "ini": 0.78, "dir": -1.0},
@@ -529,6 +531,7 @@ func _build_caravans() -> void:
 		c.label = str(t["nome"])
 		add_child(c)
 		c.setup(world, player, t["comp"], float(t["ini"]), float(t["dir"]), 40 + i * 13, sounds)
+		c.set_fire(fire_res, crackle)
 		caravans.append(c)
 
 
@@ -1489,7 +1492,12 @@ func _run_selftest() -> void:
 		await get_tree().process_frame
 	all_ok = _check(_missed_hint[6], "aviso ao passar direto por um acampamento") and all_ok
 
-	# Tropas: andam pela trilha, mantêm a fila e param diante do jogador.
+	# Tropas: andam pela trilha, mantêm a fila e param diante do jogador (de dia).
+	day.hour = 12.0
+	day.apply()
+	for c in caravans:
+		c.end_camp_now()
+		c.camped_tonight = false
 	player.global_position = _far_point(caravans[0].leader().global_position)
 	var c0 := caravans[0]
 	var l0 := c0.leader().global_position
@@ -1538,6 +1546,7 @@ func _run_selftest() -> void:
 	var back := (c0.cs - cs_rest) * c0.dir
 	all_ok = _check(back > 3.0, "depois do descanso, volta pelo caminho (%.1f m)" % back) and all_ok
 
+	all_ok = await _test_pouso() and all_ok
 	all_ok = await _test_mule() and all_ok
 
 	var trail_len := 0.0
@@ -1546,6 +1555,74 @@ func _run_selftest() -> void:
 	print("  info  trilha com %.0f m, nível da água %.1f m" % [trail_len, world.water_level])
 	print("RESULTADO: " + ("TUDO OK" if all_ok else "HÁ FALHAS"))
 	get_tree().quit(0 if all_ok else 1)
+
+
+## Pouso noturno: à noite a tropa sai da trilha, acende o fogo, senta,
+## e depois de pouco tempo apaga e segue.
+func _test_pouso() -> bool:
+	var ok := true
+	var c := caravans[0]
+	c.place_at(0.45)
+	c.camped_tonight = false
+	player.global_position = _far_point(c.leader().global_position)
+	c.camp_time = 20.0
+	day.hour = 21.0
+	day.apply()
+	var camped := false
+	for f in 1800:
+		await get_tree().physics_frame
+		if c.is_camped():
+			camped = true
+			break
+	ok = _check(camped, "à noite a tropa para num pouso") and ok
+	if not camped:
+		day.hour = 12.0
+		day.apply()
+		return false
+	await get_tree().physics_frame
+	var lit := c.pouso.visible and c._fire_light.light_energy > 0.5 and c._fire_fx[0].emitting
+	var placed := true
+	var mules: Array[Vector3] = []
+	for m in c.members:
+		var n: Node3D = m["node"]
+		var gp := n.global_position
+		if world.trail_dist_at(gp.x, gp.z) < 3.0 or absf(gp.y - world.height_at(gp.x, gp.z)) > 0.3:
+			placed = false
+			print("    fora do lugar: ", m["tipo"], " ", gp)
+		if str(m["tipo"]) != "tropeiro":
+			mules.append(gp)
+	for a in mules.size():
+		for b in range(a + 1, mules.size()):
+			if mules[a].distance_to(mules[b]) < 1.0:
+				placed = false
+	var seated := true
+	for t in c.tropeiros:
+		if not t.sitting or t.riding or t.global_position.distance_to(c.camp_center) > 2.5:
+			seated = false
+	ok = _check(lit, "fogo aceso no pouso") and ok
+	ok = _check(placed, "mulas amarradas fora da trilha, no chão, sem se encostar") and ok
+	ok = _check(seated, "tropeiros (até quem vinha montado) sentados em volta do fogo") and ok
+	var left := false
+	for f in 3000:
+		await get_tree().physics_frame
+		if c.pouso_state == "":
+			left = true
+			break
+	var remounted := true
+	for rd in c._riders:
+		var r: Tropeiro = rd["node"]
+		if not r.riding or not (r.get_parent().get_parent() is Mule):
+			remounted = false
+	var cs0 := c.cs
+	for f in 300:
+		await get_tree().physics_frame
+	var moved := absf(c.cs - cs0)
+	ok = _check(left and remounted and moved > 1.0, "pouso curto: apaga o fogo, monta e segue viagem (%.1f m)" % moved) and ok
+	ok = _check(not c.is_camped() and c.camped_tonight, "só um pouso por noite") and ok
+	c.camp_time = Caravan.CAMP_TIME
+	day.hour = 12.0
+	day.apply()
+	return ok
 
 
 ## Mula: bloqueada antes do 3º acampamento; depois monta, anda, desce,
@@ -1798,6 +1875,21 @@ func _run_shot() -> void:
 		player.head.rotation.x = deg_to_rad(float(_args["pitch"]))
 	if _args.has("lantern"):
 		player.set_lantern(true)
+	if _args.has("pouso"):
+		# A tropa i acampada; câmera do lado da trilha olhando o fogo.
+		var c := caravans[int(_args["pouso"])]
+		c.place_at(float(_args.get("frac", "0.45")))
+		for f in 5:
+			await get_tree().physics_frame
+		if c.camp_now():
+			for f in 10:
+				await get_tree().physics_frame
+			var cam := c.pouso.global_transform * Vector3(float(_args.get("cx", "2.5")), 0, float(_args.get("cz", "6.5")))
+			cam.y = world.height_at(cam.x, cam.z)
+			player.global_position = cam
+			_look_from(cam, c.camp_center + Vector3(0, 0.7, 0))
+		else:
+			print("Sem lugar para o pouso aqui.")
 	if _args.has("mula") or _args.has("montado"):
 		# --mula: a mula parada à frente; --montado: o jogador em cima dela.
 		stage[MULE_CAMP] = 2

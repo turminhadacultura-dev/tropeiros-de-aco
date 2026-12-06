@@ -83,6 +83,16 @@ e um cavaleiro na retaguarda) e a da Dona Firmina (guia montado na frente). A co
 partida e o sentido ficam em `_build_caravans()` no `scripts/main.gd`. As falas ficam em `FALAS` no
 `scripts/npc/caravan.gd`.
 
+### Pouso noturno das tropas
+
+Quando a noite cai, cada tropa faz um **pouso curto** (uma vez por noite):
+
+1. procura, perto de onde está, um lugar plano, seco e aberto a ~10 m da trilha (longe dos acampamentos das obras);
+2. sai da fila: as mulas vão para a corda de amarrar, dos dois lados; quem vinha montado desce;
+3. acende o fogo (chamas, faíscas, fumaça, luz tremulando, estalos) e os tropeiros sentam em troncos em volta, de frente para a trilha;
+4. ali eles têm falas próprias ("Senta aí, vivente! O café já está passando.");
+5. depois de ~75 s (≈ 45 min do relógio do jogo), ou se amanhecer, apagam o fogo (fica a brasa), montam, voltam à fila e seguem viagem.
+
 ## Editar as obras
 
 Os textos ficam em `data/obras.json`: título, texto e, se quiser, uma `placa` de madeira
@@ -106,7 +116,7 @@ o jogo cria a mesma quantidade de pousos.
 | `scripts/challenge.gd` | Desafio de cada acampamento: cria e posiciona os alvos, foco, olhar fixo, progresso |
 | `scripts/props.gd` | Objetos dos desafios gerados por código (sela, pinhão, sapo, gralha-azul, marco...) |
 | `scripts/camp_site.gd` | Pouso: fogueira com partículas e luz tremulando, barraca, cavalete com pano que cai |
-| `scripts/npc/caravan.gd` | Tropas na trilha: o guia segue um alvo que corre pela trilha (pela "mão" direita, para tropas que se cruzam passarem lado a lado), a fila segue o rastro dele, para diante do jogador, descansa e volta nas pontas |
+| `scripts/npc/caravan.gd` | Tropas na trilha (e o pouso noturno curto): o guia segue um alvo que corre pela trilha (pela "mão" direita, para tropas que se cruzam passarem lado a lado), a fila segue o rastro dele, para diante do jogador, descansa e volta nas pontas |
 | `scripts/montaria.gd` | A mula do jogador: parada, vindo ao assobio ou montada (presa ao jogador, inclinando na ladeira) |
 | `scripts/npc/mule.gd`, `tropeiro.gd`, `rig.gd` | Mulas e tropeiros sapo montados por peças, com passada procedural, cabeça que acompanha o jogador, lampião à noite e balões de fala |
 | `scripts/audio.gd` | Vento e grilos sintetizados em tempo real; passos, cascos, cincerro, assobio e fogueira gerados por código |
@@ -132,6 +142,7 @@ godot_console --path . -- --shot=C:/temp/narr.png --site=2 --story=2 # também -
 godot_console --path . -- --shot=C:/temp/fita.png --gate=3 --back=8   # da trilha, olhando a entrada
 godot_console --path . -- --shot=C:/temp/picada.png --picada=1       # da fita, picada adentro
 godot_console --path . -- --shot=C:/temp/mula.png --trail=0.3 --mula     # a mula parada à frente
+godot_console --path . -- --shot=C:/temp/pouso.png --hour=21 --pouso=0  # tropa 0 acampada (--frac, --cx, --cz)
 godot_console --path . -- --shot=C:/temp/montado.png --trail=0.3 --montado --walk=150   # montado, andando
 ```
 

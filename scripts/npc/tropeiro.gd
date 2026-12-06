@@ -20,6 +20,7 @@ var lantern_light: OmniLight3D
 var lantern_mesh: MeshInstance3D
 var bubble: Label3D
 var riding := false
+var sitting := false
 var name_tag := ""
 
 var _move := 0.0
@@ -126,8 +127,11 @@ func set_lantern(on: bool) -> void:
 	lantern_light.visible = on
 
 
-func set_riding() -> void:
-	riding = true
+func set_riding(on: bool = true) -> void:
+	riding = on
+	if not on:
+		_reset_pose()
+		return
 	hips[0].rotation = Vector3(1.25, 0, -0.38)
 	hips[1].rotation = Vector3(1.25, 0, 0.38)
 	knees[0].rotation.x = -1.35
@@ -135,6 +139,33 @@ func set_riding() -> void:
 	arms[0].rotation.x = 0.5
 	arms[1].rotation.x = 0.5
 	bubble.position.y = 2.15
+
+
+## Sentado num tronco junto ao fogo, com as mãos estendidas para o calor.
+func set_sitting(on: bool) -> void:
+	sitting = on
+	if not on:
+		_reset_pose()
+		return
+	hips[0].rotation = Vector3(1.35, 0, -0.12)
+	hips[1].rotation = Vector3(1.35, 0, 0.12)
+	knees[0].rotation.x = -1.3
+	knees[1].rotation.x = -1.3
+	arms[0].rotation = Vector3(0.75, 0, 0.1)
+	arms[1].rotation = Vector3(0.75, 0, -0.1)
+	pelvis.position.y = HIP_Y - 0.38
+	pelvis.rotation = Vector3.ZERO
+	bubble.position.y = 1.85
+
+
+func _reset_pose() -> void:
+	for k in 2:
+		hips[k].rotation = Vector3.ZERO
+		knees[k].rotation = Vector3.ZERO
+		arms[k].rotation = Vector3.ZERO
+	pelvis.position = Vector3(0, HIP_Y, 0)
+	pelvis.rotation = Vector3.ZERO
+	bubble.position.y = 2.25
 
 
 func say(text: String, seconds: float = 4.5) -> void:
@@ -178,6 +209,12 @@ func animate(dist: float, dt: float, detail: bool) -> void:
 	head.rotation.y = _look_yaw
 	head.rotation.x = sin(_t * 0.8) * 0.03
 	if riding:
+		return
+	if sitting:
+		# Respira devagar e de vez em quando esfrega as mãos no fogo.
+		pelvis.position.y = HIP_Y - 0.38 + sin(_t * 1.1) * 0.006
+		arms[0].rotation.x = 0.75 + sin(_t * 2.3) * 0.08 * maxf(0.0, sin(_t * 0.35))
+		arms[1].rotation.x = 0.75 - sin(_t * 2.3) * 0.08 * maxf(0.0, sin(_t * 0.35))
 		return
 	for k in 2:
 		var p := phase + (0.0 if k == 0 else PI)
