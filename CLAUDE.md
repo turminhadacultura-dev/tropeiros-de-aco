@@ -267,6 +267,29 @@ Ver `CONTINUAR-AQUI.md` (passos e decisões) e `art/modelos/LISTA.md` (peças, t
       ao gerar o mundo, mais araucárias (sobretudo perto dos pousos) e mais árvores e arbustos, como nas referências
       `art/desenhos/vegetacao/` (o usuário vai mandar mais).
 
+## Etapa 11 (06/12/2026 — tirar as obras das tocas; a pintura vira a ilustração da página)
+O que o jogo já tinha (04/12): as tocas não tinham mais cavalete nem obra 3D, e o diário
+mostrava só cartões de texto. Sobravam código morto e uma mensagem errada.
+- [x] **As 10 pinturas voltaram como a ilustração da página do diário** (decisão do usuário):
+      o cartão do diário mostra a pintura, e ao abrir a página aparece a ilustração grande,
+      a legenda (título + texto da obra) e o texto da página com a pista da próxima toca.
+      `main.gd _journal_cards` (leva a legenda), `_open_viewer` (manda a textura), `game_ui.gd`
+      (`viewer_cap` novo, tooltip no cartão).
+- [x] **Código morto fora**: `camp_site.gd` perdeu `_build_easel` (o cavalete, a obra e o pano),
+      `reveal()`, o sinal `revealed`, `_cloth` e `_painting_root`; `painting_global` virou
+      `foco_global` (o ponto do fogo, onde o jogador junta as memórias no último acampamento).
+      O foco `[E]` "painting" virou "sort" (o desafio final é organizar as tocas, no fogo).
+- [x] **Mensagem errada corrigida**: o painel de recompensa dizia "Agora descubra a obra no
+      cavalete!" — não existe cavalete. Agora: "A página do diário ficou guardada no diário [Tab]."
+- [x] Os textos do jogo (`data/historia.json`) **não falavam de obra nenhuma** — nada a mudar lá.
+- [x] Capturas novas: `--journal` (o diário aberto, com as páginas ilustradas) e `--pagina=N`
+      (a página aberta). As duas conferidas.
+- [x] autoteste: as mesmas **7 falhas do baseline** (vigia 2, salteador 1, onça 3, desmaio 1),
+      nenhuma nova. Bench 62.0 médio / 47.8 no 1% pior (faixa normal do notebook).
+- **Os textos do diário e a página do HTML** (`..\Caminho das Tropas - Documento do Jogo.md`)
+      ainda podem falar de "achar a pintura na toca" — vale conferir e ajustar, para a história
+      do jogo e o texto do diário contarem a mesma coisa.
+
 ## Problema "a tela pisca e trava ao virar o mouse" (notebook, 04/12/2026)
 - Não reproduzido: bench normal 59/44 FPS; `--bench --giro` (gira a câmera como o mouse) 54/38, pior
   quadro 30 ms, sem travadas; nenhum reset do driver no log do sistema.
