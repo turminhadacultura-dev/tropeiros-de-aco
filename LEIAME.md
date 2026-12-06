@@ -22,11 +22,25 @@ Feito em **Godot 4.7** (GDScript + shaders). Quase tudo é gerado por código: r
 | Espaço | pular |
 | E | pegar, olhar, escutar, descobrir a obra, descansar junto ao fogo |
 | F | lanterna |
+| R | assobiar para a mula vir (depois do 3º acampamento) |
 | Tab ou J | caderno de viagem |
 | Esc | pausa (sensibilidade, volume, sair) |
 
 O progresso é salvo sozinho a cada descoberta e a cada 30 s. A narração em voz alta
 (voz do Windows em português) pode ser desligada na pausa.
+
+## A mula
+
+Ao completar o desafio do **3º acampamento** (O Riacho), os tropeiros emprestam uma mula
+para a viagem. Ela aparece ao lado do jogador:
+
+- olhar para ela e apertar **E** monta; montado, **E** desce;
+- em cima dela: **W** anda, **A/D** viram (mula não anda de lado), **Shift** galopa (~11 m/s), **S** dá ré devagar;
+- atravessa o riacho quase sem perder velocidade e acompanha a ladeira;
+- quando fica para trás, **R** assobia e ela vem trotando até o jogador;
+- onde ela ficou, e se o jogador estava montado, também é salvo.
+
+Antes disso, **R** só avisa que ainda não há mula.
 
 ## Encontrando os acampamentos
 
@@ -93,6 +107,7 @@ o jogo cria a mesma quantidade de pousos.
 | `scripts/props.gd` | Objetos dos desafios gerados por código (sela, pinhão, sapo, gralha-azul, marco...) |
 | `scripts/camp_site.gd` | Pouso: fogueira com partículas e luz tremulando, barraca, cavalete com pano que cai |
 | `scripts/npc/caravan.gd` | Tropas na trilha: o guia segue um alvo que corre pela trilha (pela "mão" direita, para tropas que se cruzam passarem lado a lado), a fila segue o rastro dele, para diante do jogador, descansa e volta nas pontas |
+| `scripts/montaria.gd` | A mula do jogador: parada, vindo ao assobio ou montada (presa ao jogador, inclinando na ladeira) |
 | `scripts/npc/mule.gd`, `tropeiro.gd`, `rig.gd` | Mulas e tropeiros sapo montados por peças, com passada procedural, cabeça que acompanha o jogador, lampião à noite e balões de fala |
 | `scripts/audio.gd` | Vento e grilos sintetizados em tempo real; passos, cascos, cincerro, assobio e fogueira gerados por código |
 | `scripts/game_ui.gd`, `compass.gd` | Título, HUD com bússola e lista do desafio, narração, medalha, visualizador, caderno com medalhas, montagem das memórias, pausa, certificado |
@@ -116,6 +131,8 @@ godot_console --path . -- --shot=C:/temp/sapo.png --target=2,0       # alvo 0 do
 godot_console --path . -- --shot=C:/temp/narr.png --site=2 --story=2 # também --reward=i, --sorter, --cert
 godot_console --path . -- --shot=C:/temp/fita.png --gate=3 --back=8   # da trilha, olhando a entrada
 godot_console --path . -- --shot=C:/temp/picada.png --picada=1       # da fita, picada adentro
+godot_console --path . -- --shot=C:/temp/mula.png --trail=0.3 --mula     # a mula parada à frente
+godot_console --path . -- --shot=C:/temp/montado.png --trail=0.3 --montado --walk=150   # montado, andando
 ```
 
 Para exportar um `.exe`: no editor, Projeto → Exportar → Windows. Em *Recursos*, inclua

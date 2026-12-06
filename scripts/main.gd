@@ -58,6 +58,11 @@ var _missed_hint: Array[bool] = []
 var _trail_k := 0
 var _trail_timer := 0.0
 var _clue_hint_shown := false
+var montaria: Montaria
+var _npc_sounds := {}
+var _reward_index := -1
+## Acampamento cujo desafio libera a mula (o 3º).
+const MULE_CAMP := 2
 ## Distância em que a bússola começa a "sentir" o próximo acampamento.
 const SENSE_DIST := 110.0
 
@@ -512,6 +517,7 @@ func _build_sites() -> void:
 func _build_caravans() -> void:
 	var steps: Dictionary = player.steps
 	var sounds := {"bell": Ambience.make_bell(), "whistle": Ambience.make_whistle(), "hooves": steps["dirt"]}
+	_npc_sounds = sounds
 	var tropas := [
 		{"nome": "Tropa do Seu Bento", "comp": ["tropeiro", "madrinha", "carga", "carga", "carga", "carga", "sela_cavaleiro"], "ini": 0.33, "dir": 1.0},
 		{"nome": "Tropa da Dona Firmina", "comp": ["sela_cavaleiro", "madrinha", "carga", "carga", "carga", "tropeiro"], "ini": 0.78, "dir": -1.0},
@@ -666,6 +672,7 @@ func _complete(i: int) -> void:
 	if stage[i] >= 2:
 		return
 	stage[i] = 2
+	_reward_index = i
 	challenges[i].deactivate()
 	_save_progress()
 	_play(_fanfare)
@@ -680,6 +687,8 @@ func _complete(i: int) -> void:
 	var next := "Agora descubra a obra no cavalete!"
 	if bool(r.get("certificate_unlock", false)):
 		next = "Descubra a última obra no cavalete e receba o seu certificado!"
+	if i == MULE_CAMP and montaria == null:
+		next = "Os tropeiros têm uma surpresa para você: uma mula para a viagem! Depois, descubra a obra no cavalete."
 	ui.show_reward(str(b.get("icon", "🏅")), str(b.get("title", "")), str(c.get("completion_text", "")), page, next)
 	_set_state(State.REWARD)
 	_say(str(c.get("completion_text", "")) + " " + str(page.get("text", "")))
@@ -690,6 +699,51 @@ func _close_reward() -> void:
 		return
 	_stop_voice()
 	_set_state(State.PLAYING)
+	if _reward_index == MULE_CAMP and montaria == null:
+		_present_mule()
+
+
+# ---------------------------------------------------------------- mula
+
+func _mule_unlocked() -> bool:
+	return stage.size() > MULE_CAMP and stage[MULE_CAMP] >= 2
+
+
+## Cria a mula (uma vez só) parada em `p`, olhando para `facing`.
+func _spawn_mule(p: Vector3, facing: Vector3) -> void:
+	if montaria == null:
+		montaria = Montaria.new()
+		montaria.name = "Montaria"
+		add_child(montaria)
+		montaria.setup(world, player, _npc_sounds)
+	montaria.place(p, facing)
+
+
+## Os tropeiros do 3º acampamento emprestam a mula, ao lado do jogador.
+func _present_mule() -> void:
+	var f := player.forward()
+	f.y = 0.0
+	f = f.normalized()
+	var right := Vector3(-f.z, 0.0, f.x)
+	_spawn_mule(player.global_position + f * 2.6 + right * 1.6, -right)
+	_set_flag("mula_apresentada", true)
+	var msg := "Você ganhou uma mula para a viagem!
+Olhe para ela e aperte [E] para montar.  [R] assobia para ela vir."
+	ui.show_toast(msg, 7.0)
+	_say("Você ganhou uma mula para a viagem! Olhe para ela e aperte E para montar. Se ela ficar para trás, aperte R para assobiar.")
+
+
+func _whistle_mule() -> void:
+	if not _mule_unlocked() or montaria == null:
+		ui.show_toast("Você ainda não tem uma mula.
+Complete o desafio do 3º acampamento e os tropeiros vão te ajudar.", 4.0)
+		return
+	if montaria.ridden():
+		return
+	if montaria.call_to(player.global_position, player.forward()):
+		ui.show_toast("Fiiiu!  A mula está vindo.", 2.5)
+	else:
+		ui.show_toast("A mula já está aqui do seu lado.", 2.0)
 
 
 func _badges() -> Array[String]:
@@ -807,6 +861,10 @@ func _prompt_text() -> String:
 	match _focus_kind:
 		"target":
 			return _focus_ch.prompt_for(_focus_target)
+		"mule":
+			return "[E]  Montar na mula"
+		"dismount":
+			return "[E]  Descer da mula      [Shift]  Galopar"
 		"fire":
 			return "[E]  Descansar junto ao fogo até anoitecer" if _rest_need == "night" else "[E]  Descansar junto ao fogo até o Sol voltar"
 		"painting":
@@ -832,6 +890,7 @@ func _setup_input() -> void:
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"jump": [KEY_SPACE], "sprint": [KEY_SHIFT], "interact": [KEY_E],
 		"journal": [KEY_TAB, KEY_J], "lantern": [KEY_F], "pause": [KEY_ESCAPE],
+		"whistle": [KEY_R],
 	}
 	for action: String in map:
 		if InputMap.has_action(action):
@@ -909,6 +968,8 @@ func _input(event: InputEvent) -> void:
 				_interact()
 			elif event.is_action_pressed("lantern"):
 				player.set_lantern(not player.lantern_on())
+			elif event.is_action_pressed("whistle"):
+				_whistle_mule()
 			else:
 				return
 			get_viewport().set_input_as_handled()
@@ -949,6 +1010,17 @@ func _interact() -> void:
 			return
 		"fire":
 			await _rest(_rest_need)
+			return
+		"mule":
+			montaria.mount()
+			_play(_chime)
+			if not bool(_get_flag("dica_montaria")):
+				_set_flag("dica_montaria", true)
+				ui.show_toast("Em cima da mula: [W] anda, [A]/[D] vira, [Shift] galopa.
+Para descer, aperte [E].", 6.0)
+			return
+		"dismount":
+			montaria.dismount()
 			return
 		"painting":
 			pass
@@ -1089,6 +1161,11 @@ func _process(delta: float) -> void:
 					_focus_kind = "fire"
 					_rest_need = need
 					break
+		if _focus_kind == "" and montaria != null:
+			if montaria.ridden():
+				_focus_kind = "dismount"
+			elif montaria.can_mount(cam, fwd):
+				_focus_kind = "mule"
 		ui.prompt.text = _prompt_text()
 		for ch in challenges:
 			if ch.active:
@@ -1147,6 +1224,9 @@ func _save_progress() -> void:
 	cfg.set_value("progresso", "achados", achados)
 	cfg.set_value("progresso", "atual", _current)
 	cfg.set_value("progresso", "voz", _voice)
+	if montaria != null:
+		var mp := montaria.mule.global_position
+		cfg.set_value("progresso", "mula", {"pos": mp, "rumo": montaria.mule.global_rotation.y, "montado": montaria.ridden()})
 	cfg.save(save_path)
 
 
@@ -1180,6 +1260,17 @@ func _load_progress() -> bool:
 	if bool(cfg.get_value("progresso", "lanterna", false)):
 		player.set_lantern(true)
 	_flags = cfg.get_value("progresso", "flags", {})
+	if montaria != null and montaria.ridden():
+		montaria.dismount()
+	if _mule_unlocked():
+		var m: Dictionary = cfg.get_value("progresso", "mula", {})
+		var pp := player.global_position
+		var mpos: Vector3 = m.get("pos", pp + Vector3(2.0, 0, 0))
+		var yaw := float(m.get("rumo", 0.0))
+		_spawn_mule(mpos, Vector3(-sin(yaw), 0, -cos(yaw)))
+		if bool(m.get("montado", false)):
+			player.global_position = pp
+			montaria.mount()
 	return true
 
 
@@ -1447,12 +1538,99 @@ func _run_selftest() -> void:
 	var back := (c0.cs - cs_rest) * c0.dir
 	all_ok = _check(back > 3.0, "depois do descanso, volta pelo caminho (%.1f m)" % back) and all_ok
 
+	all_ok = await _test_mule() and all_ok
+
 	var trail_len := 0.0
 	for k in range(1, world.trail.size()):
 		trail_len += world.trail[k].distance_to(world.trail[k - 1])
 	print("  info  trilha com %.0f m, nível da água %.1f m" % [trail_len, world.water_level])
 	print("RESULTADO: " + ("TUDO OK" if all_ok else "HÁ FALHAS"))
 	get_tree().quit(0 if all_ok else 1)
+
+
+## Mula: bloqueada antes do 3º acampamento; depois monta, anda, desce,
+## atende ao assobio e fica salva.
+func _test_mule() -> bool:
+	var ok := true
+	_set_state(State.PLAYING)
+	var st2 := stage[MULE_CAMP]
+	stage[MULE_CAMP] = 1
+	_whistle_mule()
+	ok = _check(montaria == null and not _mule_unlocked(), "sem mula antes do 3º acampamento") and ok
+	stage[MULE_CAMP] = 2
+	var k0 := world.trail.size() / 2
+	var tp := world.trail[k0]
+	var td := world.trail_direction(k0)
+	player.global_position = Vector3(tp.x, world.height_at(tp.x, tp.z) + 0.1, tp.z)
+	player.rotation.y = atan2(-td.x, -td.z)
+	player.head.rotation.x = 0.0
+	_reward_index = MULE_CAMP
+	state = State.REWARD
+	_close_reward()
+	ok = _check(montaria != null and state == State.PLAYING, "ganhou a mula ao completar o 3º acampamento") and ok
+	if montaria == null:
+		return false
+	for f in 5:
+		await get_tree().process_frame
+	_look_from(player.global_position, montaria.body_point())
+	for f in 3:
+		await get_tree().process_frame
+	ok = _check(_focus_kind == "mule", "olhar para a mula mostra [E] Montar") and ok
+	await _interact()
+	for f in 20:
+		await get_tree().physics_frame
+	ok = _check(player.riding and montaria.ridden() and player.head.position.y > 2.2, "montou na mula (olhos mais altos)") and ok
+	# Cavalga pela trilha.
+	player.global_position = Vector3(tp.x, world.height_at(tp.x, tp.z) + 0.1, tp.z)
+	player.rotation.y = atan2(-td.x, -td.z)
+	for f in 10:
+		await get_tree().physics_frame
+	var r0 := player.global_position
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	for f in 120:
+		await get_tree().physics_frame
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	var rode := Vector2(player.global_position.x - r0.x, player.global_position.z - r0.z).length()
+	var gdif := player.global_position.y - world.height_at(player.global_position.x, player.global_position.z)
+	ok = _check(rode > 15.0 and absf(gdif) < 0.6, "galopou %.1f m em 2 s, no chão" % rode) and ok
+	# Desce (olhando para o céu, sem nada em foco).
+	player.head.rotation.x = deg_to_rad(60.0)
+	for f in 30:
+		await get_tree().physics_frame
+	ok = _check(_focus_kind == "dismount", "montado: [E] Descer da mula") and ok
+	await _interact()
+	var mp := montaria.mule.global_position
+	var off := Vector2(player.global_position.x - mp.x, player.global_position.z - mp.z).length()
+	ok = _check(not player.riding and not montaria.ridden() and absf(mp.y - world.height_at(mp.x, mp.z)) < 0.15 and off > 0.8, "desceu: mula parada no chão, ao lado") and ok
+	# Anda para longe e assobia.
+	var kf := mini(k0 + 70, world.trail.size() - 1)
+	var fp := world.trail[kf]
+	player.global_position = Vector3(fp.x, world.height_at(fp.x, fp.z) + 0.1, fp.z)
+	for f in 5:
+		await get_tree().physics_frame
+	_whistle_mule()
+	var came := false
+	for f in 720:
+		await get_tree().physics_frame
+		if montaria.estado == "parada" and montaria.mule.global_position.distance_to(player.global_position) < 4.0:
+			came = true
+			break
+	ok = _check(came, "assobio [R]: a mula vem até o jogador") and ok
+	# Salva montado e recarrega.
+	_look_from(player.global_position, montaria.body_point())
+	for f in 3:
+		await get_tree().process_frame
+	await _interact()
+	_save_progress()
+	montaria.dismount()
+	montaria.place(player.global_position + Vector3(30, 0, 0), Vector3.FORWARD)
+	_load_progress()
+	ok = _check(montaria.ridden() and player.riding, "mula salva e recarregada (montado)") and ok
+	montaria.dismount()
+	stage[MULE_CAMP] = maxi(st2, 2)
+	return ok
 
 
 func _look_from(from: Vector3, target: Vector3) -> void:
@@ -1620,6 +1798,28 @@ func _run_shot() -> void:
 		player.head.rotation.x = deg_to_rad(float(_args["pitch"]))
 	if _args.has("lantern"):
 		player.set_lantern(true)
+	if _args.has("mula") or _args.has("montado"):
+		# --mula: a mula parada à frente; --montado: o jogador em cima dela.
+		stage[MULE_CAMP] = 2
+		var mf := player.forward()
+		mf.y = 0.0
+		mf = mf.normalized()
+		if _args.has("montado"):
+			_spawn_mule(player.global_position, mf)
+			var pitch := player.head.rotation.x
+			montaria.mount()
+			player.head.rotation.x = pitch
+			for f in 30:
+				await get_tree().physics_frame
+			if _args.has("walk"):
+				Input.action_press("move_forward")
+				for f in int(_args["walk"]):
+					await get_tree().physics_frame
+				Input.action_release("move_forward")
+		else:
+			var right := Vector3(-mf.z, 0, mf.x)
+			_spawn_mule(player.global_position + mf * float(_args.get("dist", "4.0")), right)
+			_look_from(player.global_position, montaria.body_point() - Vector3(0, 0.4, 0))
 	if _args.has("view"):
 		var vi := int(_args["view"])
 		ui.open_viewer(vi, obras.size(), obras[vi] as Dictionary, textures[vi])
