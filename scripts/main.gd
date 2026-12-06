@@ -86,6 +86,7 @@ const CADERNO := {
 	"queroquero": ["Quero-quero", "Faz o ninho no chão do campo e o defende com gritos e rasantes. Tem um esporão vermelho na dobra da asa. Os gaúchos o chamam de sentinela dos pampas."],
 	"jararaca": ["Jararaca", "Cobra venenosa que se esconde no capim e na mata. Antes do bote ela se enrola e chia: dê a volta, de longe. Picada de cobra é caso de hospital: o soro antiofídico do Instituto Butantan (Vital Brazil, 1901) salva vidas até hoje."],
 	"marimbondo": ["Marimbondo", "Vespas que fazem a casa de papel, mastigando fibra de madeira. Defendem a casa em enxame. Se atacarem, saia correndo e não fique abanando os braços."],
+	"onca": ["Onça-pintada", "O maior felino das Américas. Caça sozinha, de noite, e esturra (um ronco rouco, 'uh-uh-uh') para marcar o território. Cada onça tem as rosetas diferentes, como uma impressão digital. Hoje está ameaçada de extinção: quase sumiu do Paraná por causa da caça e da derrubada da mata."],
 }
 var fauna: Fauna
 var vegetation: Vegetation
@@ -129,6 +130,9 @@ const RUMORES := [
 	"Quero-quero gritando no campo é ninho por perto. Passe longe, que ele bica.",
 	"Os vigias do Corvo enxergam longe de dia. De noite, só quem anda de lanterna acesa.",
 	"Marimbondo atrás de você? Corra, ou pule no rio. Abanar os braços só piora.",
+	"Do Iapó pra cima a estrada é do bando do Corvo. Tem salteador de poncho vermelho na beira do mato.",
+	"Ouvi esturro de onça na mata fechada. Se ela vier atrás, vire e encare, que ela desiste.",
+	"Onça não gosta de fogo nem de gente acordada. Durma no pouso, nunca na mata.",
 ]
 
 
@@ -624,20 +628,14 @@ func _build_enchente() -> void:
 	var fire_res := _fire_resources()
 	var crackle := Ambience.make_crackle(11)
 	var fk := world.ford_index()
-	# Uma roda grande no terreiro de Santana do Iapó (ao lado da casa, para as
-	# tropas que chegam pousarem no meio) e outra na margem de lá.
+	# Todos se juntam no terreiro de Santana do Iapó, logo antes do vau: uma
+	# roda grande ao lado da casa (as tropas que chegam pousam no meio) e outra
+	# menor do outro lado do galpão.
 	var spots: Array[Transform3D] = []
 	for r in ranchos:
 		if r.nome.contains("Iapó"):
 			spots.append(r.global_transform * Transform3D(Basis(), Vector3(6.5, 0, 8.0)))
-	var kn := mini(fk + 26, world.trail.size() - 1)
-	var dir := world.trail_direction(kn)
-	for sd: float in [1.0, -1.0]:
-		var nrm := Vector3(-dir.z, 0, dir.x) * sd
-		var cand: Vector3 = world.trail[kn] + nrm * 12.0
-		if world.height_at(cand.x, cand.z) > world.water_level + 1.6:
-			spots.append(Transform3D(Basis.looking_at(-nrm, Vector3.UP), cand))
-			break
+			spots.append(r.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(-7.0, 0, 9.0)))
 	for i in spots.size():
 		var e := Espera.new()
 		e.name = "Espera%d" % (i + 1)
@@ -645,7 +643,7 @@ func _build_enchente() -> void:
 		var xf := spots[i]
 		xf.origin.y = world.height_at(xf.origin.x, xf.origin.z)
 		e.global_transform = xf
-		e.build(6 if i == 0 else 4, 5 if i == 0 else 3, 700 + i * 29, _npc_sounds, fire_res, crackle)
+		e.build(7 if i == 0 else 4, 5 if i == 0 else 3, 700 + i * 29, _npc_sounds, fire_res, crackle)
 		e.player = player
 		e.news = _rumor
 		esperas.append(e)
@@ -696,6 +694,16 @@ func _build_fauna() -> void:
 	perigos.build(world, player, day, SEED + 33, sites, avoid)
 	perigos.ferido.connect(_hurt)
 	perigos.pego.connect(_on_pego)
+	perigos.assaltado.connect(_on_assalto)
+	perigos.onca_espreita.connect(func() -> void:
+		if state == State.PLAYING and not bool(_get_flag("dica_onca")):
+			_set_flag("dica_onca", true)
+			ui.show_toast("Um esturro na mata escura... é uma onça-pintada, e ela está te seguindo!
+Vire-se e encare a onça: de lanterna acesa você a vê de longe. De costas, ela dá o bote.", 8.0))
+	perigos.onca_fugiu.connect(func() -> void:
+		if state == State.PLAYING and not bool(_get_flag("dica_onca_fugiu")):
+			_set_flag("dica_onca_fugiu", true)
+			ui.show_toast("Você encarou a onça e ela desistiu, sumindo no mato.", 4.0))
 	perigos.vigia_desconfiou.connect(func() -> void:
 		if state == State.PLAYING and not bool(_get_flag("dica_agachar")):
 			_set_flag("dica_agachar", true)
@@ -730,6 +738,9 @@ func _hurt(n: int, causa: String) -> void:
 			ui.show_toast("Marimbondos! Corra para longe, ou pule na água, até o enxame desistir." if first else "Ai! Mais uma ferroada!", 4.5 if first else 2.0)
 		"queroquero":
 			ui.show_toast("Bicada de quero-quero! Saia de perto do ninho.", 3.0)
+		"onca":
+			ui.show_toast("A onça deu o bote pelas suas costas!
+Na mata escura, quando ouvir o esturro, vire-se e encare." if first else "O bote da onça! Saia da mata escura.", 6.0 if first else 3.0)
 	if vida <= 0:
 		_desmaio()
 
@@ -816,6 +827,46 @@ func _on_pego(i: int) -> void:
 	_hurt(1, "vigia")
 
 
+## Pego por salteadores na estrada: leva um tombo e volta um pedaço do caminho.
+func _on_assalto(_site: int) -> void:
+	if not dangers_on or state != State.PLAYING or _fainting:
+		return
+	_fainting = true
+	player.enabled = false
+	var tw := create_tween()
+	tw.tween_property(ui.fade, "color:a", 1.0, 0.8)
+	await tw.finished
+	if montaria != null and montaria.ridden():
+		montaria.dismount()
+	var k := world.nearest_trail_index(player.global_position)
+	var back := k
+	while back > 0 and world.trail_cum[k] - world.trail_cum[back] < 45.0:
+		back -= 1
+	var dest := world.trail[back]
+	dest.y = world.height_at(dest.x, dest.z) + 0.1
+	player.global_position = dest
+	player.velocity = Vector3.ZERO
+	var dir := world.trail_direction(back)
+	player.rotation.y = atan2(-dir.x, -dir.z)
+	player.set_crouching(false)
+	if montaria != null:
+		montaria.place(dest + Vector3(-dir.z, 0, dir.x) * 2.5, dir)
+	perigos.calm_down()
+	await get_tree().create_timer(0.5).timeout
+	var tw2 := create_tween()
+	tw2.tween_property(ui.fade, "color:a", 0.0, 1.0)
+	_fainting = false
+	if state == State.PLAYING:
+		player.enabled = true
+	if not bool(_get_flag("ferido_salteador")):
+		_set_flag("ferido_salteador", true)
+		ui.show_toast("Salteadores do Corvo! Eles vigiam a estrada depois do vau do Iapó.
+Te derrubaram e te mandaram de volta. Passe agachado [C], ou dê a volta longe da estrada.", 8.0)
+	else:
+		ui.show_toast("Os salteadores te pegaram de novo! De volta um pedaço da estrada.", 3.0)
+	_hurt(1, "salteador")
+
+
 func _update_dangers(delta: float) -> void:
 	_invuln = maxf(_invuln - delta, 0.0)
 	_since_hurt += delta
@@ -840,6 +891,13 @@ func _update_dangers(delta: float) -> void:
 	else:
 		_regen_t = 0.0
 	perigos.enabled = dangers_on and state == State.PLAYING and not _fainting
+	# Atravessou o vau do Iapó rumo ao norte: começa a terra do bando.
+	if state == State.PLAYING and not bool(_get_flag("dica_salteadores")) and dangers_on:
+		var ppos := player.global_position
+		if ppos.z < world.stream_z - 15.0 and ppos.z > world.stream_z - 200.0 and world.trail_dist_at(ppos.x, ppos.z) < 12.0:
+			_set_flag("dica_salteadores", true)
+			ui.show_toast("Você atravessou o Iapó. Daqui para a frente, o Caminho é terra do bando do Corvo:
+salteadores vigiam a beira da estrada. Ande agachado [C] perto deles, ou dê a volta.", 8.0)
 	for v in perigos.vigias:
 		var si := int(v["site"])
 		perigos.set_vigia_active(si, stage[si] == 0)
@@ -856,6 +914,8 @@ func _update_observation(delta: float, cam: Vector3, fwd: Vector3) -> Dictionary
 		cands.append({"kind": "jararaca", "pos": (c["n"] as Node3D).global_position + Vector3(0, 0.1, 0)})
 	for w in perigos.ninhos:
 		cands.append({"kind": "marimbondo", "pos": w["nest"]})
+	for o in perigos.oncas:
+		cands.append({"kind": "onca", "pos": (o["n"] as Node3D).global_position + Vector3(0, 0.6, 0)})
 	var best := ""
 	var best_d := INF
 	for o in cands:
@@ -864,7 +924,7 @@ func _update_observation(delta: float, cam: Vector3, fwd: Vector3) -> Dictionary
 			continue
 		var to: Vector3 = o["pos"] - cam
 		var d := to.length()
-		var max_d := 12.0 if kind == "jararaca" else (25.0 if kind == "marimbondo" else 55.0)
+		var max_d := 12.0 if kind == "jararaca" else (25.0 if kind == "marimbondo" else (35.0 if kind == "onca" else 55.0))
 		if d > max_d or d < 0.5:
 			continue
 		var ang := clampf(0.9 / d, 0.03, 0.25)   # quanto mais longe, mais preciso o olhar
@@ -1866,7 +1926,7 @@ func _process(delta: float) -> void:
 				gz = ch.update_gaze(cam, fwd, delta)
 				if not gz.is_empty():
 					break
-		if gz.is_empty() and _focus_kind == "" and fauna != null and not str(_args.get("sem", "")).contains("obs"):
+		if gz.is_empty() and _focus_kind == "" and fauna != null and not str(_args.get("sem", "")).contains("obs") and not _args.has("shot"):
 			gz = _update_observation(delta, cam, fwd)
 	if gz.is_empty():
 		ui.set_gaze("", 0.0)
@@ -2377,7 +2437,17 @@ func _test_caminho() -> bool:
 		if not e.visible:
 			esp_ok = false
 	ok = _check(enchente.blocked() and enchente.barrier.collision_layer == 1 and enchente.water.visible, "cheia do Iapó: água alta e vau bloqueado") and ok
-	ok = _check(esp_ok, "na cheia, tropeiros se juntam esperando nas duas margens (%d rodas)" % esperas.size()) and ok
+	var iapo_cum := -1.0
+	for i in world.pouso_names.size():
+		if world.pouso_names[i].contains("Iapó"):
+			iapo_cum = world.pouso_cum[i]
+	var fcum0 := world.trail_cum[world.ford_index()]
+	ok = _check(iapo_cum > 0.0 and fcum0 - iapo_cum > 10.0 and fcum0 - iapo_cum < 55.0, "pouso de Santana do Iapó fica logo antes do vau (%.0f m)" % (fcum0 - iapo_cum)) and ok
+	var esp_near := true
+	for e in esperas:
+		if world.trail_cum[world.nearest_trail_index(e.global_position)] > fcum0:
+			esp_near = false
+	ok = _check(esp_ok and esp_near, "na cheia, os tropeiros se juntam no pouso do Iapó (%d rodas)" % esperas.size()) and ok
 	# O jogador não atravessa: anda reto pelo vau e para antes do meio do rio.
 	var fk := world.ford_index()
 	var kb := maxi(fk - 12, 0)
@@ -2397,6 +2467,7 @@ func _test_caminho() -> bool:
 	# Tropa que vem para o vau para antes e espera.
 	var c := caravans[0]
 	c.end_camp_now()
+	c.dir = 1.0   # vindo de Viamão, rumo ao norte
 	var dir0 := c.dir
 	var start := fcum - dir0 * (Caravan.FORD_HOLD + 25.0)
 	c.place_at(start / world.trail_length())
@@ -2405,12 +2476,16 @@ func _test_caminho() -> bool:
 	day.apply()
 	for f in 1500:
 		await get_tree().physics_frame
+	for f in 1500:
+		if c.is_camped():
+			break
+		await get_tree().physics_frame
 	var lead_cum := world.trail_cum[world.nearest_trail_index(c.leader().global_position)]
 	var held := (fcum - lead_cum) * dir0 > Caravan.FORD_HOLD - 15.0 and c.speed < 0.1
-	ok = _check(held, "tropa para antes do vau e espera a água baixar") and ok
+	ok = _check(held and c.flood_camp and c.is_camped(), "tropa para no pouso do Iapó e espera a água baixar") and ok
 	enchente.force("calmo")
 	await get_tree().physics_frame
-	for f in 600:
+	for f in 1500:
 		await get_tree().physics_frame
 	var lead_cum2 := world.trail_cum[world.nearest_trail_index(c.leader().global_position)]
 	ok = _check(not enchente.blocked() and enchente.barrier.collision_layer == 0 and (lead_cum2 - lead_cum) * dir0 > 3.0 and not esperas[0].visible, "água baixou: vau livre, tropa segue, roda se desfaz") and ok
@@ -2559,8 +2634,19 @@ func _test_perigos() -> bool:
 	day.running = false
 	day.hour = 12.0
 	day.apply()
-	ok = _check(perigos.cobras.size() >= 12 and perigos.ninhos.size() >= 8 and perigos.vigias.size() == sites.size() - 3,
-		"%d jararacas, %d casas de marimbondo, %d vigias" % [perigos.cobras.size(), perigos.ninhos.size(), perigos.vigias.size()]) and ok
+	var n_road := 0
+	var road_ok := true
+	var fcum := world.trail_cum[world.ford_index()]
+	var first_road := INF
+	for v in perigos.vigias:
+		if v.has("road"):
+			n_road += 1
+			first_road = minf(first_road, float(v["cum"]))
+			if float(v["cum"]) < fcum:
+				road_ok = false
+	ok = _check(perigos.cobras.size() >= 12 and perigos.ninhos.size() >= 8 and perigos.vigias.size() - n_road == sites.size() - 3 and perigos.oncas.size() >= 3,
+		"%d jararacas, %d casas de marimbondo, %d vigias, %d onças" % [perigos.cobras.size(), perigos.ninhos.size(), perigos.vigias.size() - n_road, perigos.oncas.size()]) and ok
+	ok = _check(n_road >= 3 and road_ok and first_road - fcum < 90.0, "%d salteadores na estrada, o primeiro %.0f m depois do vau, nenhum antes" % [n_road, first_road - fcum]) and ok
 	var td_ok := true
 	for c in perigos.cobras:
 		var cpos: Vector3 = (c["n"] as Node3D).global_position
@@ -2675,6 +2761,108 @@ func _test_perigos() -> bool:
 		ok = _check(not bool(v["active"]) and not vt.visible, "quando a toca é achada, o vigia foge") and ok
 		stage[si] = old
 		await _frames(2)
+	# Salteador na estrada: quem passa de pé é pego e volta um pedaço do caminho.
+	var sal: Dictionary = {}
+	var space := get_world_3d().direct_space_state
+	for v in perigos.vigias:
+		if not v.has("road") or not bool(v["active"]):
+			continue
+		var veye := (v["n"] as Node3D).global_position + Vector3(0, 1.6, 0)
+		var vc: Vector3 = v["center"]
+		var vt_ := Vector3(vc.x, world.height_at(vc.x, vc.z) + 1.6, vc.z)
+		var q := PhysicsRayQueryParameters3D.create(veye, vt_)
+		q.exclude = [player.get_rid()]
+		if space.intersect_ray(q).is_empty() and not vegetation.bush_blocks(veye, vt_):
+			sal = v
+			break
+	ok = _check(not sal.is_empty(), "algum salteador enxerga a estrada") and ok
+	if not sal.is_empty():
+		var st: Tropeiro = sal["n"]
+		var rp: Vector3 = sal["center"]
+		var to_r := rp - st.global_position
+		sal["wait"] = 1000.0
+		sal["face"] = atan2(-to_r.x, -to_r.z)
+		st.rotation.y = sal["face"]
+		vida = VIDA_MAX
+		_invuln = 0.0
+		var caught := [false]
+		var acb := func(_i: int) -> void: caught[0] = true
+		perigos.assaltado.connect(acb)
+		# Agachado na estrada, passa.
+		player.set_crouching(true)
+		await _frames(15)
+		_put_player(rp)
+		await _frames(240)
+		var crouch_pass: bool = not caught[0]
+		player.set_crouching(false)
+		var k0 := world.nearest_trail_index(rp)
+		for f in 400:
+			await get_tree().physics_frame
+			if caught[0]:
+				break
+		await _frames(150)
+		var k1 := world.nearest_trail_index(player.global_position)
+		ok = _check(crouch_pass and caught[0] and world.trail_cum[k0] - world.trail_cum[k1] > 30.0 and vida == VIDA_MAX - 1,
+			"salteador: agachado passa; de pé é pego e volta %.0f m pela estrada" % (world.trail_cum[k0] - world.trail_cum[k1])) and ok
+		perigos.assaltado.disconnect(acb)
+		sal.erase("face")
+		sal["wait"] = 2.0
+	# Onça-pintada: de noite segue por trás; encarada, desiste; de costas, dá o bote.
+	var on: Dictionary = perigos.oncas[0]
+	var onode: Node3D = on["n"]
+	day.hour = 23.0
+	day.apply()
+	vida = VIDA_MAX
+	_invuln = 0.0
+	player.set_lantern(true)
+	var ohome: Vector3 = on["home"]
+	_put_player(ohome + Vector3(14, 0, 0))
+	await _frames(30)
+	player.head.rotation.x = 0.0
+	var stalk := false
+	var d_start := -1.0
+	var t_end := Time.get_ticks_msec() + 40000
+	while Time.get_ticks_msec() < t_end:
+		await get_tree().physics_frame
+		if on["state"] == "espreita":
+			if d_start < 0.0:
+				d_start = float(on["d"])
+				stalk = true
+			if d_start - float(on["d"]) > 2.0:
+				break
+	var closer := stalk and float(on["d"]) < d_start
+	# Vira e encara.
+	var to_o := onode.global_position - player.global_position
+	player.rotation.y = atan2(-to_o.x, -to_o.z)
+	for f in 300:
+		await get_tree().physics_frame
+		to_o = onode.global_position - player.global_position
+		player.rotation.y = atan2(-to_o.x, -to_o.z)
+		if on["state"] == "foge":
+			break
+	ok = _check(stalk and closer and on["state"] == "foge" and vida == VIDA_MAX, "onça: de noite segue por trás e chega perto; encarada, foge") and ok
+	# De costas, sem olhar, leva o bote (2 corações).
+	on["calm"] = 0.0
+	on["state"] = "ronda"
+	player.set_lantern(false)
+	_put_player(ohome + Vector3(-10, 0, 6))
+	var bote := false
+	t_end = Time.get_ticks_msec() + 70000
+	while Time.get_ticks_msec() < t_end:
+		await get_tree().physics_frame
+		to_o = onode.global_position - player.global_position
+		player.rotation.y = atan2(to_o.x, to_o.z)   # sempre de costas para ela
+		if vida <= VIDA_MAX - 2:
+			bote = true
+			break
+	ok = _check(bote, "onça: de costas, ela chega e dá o bote (vida %d)" % vida) and ok
+	await _frames(60)
+	day.hour = 12.0
+	day.apply()
+	await _frames(30)
+	_put_player(onode.global_position + Vector3(8, 0, 0))
+	await _frames(240)
+	ok = _check(on["state"] == "dorme" or on["state"] == "foge", "onça: de dia dorme e foge de gente (%s)" % on["state"]) and ok
 	# Desmaio: sem vida, acorda no rancho mais perto, com a vida cheia.
 	_invuln = 0.0
 	vida = 1
@@ -2696,7 +2884,7 @@ func _test_perigos() -> bool:
 func _clear_vigia(dist: float) -> Dictionary:
 	var space := get_world_3d().direct_space_state
 	for v in perigos.vigias:
-		if not bool(v["active"]) or stage[int(v["site"])] != 0:
+		if not bool(v["active"]) or stage[int(v["site"])] != 0 or v.has("road"):
 			continue
 		var vt: Tropeiro = v["n"]
 		var eye := vt.global_position + Vector3(0, 1.6, 0)
@@ -2856,7 +3044,8 @@ func _test_mule() -> bool:
 		await get_tree().physics_frame
 	_whistle_mule()
 	var came := false
-	for f in 1500:
+	var t_mula := Time.get_ticks_msec() + 45000
+	while Time.get_ticks_msec() < t_mula:
 		await get_tree().physics_frame
 		if montaria.estado == "parada" and montaria.mule.global_position.distance_to(player.global_position) < 4.0:
 			came = true
@@ -2971,7 +3160,8 @@ func _run_shot() -> void:
 		ui.story.visible = true
 	dangers_on = _args.has("perigo")
 	if _args.has("bicho"):
-		# --bicho=garca|curucaca|queroquero|ninho|jararaca|marimbondo|vigia [--dist=m] [--n=i]
+		# --bicho=garca|curucaca|queroquero|ninho|jararaca|marimbondo|vigia|salteador|onca [--dist=m] [--n=i]
+		# (--onca=dorme|espreita escolhe a pose da onça)
 		var kind := str(_args["bicho"])
 		var nth := int(_args.get("n", "0"))
 		var tgt := Vector3.INF
@@ -2986,10 +3176,17 @@ func _run_shot() -> void:
 				for w in perigos.ninhos:
 					list.append((w["home"] as Vector3))
 				look_h = 1.8
-			"vigia":
+			"vigia", "salteador":
 				for v in perigos.vigias:
-					list.append((v["n"] as Node3D).global_position)
+					if v.has("road") == (kind == "salteador"):
+						list.append((v["n"] as Node3D).global_position)
 				look_h = 1.3
+			"onca":
+				for o in perigos.oncas:
+					o["state"] = str(_args.get("onca", "ronda"))
+					perigos._onca_pose(o, 0.0, 0.0)
+					list.append((o["n"] as Node3D).global_position)
+				look_h = 0.6
 			"ninho":
 				list.append_array(fauna.nests)
 				look_h = 0.0
@@ -3003,6 +3200,17 @@ func _run_shot() -> void:
 			var dist := float(_args.get("dist", "4"))
 			var ang := float(_args.get("ang", "0.6"))
 			var cp := tgt + Vector3(cos(ang), 0, sin(ang)) * dist
+			if kind == "onca":
+				var space := get_world_3d().direct_space_state
+				for k in 24:
+					var a2 := ang + TAU * k / 24.0
+					var c2 := tgt + Vector3(cos(a2), 0, sin(a2)) * dist
+					var e2 := Vector3(c2.x, world.height_at(c2.x, c2.z) + 1.6, c2.z)
+					var t2 := tgt + Vector3(0, 0.6, 0)
+					var q := PhysicsRayQueryParameters3D.create(e2, t2)
+					if space.intersect_ray(q).is_empty() and not vegetation.bush_blocks(e2 - Vector3(0, 1.0, 0), t2, 1.5) and not vegetation.bush_blocks(e2, t2, 1.5) and world.height_at(c2.x, c2.z) > world.water_level:
+						cp = c2
+						break
 			if kind == "vigia":
 				var cvs := _clear_vigia(dist)
 				if not cvs.is_empty():
@@ -3013,8 +3221,13 @@ func _run_shot() -> void:
 				fauna.set_process(false)   # parados para a foto
 			player.global_position = cp
 			_look_from(cp, tgt + Vector3(0, look_h, 0))
-			if kind == "vigia":
+			if kind == "vigia" or kind == "salteador" or kind == "onca":
 				perigos.set_process(false)
+			if kind == "onca":
+				# Vira a onça para a câmera.
+				var on: Node3D = perigos.oncas[nth % perigos.oncas.size()]["n"]
+				var tc := cp - on.global_position
+				on.rotation.y = atan2(-tc.x, -tc.z) + float(_args.get("vira", "0.9"))
 	if _args.has("hud"):
 		vida = int(_args["hud"])
 		ui.set_vida(vida, VIDA_MAX)

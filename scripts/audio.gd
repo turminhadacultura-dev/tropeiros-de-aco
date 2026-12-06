@@ -419,3 +419,31 @@ static func make_hurt() -> AudioStreamWAV:
 		lp += ((rng.randf() * 2.0 - 1.0) - lp) * 0.08
 		s[k] = (sin(TAU * lerpf(140.0, 60.0, u) * t) * 0.8 + lp * 0.9) * pow(1.0 - u, 2.5) * 0.8
 	return _wav(s, false)
+
+
+## Esturro da onça-pintada: uma série de grunhidos roucos e graves, "uh... uh-uh-uh".
+static func make_esturro() -> AudioStreamWAV:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1871
+	var starts := [0.0, 0.62, 1.0, 1.36, 1.7, 2.02]
+	var n := int(2.5 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var lp := 0.0
+	var lp2 := 0.0
+	for k in n:
+		var t := float(k) / RATE
+		lp += ((rng.randf() * 2.0 - 1.0) - lp) * 0.05
+		lp2 += (lp - lp2) * 0.3
+		var v := 0.0
+		for i in starts.size():
+			var u: float = (t - float(starts[i])) / 0.3
+			if u < 0.0 or u > 1.0:
+				continue
+			var env := sin(u * PI) * pow(1.0 - u * 0.5, 2.0) * (1.0 if i == 0 else 0.85 - i * 0.06)
+			var f := lerpf(95.0, 70.0, u) + (12.0 if i == 0 else 0.0)
+			# Inspiração e expiração alternadas: o som serrilhado da onça.
+			var saw := fmod(t * f, 1.0) * 2.0 - 1.0
+			v += (saw * 0.55 + sin(TAU * f * 2.0 * t) * 0.2 + lp2 * 2.4) * env
+		s[k] = clampf(v * 0.75, -1.0, 1.0)
+	return _wav(s, false)

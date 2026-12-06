@@ -380,7 +380,7 @@ func gen_pousos(specs: Array) -> void:
 		var d := spec as Dictionary
 		var k := int(float(d.get("frac", 0.5)) * (trail.size() - 1))
 		if bool(d.get("ford", false)):
-			k = maxi(fk - 30, 0)   # margem sul, antes do vau
+			k = maxi(fk - 16, 0)   # margem sul, logo antes do vau (onde as tropas esperam a cheia)
 		var best := Vector3.INF
 		var best_score := -INF
 		var best_k := k

@@ -55,8 +55,9 @@ Antes disso, **R** só avisa que ainda não há mula.
   `scripts/rancho.gd`. À noite acendem a lamparina.
 - **Enchente do Iapó** (`scripts/enchente.gd`): de tempos em tempos (5 a 10 min de calmaria)
   o rio sobe barrento em ~40 s e fica cheio de 2,5 a 4 min. Cheio, a correnteza não deixa
-  ninguém atravessar o vau; as tropas param antes e esperam, e juntam-se **rodas de
-  tropeiros** (`scripts/npc/espera.gd`) no terreiro de Santana do Iapó e na outra margem.
+  ninguém atravessar o vau. O pouso de Santana do Iapó fica ~50 m antes do vau: as tropas que
+  sobem pousam no terreiro dele até a água baixar, e juntam-se duas **rodas de tropeiros**
+  (`scripts/npc/espera.gd`) ao lado da casa e do galpão.
 - **Notícias**: todo tropeiro que fala com o jogador traz uma notícia: história do
   caminho, a cheia do Iapó, ou boatos sobre o bando que às vezes contêm parte da pista.
 
@@ -122,12 +123,17 @@ acorda no rancho mais perto, umas horas depois (nunca perde o progresso).
 | Quero-quero | casais com ninho no capim, perto da estrada | grita quando alguém se aproxima; perto do ninho dá rasantes: o 1º só raspa, os outros bicam (−1) |
 | Jararaca | capim e beira da mata; algumas no rastro das tocas | levanta a cabeça e chia a 6 m; a menos de 1,7 m dá o bote (−1 e fica lento 25 s). Não ataca quem está montado |
 | Marimbondo | casas de papel em galhos secos, na mata | chegando perto (ou passando correndo) o enxame persegue e ferroa (−1 a cada 1,8 s). Desiste depois de 14 s, longe da casa ou se o jogador pular na água |
+| Salteador do Corvo (poncho vermelho) | 4 na beira da estrada, o primeiro logo depois do vau do Iapó; nenhum antes | vigia a estrada a ~12 m dela; como o vigia, mas desconfia mais devagar. Quem é pego leva −1 e volta ~45 m pela estrada. Agachado na estrada, passa. Some quando a toca seguinte a ele é achada |
+| Onça-pintada | 4 na mata fechada, longe do começo | de dia dorme no mato e foge de gente. De noite esturra e segue o jogador por trás, chegando mais perto (mais devagar com a lanterna acesa). Encarada por 1,2 s, desiste e foge; se chegar a 3 m pelas costas, dá o bote (−2). Não chega perto de quem está montado nem dos pousos |
 | Vigia do Corvo | rondando as tocas 4 a 10 ainda não achadas | vê num cone de ~53°: 19 m de dia, 9 m de noite, 28 m se a lanterna estiver acesa; agachado, metade. Troncos e moitas tapam a visão. Se a desconfiança (👁) enche, pega o jogador (−1) e o larga na fita da estrada. Quando a toca é achada, ele foge |
 
-**Caderno de campo**: olhar fixo por 1,5 s para cada um dos 5 bichos (garça, curucaca,
-quero-quero, jararaca, marimbondo) anota no caderno, com um texto sobre ele. Completo, dá a
+**Caderno de campo**: olhar fixo por 1,5 s para cada um dos 6 bichos (garça, curucaca,
+quero-quero, jararaca, marimbondo, onça-pintada) anota no caderno, com um texto sobre ele. Completo, dá a
 conquista **Naturalista** 🪶. O caderno aparece no diário [Tab]. Arquivos: `scripts/fauna.gd`
-(aves) e `scripts/perigos.gd` (cobras, marimbondos, vigias).
+(aves) e `scripts/perigos.gd` (cobras, marimbondos, vigias, salteadores, onças).
+
+**Ciclo do dia**: 1 hora do jogo = 100 s reais, então um dia inteiro dura 40 min
+(`SECONDS_PER_HOUR` em `scripts/day_cycle.gd`).
 
 ## Tropas
 
@@ -205,7 +211,7 @@ godot_console --path . -- --shot=C:/temp/carta.png --carta              # carta 
 godot_console --path . -- --shot=C:/temp/pagina.png --page=3            # página do diário do pouso 4
 godot_console --path . -- --shot=C:/temp/marco.png --marco=14 --hour=10 # marco de pedra 14, visto da trilha
 godot_console --path . -- --shot=C:/temp/pista.png --pista=4 --trail=0.42  # painel com a pista do pouso 5
-godot_console --path . -- --shot=C:/temp/garca.png --bicho=garca --dist=5  # também curucaca, queroquero, ninho, jararaca, marimbondo, vigia (--n=i, --ang, --hud=vida, --perigo liga os perigos)
+godot_console --path . -- --shot=C:/temp/garca.png --bicho=garca --dist=5  # também curucaca, queroquero, ninho, jararaca, marimbondo, vigia, salteador, onca (--onca=dorme|espreita, --lantern, --n=i, --ang, --hud=vida, --perigo liga os perigos)
 godot_console --path . -- --bench --sem=fauna,perigos,obs   # desempenho sem os sistemas novos (para comparar)
 ```
 

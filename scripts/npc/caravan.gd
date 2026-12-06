@@ -58,6 +58,8 @@ var ford_cum := -1.0
 const FORD_HOLD := 38.0
 const RANCHO_REACH := 32.0
 var holding := false
+## Pousou no rancho de Santana do Iapó para esperar a cheia passar.
+var flood_camp := false
 
 var members: Array[Dictionary] = []
 var tropeiros: Array[Tropeiro] = []
@@ -526,6 +528,10 @@ func _update_pouso(dt: float) -> void:
 				if _ember_t <= 0.0:
 					pouso.visible = false
 			_camp_retry -= dt
+			# Rio cheio: a tropa que chega ao vau pousa no rancho do Iapó e espera.
+			if flood and holding and _try_rancho():
+				flood_camp = true
+				return
 			if not camped_tonight and night > CAMP_NIGHT and rest <= 0.0 and _camp_retry <= 0.0:
 				# Pousa no rancho onde estiver; se não houver rancho pela frente,
 				# acampa na beira da trilha mesmo.
@@ -544,7 +550,11 @@ func _update_pouso(dt: float) -> void:
 				_light(true)
 		"acampado":
 			camp_timer -= dt
-			if camp_timer <= 0.0 or night < 0.3:
+			if flood_camp:
+				if not flood:
+					flood_camp = false
+					_leave_camp()
+			elif camp_timer <= 0.0 or night < 0.3:
 				_leave_camp()
 		"saindo":
 			camp_blend = maxf(camp_blend - dt / CAMP_BLEND, 0.0)
@@ -721,6 +731,7 @@ func camp_now() -> bool:
 
 ## Desfaz o pouso na hora (usado ao reposicionar a tropa).
 func end_camp_now() -> void:
+	flood_camp = false
 	if pouso_state == "" and camp_blend <= 0.0:
 		return
 	for t in tropeiros:

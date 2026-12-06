@@ -62,7 +62,17 @@ Ver a seção "Etapa 6" no fim deste arquivo (atualizada a cada passo concluído
 - Se o bench der FPS muito baixo também no backup antigo, é a máquina (aconteceu no notebook
   em 04/12/2026: 37 FPS até no código antigo; depois voltou a 64).
 
+## Etapa 7b (pedido: onça-pintada; bandidos logo depois do vau; pouso do Iapó antes do vau)
+- [x] onça-pintada (`perigos.gd _oncas`): dorme de dia, esturra e segue por trás à noite;
+      encarar faz fugir, de costas leva bote (−2); som `Ambience.make_esturro`; 6º bicho do caderno
+- [x] salteadores na beira da estrada a partir do vau (`_add_salteador`, sinal `assaltado`,
+      `main._on_assalto` devolve ~45 m pela estrada); aviso ao atravessar o vau
+- [x] pouso do Iapó ~50 m antes do vau (`gen_pousos`: fk − 16); as duas rodas de espera no
+      terreiro dele; na cheia, a tropa que sobe pousa no rancho (`caravan.flood_camp`)
+- [x] autoteste TUDO OK; bench 64.4 / 49.2
+- O ciclo do dia: 1 h de jogo = 100 s (`day_cycle.gd`), dia inteiro = 40 min.
+
 ## Próximas ideias (não pedidas ainda)
 - Testar jogando se achar as tocas e passar pelos vigias ficou difícil ou fácil demais
   (`HIDDEN_RANGE` em `camp_site.gd`, `VIGIA_RANGE_*` em `perigos.gd`, distâncias em `gen_sites`).
-- Onça-parda à noite (a lanterna espanta), tatu, seriema, veado-campeiro.
+- Tatu, seriema, veado-campeiro. Pegadas de onça na trilha como aviso.

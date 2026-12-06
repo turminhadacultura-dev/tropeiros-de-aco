@@ -156,10 +156,10 @@ func _add_bush(x: float, z: float, h: float, s: float) -> void:
 
 
 ## A linha de `a` até `b` passa por dentro de alguma moita?
-func bush_blocks(a: Vector3, b: Vector3) -> bool:
+func bush_blocks(a: Vector3, b: Vector3, margin: float = 0.8) -> bool:
 	var d := b - a
 	var n := int(d.length() / 0.8)
-	for k in range(1, n + 1):
+	for k in range(0 if margin > 1.0 else 1, n + 1):
 		var p := a + d * (float(k) / (n + 1))
 		var key := Vector2i(floori(p.x / BUSH_CELL), floori(p.z / BUSH_CELL))
 		for dx in [-1, 0, 1]:
@@ -168,7 +168,7 @@ func bush_blocks(a: Vector3, b: Vector3) -> bool:
 				if list == null:
 					continue
 				for bu: Vector4 in list:
-					if p.y < bu.w and Vector2(p.x - bu.x, p.z - bu.y).length() < bu.z * 0.8:
+					if p.y < bu.w and Vector2(p.x - bu.x, p.z - bu.y).length() < bu.z * margin:
 						return true
 	return false
 
