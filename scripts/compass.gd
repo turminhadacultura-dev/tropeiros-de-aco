@@ -1,7 +1,9 @@
 class_name Compass
 extends Control
-## Bússola horizontal no topo da tela. Mostra os pontos cardeais e, quando
-## há um acampamento por perto, um losango (impreciso de longe) na direção dele.
+## Bússola horizontal no topo da tela. Em cima dela vai o destino e a
+## distância em léguas (a leitura que o tropeiro faz do caminho); a tira de
+## pontos cardeais fica embaixo, como o instrumento. Quando há um acampamento
+## por perto, um losango (impreciso de longe) mostra a direção dele.
 
 var heading := 0.0          # radianos; 0 = norte (-Z)
 var target_bearing := 0.0
@@ -9,12 +11,14 @@ var has_target := false
 var target_alpha := 1.0
 var span := deg_to_rad(150.0)
 var font: Font
+## "Jaguariaíva — 9 léguas": o destino que a bússola aponta.
+var destino := ""
 
 const LABELS := {0: "N", 45: "NE", 90: "L", 135: "SE", 180: "S", 225: "SO", 270: "O", 315: "NO"}
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(560, 46)
+	custom_minimum_size = Vector2(560, 76)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -30,7 +34,13 @@ func _x_for(angle: float) -> float:
 func _draw() -> void:
 	var f := font if font else get_theme_default_font()
 	var w := size.x
-	var cy := size.y * 0.5
+	# O destino: a leitura que o tropeiro faz da bússola.
+	if destino != "":
+		var ds := f.get_string_size(destino, HORIZONTAL_ALIGNMENT_CENTER, -1, 22)
+		var dx := w * 0.5 - ds.x * 0.5
+		draw_string(f, Vector2(dx + 2, 26), destino, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0, 0, 0, 0.6))
+		draw_string(f, Vector2(dx, 24), destino, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0.95, 0.72, 0.38, 0.95))
+	var cy := size.y * 0.5 + 10.0
 	# Fundo em degradê nas pontas.
 	var bg := Color(0.05, 0.04, 0.03, 0.45)
 	draw_rect(Rect2(w * 0.1, cy - 13, w * 0.8, 26), bg)

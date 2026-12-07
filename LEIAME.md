@@ -1,4 +1,4 @@
-# Caminho das Tropas
+# Tropeiros de Aço: O Caminho das Tropas
 
 Exploração 3D em primeira pessoa por uma floresta de araucárias nos Campos Gerais.
 **Caminho de Viamão**, 1871: a estrada das tropas que ia dos campos de Viamão (RS) à
@@ -12,6 +12,15 @@ liberta. Pensado para jovens e adolescentes (12+).
 
 Feito em **Godot 4.7** (GDScript + shaders). Quase tudo é gerado por código: relevo,
 árvores, grama, céu e sons.
+
+## A abertura: a folha de rota
+
+A tela de título é o **nome do jogo** (TROPEIROS / DE AÇO) e nada mais. O clique em
+"Começar" **acende a folha de rota** — a capa de rota impressa que acompanha a tropa
+(`folha_rota` em `data/historia.json`): portador, tropa, carga, destino (Jaguariaíva,
+nove léguas), as instruções ao portador e as observações do capitão. É um formulário
+burocrático de 1871, não uma narração: é a primeira coisa que o jogador lê, e o
+começo do jogo.
 
 ## Como jogar
 
@@ -27,7 +36,7 @@ Feito em **Godot 4.7** (GDScript + shaders). Quase tudo é gerado por código: r
 | E | pegar, olhar, escutar, descobrir a obra, descansar junto ao fogo |
 | F | lanterna |
 | R | assobiar para a mula vir (depois do 3º acampamento) |
-| Tab ou J | diário: pinturas, conquistas e a pista atual |
+| Tab ou J | diário do tropeiro: bordo, cartas, pistas, campo e pinturas |
 | Esc | pausa (sensibilidade, volume, sair) |
 
 O progresso é salvo sozinho a cada descoberta e a cada 30 s. A narração em voz alta
@@ -76,23 +85,46 @@ luz, e nada delas aparece a mais de 34 m. O jogo não aponta o caminho: quem ach
   1–5, pelo **sol** (sol do meio-dia ao norte, nascente a leste) nas tocas 6–9, depois do
   desafio "Ler o Céu", e pelo **Cruzeiro do Sul** na toca 10, depois do "Céu do Sul". O
   painel do HUD volta a mostrar a sigla da bússola depois de 5 min de busca;
-- **painel no canto da tela** e **diário [Tab]**: mostram a pista atual;
+- **painel no canto da tela**: mostra o objetivo em uma linha, no formato da nota do
+  tropeiro (a origem entre parênteses e o verbo primeiro); a pista inteira fica na aba
+  **Pistas** do diário [Tab];
 - **marcos de pedra**: numerados, a cada 100 m de trilha, do lado direito de quem vai para o norte;
 - **fita vermelha**: marca a entrada do rastro. Mas há **14 fitas falsas** do Corvo, iguais,
   nunca no mesmo trecho e lado de uma verdadeira. Só a pista decide;
 - **marcas de facão**: mourões com um X claro, a cada 7–12 m, da fita até a toca. Só
   aparecem a menos de 22 m. Das fitas falsas saem 2–3 marcas que não levam a nada;
-- **bússola**: só mostra o rumo (N, L, S, O), sem marcar a toca;
+- **bússola**: em cima, o destino e a distância em léguas ("Jaguariaíva — 9 léguas",
+  contado pela trilha); embaixo, a tira de pontos cardeais do instrumento (N, L, S, O).
+  Nunca marca a toca;
 - **fumaça alta**: só sobe das tocas já encontradas (serve de referência na volta);
 - **notícias**: quanto mais tempo o jogador procura a mesma toca, mais certeiras ficam
   (depois de 3 min, o lado e o marco; depois de 7 min, o marco, o lado e o rumo). Aos
   10 min aparece um lembrete de como ler a pista.
 
+## O diário do tropeiro
+
+O diário [Tab] é o caderno de bordo do **Chico**, e não mais a lista de páginas do
+Joaquim. São cinco abas, cada uma com a sua voz:
+
+| Aba | O que tem |
+|---|---|
+| **Bordo** | as anotações do Chico, datadas (uma entrada a cada avanço na caminhada) |
+| **Cartas** | as páginas do Joaquim: papel dobrado, tinta antiga, com a pintura da viagem |
+| **Pistas** | as direções que o Chico recebeu, com a fonte entre parênteses |
+| **Campo** | o caderno de campo (os bichos) |
+| **Pinturas** | as dez obras do Joaquim |
+
+"**Novo**" é ícone e cor, nunca palavra: **!** verde na página que o jogador ainda não
+abriu, **\*** laranja na página que dá a pista do esconderijo seguinte (e, no
+visualizador, a frase em laranja *"Tem mais pra descer aqui."*).
+
 ## A história e os desafios
 
-A história fica em `data/historia.json`: a `carta` do começo, um capítulo por pouso
+A história fica em `data/historia.json`: a `folha_rota` (a capa de rota da abertura),
+a `carta` do começo, um capítulo por pouso
 (narração, desafio, texto de conclusão, conquista, página educativa e a página do
-`diario` do Joaquim), o `resgate` e o final (`final_completion`). No texto da carta e das páginas,
+`diario` do Joaquim), as anotações do `bordo` do Chico, o `resgate` e o final
+(`final_completion`). No texto da carta e das páginas,
 `{pista}` é trocado pela pista do pouso seguinte. O pouso *n* usa a obra *n* de `data/obras.json`.
 
 | # | Toca | Desafio | Como funciona no jogo |
@@ -224,13 +256,13 @@ instâncias) fica pesado. O modelo é usado no objeto "vento" e no capim dourado
 | `scripts/montaria.gd` | A mula do jogador: parada, vindo ao assobio ou montada (presa ao jogador, inclinando na ladeira) |
 | `scripts/npc/mule.gd`, `tropeiro.gd`, `rig.gd` | Mulas e tropeiros sapo montados por peças, com passada procedural, cabeça que acompanha o jogador, lampião à noite e balões de fala |
 | `scripts/audio.gd` | Vento e grilos sintetizados em tempo real; passos, cascos, cincerro, assobio e fogueira gerados por código |
-| `scripts/game_ui.gd`, `compass.gd` | Título, HUD com bússola e lista do desafio, narração, medalha, visualizador, caderno com medalhas, montagem das memórias, pausa, certificado |
+| `scripts/game_ui.gd`, `compass.gd` | Título, folha de rota, HUD com bússola em léguas e painel de objetivo, diário de tropeiro em cinco abas, narração, medalha, visualizador, montagem das memórias, pausa, certificado |
 | `scripts/main.gd` | Orquestra tudo, estados do jogo, salvamento, autoteste e capturas |
 
 ## Gerar o EXE (para compartilhar e testar)
 
 Dois cliques em **`GerarEXE.bat`** e o jogo vira um arquivo só:
-`build\CaminhoDasTropas.exe` — dá para mandar por e-mail, pendrive ou Google Drive
+`build\TropeirosDeAco.exe` — dá para mandar por e-mail, pendrive ou Google Drive
 e rodar em qualquer Windows.
 
 O que o script faz (`gerar_exe.py`, se quiser chamar na mão):

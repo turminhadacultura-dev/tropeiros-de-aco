@@ -16,6 +16,7 @@ signal sort_done
 signal voice_toggled(on: bool)
 signal ending_closed
 signal quality_changed(nivel: String)
+signal folha_closed
 
 const INK := Color(0.96, 0.92, 0.84)
 const ACCENT := Color(0.95, 0.62, 0.32)
@@ -28,6 +29,7 @@ var root: Control
 var loading: Control
 var loading_label: Label
 var title: Control
+var folha: Control
 var restart_btn: Button
 var start_label: Label
 var hud: Control
@@ -49,8 +51,11 @@ var sens_slider: HSlider
 var vol_slider: HSlider
 var ending: Control
 var viewer_page: Label
+var viewer_hint: Label
 var journal_badges: Label
-var journal_clue: Label
+var journal_bordo: VBoxContainer
+var journal_pistas: VBoxContainer
+var journal_obras: VBoxContainer
 var story: Control
 var reward: Control
 var sorter: Control
@@ -70,6 +75,10 @@ var _toast_tw: Tween
 var _story_labels := {}
 var _reward_labels := {}
 var _cert_labels := {}
+var _folha_labels := {}
+var _journal_tabs: Array[Button] = []
+var _journal_pages := {}
+var _journal_aba := 2
 var _sort_grid: GridContainer
 var _sort_feedback: Label
 var _sort_next := 0
@@ -113,6 +122,7 @@ func _ready() -> void:
 	_build_story()
 	_build_reward()
 	_build_sorter()
+	_build_folha()
 	_build_title()
 	fade = ColorRect.new()
 	fade.color = Color(0, 0, 0, 0)
@@ -185,7 +195,7 @@ func _build_loading() -> void:
 	box.grow_vertical = Control.GROW_DIRECTION_BOTH
 	box.add_theme_constant_override("separation", 18)
 	loading.add_child(box)
-	box.add_child(_label("Caminho das Tropas", 54, INK))
+	box.add_child(_label("Tropeiros de Aço", 54, INK))
 	loading_label = _label("", 22, Color(0.8, 0.72, 0.6))
 	box.add_child(loading_label)
 	loading.visible = true
@@ -214,9 +224,9 @@ func _build_title() -> void:
 	box.position = Vector2(110, 190)
 	box.add_theme_constant_override("separation", 10)
 	title.add_child(box)
-	box.add_child(_label("CAMINHO", 96, INK, HORIZONTAL_ALIGNMENT_LEFT))
-	box.add_child(_label("DAS TROPAS", 96, ACCENT, HORIZONTAL_ALIGNMENT_LEFT))
-	var sub := _label("Caminho de Viamão, 1871. O bando do Corvo levou o velho tropeiro Joaquim.\nAs páginas do diário dele estão escondidas nas tocas do bando, no meio da mata.", 24, Color(0.85, 0.8, 0.7), HORIZONTAL_ALIGNMENT_LEFT)
+	box.add_child(_label("TROPEIROS", 96, INK, HORIZONTAL_ALIGNMENT_LEFT))
+	box.add_child(_label("DE AÇO", 96, ACCENT, HORIZONTAL_ALIGNMENT_LEFT))
+	var sub := _label("O Caminho das Tropas", 28, Color(0.85, 0.8, 0.7), HORIZONTAL_ALIGNMENT_LEFT)
 	box.add_child(sub)
 	var sp := Control.new()
 	sp.custom_minimum_size = Vector2(0, 40)
@@ -227,7 +237,7 @@ func _build_title() -> void:
 	restart_btn.visible = false
 	restart_btn.pressed.connect(func() -> void: restart_pressed.emit())
 	box.add_child(restart_btn)
-	var keys := _label("WASD  andar      Shift  correr      Espaço  pular      C  agachar      E  interagir\nF  lanterna      R  assobiar para a mula      Tab  diário e pista      Esc  pausa      F11  tela cheia", 18, Color(0.75, 0.7, 0.62), HORIZONTAL_ALIGNMENT_LEFT)
+	var keys := _label("WASD  andar      Shift  correr      Espaço  pular      C  agachar      E  interagir\nF  lanterna      R  assobiar para a mula      Tab  diário do tropeiro      Esc  pausa      F11  tela cheia", 18, Color(0.75, 0.7, 0.62), HORIZONTAL_ALIGNMENT_LEFT)
 	keys.position = Vector2(110, 0)
 	keys.anchor_top = 1.0
 	keys.anchor_bottom = 1.0
@@ -241,9 +251,69 @@ func _build_title() -> void:
 func show_title(has_save: bool) -> void:
 	loading.visible = false
 	title.visible = true
+	title.modulate.a = 1.0
+	folha.visible = false
 	hud.visible = false
 	start_label.text = "Clique para continuar a caminhada" if has_save else "Clique para começar"
 	restart_btn.visible = has_save
+
+
+# ------------------------------------------------- a folha de rota (a abertura)
+
+## A capa de rota: o formulário impresso que acompanha a tropa. É a primeira
+## coisa que o jogador lê de verdade (o roteiro §4.2).
+func _build_folha() -> void:
+	folha = _full(Control.new())
+	var box := _paper_panel(folha, 900)
+	_folha_labels["titulo"] = _paper_label("", 30, PAPER_INK, HORIZONTAL_ALIGNMENT_LEFT)
+	box.add_child(_folha_labels["titulo"])
+	_folha_labels["subtitulo"] = _paper_label("", 21, PAPER_ACCENT, HORIZONTAL_ALIGNMENT_LEFT)
+	box.add_child(_folha_labels["subtitulo"])
+	_folha_labels["campos"] = _paper_label("", 21, PAPER_INK, HORIZONTAL_ALIGNMENT_LEFT)
+	box.add_child(_folha_labels["campos"])
+	_folha_labels["caminho"] = _paper_label("", 19, Color(0.35, 0.24, 0.13), HORIZONTAL_ALIGNMENT_LEFT)
+	box.add_child(_folha_labels["caminho"])
+	var sep := HSeparator.new()
+	sep.add_theme_constant_override("separation", 12)
+	box.add_child(sep)
+	_folha_labels["instrucoes"] = _paper_label("", 20, PAPER_INK, HORIZONTAL_ALIGNMENT_LEFT)
+	box.add_child(_folha_labels["instrucoes"])
+	_folha_labels["observacoes"] = _paper_label("", 20, PAPER_INK, HORIZONTAL_ALIGNMENT_LEFT)
+	box.add_child(_folha_labels["observacoes"])
+	_folha_labels["assinatura"] = _paper_label("", 20, PAPER_ACCENT, HORIZONTAL_ALIGNMENT_LEFT)
+	box.add_child(_folha_labels["assinatura"])
+	var b := _button("Começar a caminhada   [E]")
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(func() -> void: folha_closed.emit())
+	box.add_child(b)
+
+
+## O clique no título acende a folha: ela é a primeira coisa lida.
+func show_folha(dados: Dictionary, instant: bool = false) -> void:
+	(_folha_labels["titulo"] as Label).text = str(dados.get("titulo", ""))
+	(_folha_labels["subtitulo"] as Label).text = str(dados.get("subtitulo", ""))
+	var linhas: Array[String] = []
+	for c in dados.get("campos", []) as Array:
+		var par := c as Array
+		linhas.append("%s:  %s" % [str(par[0]), str(par[1])])
+	(_folha_labels["campos"] as Label).text = "\n".join(PackedStringArray(linhas))
+	(_folha_labels["caminho"] as Label).text = str(dados.get("caminho", ""))
+	var instr: Array[String] = []
+	var n := 1
+	for i in dados.get("instrucoes", []) as Array:
+		instr.append("%d.  %s" % [n, str(i)])
+		n += 1
+	(_folha_labels["instrucoes"] as Label).text = "Instruções ao portador:\n" + "\n".join(PackedStringArray(instr))
+	(_folha_labels["observacoes"] as Label).text = "Observações do capitão:\n" + str(dados.get("observacoes", ""))
+	(_folha_labels["assinatura"] as Label).text = str(dados.get("assinatura", ""))
+	folha.visible = true
+	folha.modulate.a = 0.0
+	if instant:
+		folha.modulate.a = 1.0
+		return
+	var tw := create_tween()
+	tw.tween_property(title, "modulate:a", 0.0, 0.5)
+	tw.tween_property(folha, "modulate:a", 1.0, 0.8)
 
 
 func _build_hud() -> void:
@@ -254,8 +324,8 @@ func _build_hud() -> void:
 	compass.anchor_right = 0.5
 	compass.offset_left = -300
 	compass.offset_right = 300
-	compass.offset_top = 18
-	compass.offset_bottom = 70
+	compass.offset_top = 8
+	compass.offset_bottom = 86
 	hud.add_child(compass)
 	counter = _label("", 24, INK, HORIZONTAL_ALIGNMENT_RIGHT)
 	counter.anchor_left = 1.0
@@ -308,7 +378,7 @@ func _build_hud() -> void:
 	osb.set_content_margin_all(14)
 	objective.add_theme_stylebox_override("panel", osb)
 	objective.position = Vector2(26, 70)
-	objective.custom_minimum_size = Vector2(330, 0)
+	objective.custom_minimum_size = Vector2(440, 0)
 	objective.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ov := VBoxContainer.new()
 	ov.add_theme_constant_override("separation", 6)
@@ -316,6 +386,8 @@ func _build_hud() -> void:
 	_obj_title = _label("", 22, ACCENT, HORIZONTAL_ALIGNMENT_LEFT)
 	ov.add_child(_obj_title)
 	_obj_lines = _label("", 21, INK, HORIZONTAL_ALIGNMENT_LEFT)
+	_obj_lines.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_obj_lines.custom_minimum_size = Vector2(412, 0)
 	ov.add_child(_obj_lines)
 	objective.visible = false
 	hud.add_child(objective)
@@ -377,8 +449,9 @@ func _build_hud() -> void:
 
 
 func set_objective(title_text: String, lines: Array[String]) -> void:
-	objective.visible = title_text != ""
+	objective.visible = title_text != "" or lines.size() > 0
 	_obj_title.text = title_text
+	_obj_title.visible = title_text != ""
 	_obj_lines.text = "\n".join(PackedStringArray(lines))
 
 
@@ -452,6 +525,9 @@ func _build_viewer() -> void:
 	viewer_page = _label("", 21, Color(0.95, 0.82, 0.6))
 	viewer_page.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(viewer_page)
+	viewer_hint = _label("", 20, Color(1.0, 0.62, 0.32))
+	viewer_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(viewer_hint)
 	box.add_child(_label("[E] ou [Esc] para voltar", 17, Color(0.7, 0.65, 0.55)))
 
 
@@ -459,6 +535,7 @@ func open_viewer(index: int, total: int, data: Dictionary, tex: Texture2D, page:
 	viewer_page.text = ""
 	if page.has("title"):
 		viewer_page.text = "📖  %s\n%s" % [str(page["title"]), str(page.get("text", ""))]
+	viewer_hint.text = str(page.get("dica", ""))
 	viewer_num.text = "Página %d de %d" % [index + 1, total]
 	viewer_tex.texture = tex
 	viewer_tex.visible = tex != null
@@ -471,48 +548,174 @@ func open_viewer(index: int, total: int, data: Dictionary, tex: Texture2D, page:
 	create_tween().tween_property(viewer, "modulate:a", 1.0, 0.5)
 
 
+## As cinco abas do diário do tropeiro (roteiro §6.4).
+const ABAS := ["Bordo", "Cartas", "Pistas", "Campo", "Pinturas"]
+
+
 func _build_journal() -> void:
 	journal = _full(Control.new())
 	journal.add_child(_dim(0.9))
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	box.add_theme_constant_override("separation", 22)
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 60
+	box.offset_right = -60
+	box.offset_top = 22
+	box.offset_bottom = -22
+	box.add_theme_constant_override("separation", 8)
 	journal.add_child(box)
-	box.add_child(_label("Diário de Joaquim", 46, ACCENT))
-	journal_clue = _label("", 22, INK)
-	journal_clue.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	journal_clue.custom_minimum_size = Vector2(1240, 0)
-	box.add_child(journal_clue)
-	journal_caderno = _label("", 19, Color(0.82, 0.9, 0.75))
-	journal_caderno.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	journal_caderno.custom_minimum_size = Vector2(1240, 0)
-	box.add_child(journal_caderno)
+	box.add_child(_label("Diário de Tropeiro", 44, ACCENT))
+	var tabs := HBoxContainer.new()
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	tabs.add_theme_constant_override("separation", 10)
+	box.add_child(tabs)
+	_journal_tabs.clear()
+	for nome in ABAS:
+		var tb := Button.new()
+		tb.text = nome
+		tb.custom_minimum_size = Vector2(170, 40)
+		tb.add_theme_font_size_override("font_size", 20)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.12, 0.09, 0.07, 0.9)
+		sb.border_color = Color(0.6, 0.45, 0.3, 0.7)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(4)
+		var sbh := sb.duplicate() as StyleBoxFlat
+		sbh.bg_color = Color(0.3, 0.18, 0.1, 0.95)
+		sbh.border_color = ACCENT
+		tb.add_theme_stylebox_override("normal", sb)
+		tb.add_theme_stylebox_override("hover", sbh)
+		tb.add_theme_stylebox_override("pressed", sbh)
+		tb.add_theme_color_override("font_color", INK)
+		var idx := _journal_tabs.size()
+		tb.pressed.connect(func() -> void: selecionar_aba(idx))
+		tabs.add_child(tb)
+		_journal_tabs.append(tb)
+	# Conteúdo: uma página por aba, dentro de um rolagem.
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box.add_child(scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(content)
+	_journal_pages.clear()
+	for nome in ABAS:
+		var p := VBoxContainer.new()
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p.add_theme_constant_override("separation", 10)
+		content.add_child(p)
+		_journal_pages[nome] = p
+	# Bordo: as anotações do Chico.
+	journal_bordo = VBoxContainer.new()
+	journal_bordo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	journal_bordo.add_theme_constant_override("separation", 6)
+	(_journal_pages["Bordo"] as VBoxContainer).add_child(journal_bordo)
+	# Cartas: as páginas do Joaquim, com a pintura de cada uma.
+	var cartas := _journal_pages["Cartas"] as VBoxContainer
+	cartas.add_child(_label("Papel dobrado, tinta antiga. Clique numa página para lê-la de novo.", 18, Color(0.75, 0.68, 0.58), HORIZONTAL_ALIGNMENT_LEFT))
 	journal_grid = GridContainer.new()
 	journal_grid.columns = 5
 	journal_grid.add_theme_constant_override("h_separation", 16)
-	journal_grid.add_theme_constant_override("v_separation", 16)
-	box.add_child(journal_grid)
-	journal_badges = _label("", 40)
+	journal_grid.add_theme_constant_override("v_separation", 10)
+	journal_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cartas.add_child(journal_grid)
+	# Pistas: as direções que deram ao Chico.
+	journal_pistas = VBoxContainer.new()
+	journal_pistas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	journal_pistas.add_theme_constant_override("separation", 6)
+	(_journal_pages["Pistas"] as VBoxContainer).add_child(journal_pistas)
+	# Campo: o caderno de campo.
+	journal_caderno = _label("", 19, Color(0.82, 0.9, 0.75))
+	journal_caderno.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	(_journal_pages["Campo"] as VBoxContainer).add_child(journal_caderno)
+	# Pinturas: as dez obras do Joaquim.
+	journal_obras = VBoxContainer.new()
+	journal_obras.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	journal_obras.add_theme_constant_override("separation", 6)
+	(_journal_pages["Pinturas"] as VBoxContainer).add_child(journal_obras)
+	journal_badges = _label("", 32)
 	box.add_child(journal_badges)
-	box.add_child(_label("Clique numa página para lê-la de novo.   [Tab] ou [Esc] para fechar", 17, Color(0.7, 0.65, 0.55)))
+	box.add_child(_label("[Tab] ou [Esc] para fechar", 17, Color(0.7, 0.65, 0.55)))
+	selecionar_aba(2)
 
 
-func fill_journal(obras: Array, textures: Array, collected: Array[bool], badges: Array[String] = [], clue: String = "", caderno: String = "") -> void:
-	journal_clue.text = clue
-	journal_clue.visible = clue != ""
-	journal_caderno.text = caderno
-	journal_caderno.visible = caderno != ""
+func selecionar_aba(idx: int) -> void:
+	_journal_aba = clampi(idx, 0, ABAS.size() - 1)
+	for i in _journal_tabs.size():
+		_journal_tabs[i].modulate = Color(1, 1, 1) if i == _journal_aba else Color(0.7, 0.66, 0.6)
+	for nome in ABAS:
+		(_journal_pages[nome] as VBoxContainer).visible = nome == ABAS[_journal_aba]
+
+
+## Preenche as cinco abas. `dados` traz obras, texturas, coletadas, medalhas,
+## bordo, pistas, campo e quais páginas o jogador já leu.
+func fill_journal(dados: Dictionary) -> void:
+	var badges: Array = dados.get("medalhas", [])
 	var row := PackedStringArray()
 	for b in badges:
 		row.append(b if b != "" else "○")
 	journal_badges.text = "Conquistas   " + "  ".join(row) if not badges.is_empty() else ""
+	# Bordo
+	for c in journal_bordo.get_children():
+		c.queue_free()
+	var bordos: Array = dados.get("bordo", [])
+	for e in bordos:
+		var ent := e as Dictionary
+		journal_bordo.add_child(_label(str(ent.get("titulo", "")), 23, ACCENT, HORIZONTAL_ALIGNMENT_LEFT))
+		var t := _label(str(ent.get("texto", "")), 20, INK, HORIZONTAL_ALIGNMENT_LEFT)
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		journal_bordo.add_child(t)
+	if bordos.is_empty():
+		journal_bordo.add_child(_label("O bordo ainda está em branco.", 20, Color(0.7, 0.66, 0.58), HORIZONTAL_ALIGNMENT_LEFT))
+	# Pistas
+	for c in journal_pistas.get_children():
+		c.queue_free()
+	var pistas: Array = dados.get("pistas", [])
+	for p in pistas:
+		var pe := p as Dictionary
+		journal_pistas.add_child(_label("(%s)" % str(pe.get("fonte", "")), 21, ACCENT, HORIZONTAL_ALIGNMENT_LEFT))
+		var pt := _label(str(pe.get("texto", "")), 20, INK, HORIZONTAL_ALIGNMENT_LEFT)
+		pt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		journal_pistas.add_child(pt)
+	if pistas.is_empty():
+		journal_pistas.add_child(_label("Ninguém te deu direção ainda. A carta do Joaquim vem primeiro.", 20, Color(0.7, 0.66, 0.58), HORIZONTAL_ALIGNMENT_LEFT))
+	# Campo
+	journal_caderno.text = str(dados.get("campo", ""))
+	# Pinturas
+	for c in journal_obras.get_children():
+		c.queue_free()
+	var obras: Array = dados.get("obras", [])
+	for o in obras:
+		var od := o as Dictionary
+		journal_obras.add_child(_label(str(od.get("titulo", "")), 23, ACCENT, HORIZONTAL_ALIGNMENT_LEFT))
+		var ot := _label(str(od.get("texto", "")), 20, INK, HORIZONTAL_ALIGNMENT_LEFT)
+		ot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		journal_obras.add_child(ot)
+	# Cartas: a grade de páginas
+	var texturas: Array = dados.get("texturas", [])
+	var coletadas: Array = dados.get("coletadas", [])
+	var lidas: Array = dados.get("lidas", [])
+	var atual := int(dados.get("atual", -1))
 	for c in journal_grid.get_children():
 		c.queue_free()
 	for i in obras.size():
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 0)
+		# "Novo" é ícone e cor, nunca a palavra (roteiro §6.5).
+		var marca := ""
+		var cor := Color(1, 1, 1)
+		if i < coletadas.size() and coletadas[i]:
+			if i == atual:
+				marca = "*"
+				cor = ACCENT
+			elif i >= lidas.size() or not bool(lidas[i]):
+				marca = "!"
+				cor = Color(0.45, 0.9, 0.5)
+		var ml := _label(marca, 22, cor)
+		ml.custom_minimum_size = Vector2(0, 26)
+		cell.add_child(ml)
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(230, 190)
+		b.custom_minimum_size = Vector2(230, 180)
 		b.clip_text = true
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.12, 0.09, 0.07, 0.9)
@@ -524,8 +727,8 @@ func fill_journal(obras: Array, textures: Array, collected: Array[bool], badges:
 		b.add_theme_stylebox_override("hover", sbh)
 		b.add_theme_stylebox_override("focus", sbh)
 		b.add_theme_stylebox_override("disabled", sb)
-		if collected[i]:
-			b.icon = textures[i] if i < textures.size() else null
+		if i < coletadas.size() and coletadas[i]:
+			b.icon = texturas[i] if i < texturas.size() else null
 			b.expand_icon = true
 			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
@@ -539,7 +742,8 @@ func fill_journal(obras: Array, textures: Array, collected: Array[bool], badges:
 			b.add_theme_font_size_override("font_size", 34)
 			b.add_theme_color_override("font_disabled_color", Color(0.5, 0.42, 0.34))
 			b.disabled = true
-		journal_grid.add_child(b)
+		cell.add_child(b)
+		journal_grid.add_child(cell)
 
 
 func _build_pause() -> void:
@@ -628,15 +832,15 @@ func show_certificate(title_text: String, msg: String, badges: Array[String]) ->
 	(_cert_labels["msg"] as Label).text = msg
 	(_cert_labels["badges"] as Label).text = " ".join(PackedStringArray(badges))
 	var d := Time.get_date_dict_from_system()
-	(_cert_labels["date"] as Label).text = "Caminho das Tropas  ·  %02d/%02d/%04d" % [d["day"], d["month"], d["year"]]
+	(_cert_labels["date"] as Label).text = "Tropeiros de Aço  ·  %02d/%02d/%04d" % [d["day"], d["month"], d["year"]]
 
 
 # ---------------------------------------------------------------- história
 
-func _paper_label(text: String, size: int, color: Color) -> Label:
+func _paper_label(text: String, size: int, color: Color, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
 	var l := Label.new()
 	l.text = text
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.horizontal_alignment = align
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
@@ -670,12 +874,12 @@ func _paper_panel(parent: Control, width: float) -> VBoxContainer:
 func _build_story() -> void:
 	story = _full(Control.new())
 	story.add_child(_dim(0.45))
-	var box := _paper_panel(story, 1040)
-	_story_labels["num"] = _paper_label("", 20, PAPER_ACCENT)
-	_story_labels["title"] = _paper_label("", 46, PAPER_INK)
-	_story_labels["text"] = _paper_label("", 25, PAPER_INK)
-	_story_labels["ch_title"] = _paper_label("", 30, PAPER_ACCENT)
-	_story_labels["ch_text"] = _paper_label("", 25, PAPER_INK)
+	var box := _paper_panel(story, 1140)
+	_story_labels["num"] = _paper_label("", 19, PAPER_ACCENT)
+	_story_labels["title"] = _paper_label("", 40, PAPER_INK)
+	_story_labels["text"] = _paper_label("", 22, PAPER_INK)
+	_story_labels["ch_title"] = _paper_label("", 27, PAPER_ACCENT)
+	_story_labels["ch_text"] = _paper_label("", 22, PAPER_INK)
 	for k in ["num", "title", "text"]:
 		box.add_child(_story_labels[k])
 	var sep := HSeparator.new()

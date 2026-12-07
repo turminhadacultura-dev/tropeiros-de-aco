@@ -1,6 +1,7 @@
 extends Node3D
-## Caminho das Tropas: orquestra a geração do mundo, o estado do jogo,
-## a interação com as obras, o salvamento e o modo de captura de tela.
+## Tropeiros de Aço: O Caminho das Tropas — orquestra a geração do mundo,
+## o estado do jogo, a interação com as obras, o salvamento e o modo de
+## captura de tela.
 
 enum State { LOADING, TITLE, PLAYING, VIEWER, JOURNAL, PAUSED, ENDING, NARRATION, REWARD, SORT }
 
@@ -94,6 +95,10 @@ var _flood_warn_t := 0.0
 var _search_t := 0.0
 var _search_for := -1
 var _search_hint_given := false
+## A folha de rota já foi acesa? (a abertura: o clique no título acende a folha)
+var _folha_aberta := false
+## De quanto em quanto tempo a bússola refaz a conta das léguas.
+var _bussola_t := 0.0
 
 # Etapa 7: fauna, perigos, vida e caderno de campo.
 const VIDA_MAX := 5
@@ -204,14 +209,15 @@ func _ready() -> void:
 	# números do perfil (num PC básico o campo de capim tem que ser bem menor).
 	_aplicar_qualidade(_nivel)
 	if _ja_aberto():
-		push_warning("O Caminho das Tropas já está aberto; esta segunda janela vai fechar.")
-		OS.alert("O Caminho das Tropas já está aberto em outra janela.", "Caminho das Tropas")
+		push_warning("O Tropeiros de Aço já está aberto; esta segunda janela vai fechar.")
+		OS.alert("O Tropeiros de Aço já está aberto em outra janela.", "Tropeiros de Aço")
 		get_tree().quit()
 		return
 	_setup_input()
 	ui = GameUI.new()
 	add_child(ui)
 	ui.start_pressed.connect(_start_game)
+	ui.folha_closed.connect(_start_game)
 	ui.restart_pressed.connect(_restart)
 	ui.resume_pressed.connect(_resume)
 	ui.quit_pressed.connect(_quit)
@@ -1416,7 +1422,7 @@ func _caderno_text() -> String:
 	var names := PackedStringArray()
 	for k: String in CADERNO:
 		names.append(str(CADERNO[k][0]) if list.has(k) else "?")
-	return "Caderno de campo (%d/%d):  %s      Olhe fixo para um bicho para anotá-lo." % [list.size(), CADERNO.size(), "  ·  ".join(names)]
+	return "Meu caderno de campo (%d/%d):  %s      Olhe fixo para um bicho para anotá-lo." % [list.size(), CADERNO.size(), "  ·  ".join(names)]
 
 
 func _build_start_sign() -> void:
@@ -1842,20 +1848,40 @@ func _clue_long(i: int) -> String:
 	return "A entrada do próximo esconderijo fica %s, do lado do %s: uma fita vermelha na beira da trilha. Dali, entre na mata %s, uns %d passos, seguindo as marcas de facão nos mourões." % [onde, p["lado"], rumo, p["passos"]]
 
 
-## A pista resumida para o painel do HUD.
+## A pista no painel do HUD: uma linha só, com a origem entre parênteses e o
+## verbo primeiro — o formato da nota do KRZ (roteiro §6.3).
 func _clue_lines(i: int) -> Array[String]:
 	var p := _clue_parts(i)
-	var t := str(p["trecho"])
-	var lines: Array[String] = [t.substr(0, 1).to_upper() + t.substr(1), "Fita vermelha do lado %s" % p["lado_curto"]]
+	var onde := str(p["trecho"])
 	if str(p["vau"]) != "":
-		lines.append(str(p["vau"]).substr(0, 1).to_upper() + str(p["vau"]).substr(1))
+		onde += ", " + str(p["vau"])
+	var rumo := ""
 	if _clue_mode(i) == "bussola" or (_search_for == i and _search_t > 300.0):
-		lines.append("Mata adentro: rumo %s (%s), ~%d passos" % [p["rumo"], p["rumo_curto"], p["passos"]])
+		# A bússola, e também quando o jogador já está há muito tempo procurando.
+		rumo = "rumo ao %s (%s)" % [p["rumo"], p["rumo_curto"]]
 	else:
-		var r := _rumo_ceu(i)
-		lines.append("Mata adentro: %s, ~%d passos" % [r.substr(0, 1).to_upper() + r.substr(1), p["passos"]])
-	lines.append("Siga as marcas de facão")
-	return lines
+		match _clue_mode(i):
+			"sol":
+				rumo = "%s (sem olhar a bússola)" % _rumo_curto(i)
+			"estrela":
+				rumo = _rumo_curto(i)
+	return ["(%s) Procure a fita vermelha %s, do lado do %s; entre na mata %s, uns %d passos, e siga as marcas de facão." % [_fonte_pista(i), onde, p["lado"], rumo, p["passos"]]]
+
+
+## De onde veio a pista (a fonte entre parênteses, como no diário).
+func _fonte_pista(i: int) -> String:
+	if i <= 0:
+		return "Da carta do Joaquim"
+	return "Da página %d do Joaquim" % i
+
+
+## O rumo pelo céu, curto, para a linha do HUD.
+func _rumo_curto(i: int) -> String:
+	var to := sites[i].global_position - world.site_gate[i]
+	var b := atan2(to.x, -to.z)
+	if _clue_mode(i) == "estrela":
+		return "de noite, com o Cruzeiro do Sul %s" % _relativo(PI, b)
+	return "com o sol do meio-dia %s" % _relativo(0.0, b)
 
 
 ## Esconderijo não achado: só brasa, nada visível de longe. Achado: o fogo
@@ -2002,7 +2028,7 @@ func _show_letter() -> void:
 func _show_page(i: int) -> void:
 	var d := _camp(i).get("diario", {}) as Dictionary
 	var text := str(d.get("texto", "{pista}")).replace("{pista}", _clue_long(i + 1))
-	ui.show_story("Página %d do diário" % (i + 1), str(d.get("titulo", "Diário de Joaquim")), text, "", "", "Guardar a página   [E]")
+	ui.show_story("Página %d do Joaquim" % (i + 1), str(d.get("titulo", "Uma página do Joaquim")), text, "", "", "Guardar a página   [E]")
 	_story_kind = "page"
 	_set_state(State.NARRATION)
 	_say(text)
@@ -2213,6 +2239,30 @@ func _update_clues() -> void:
 			rib.rotation = Vector3(sin(t * 2.3 + k) * 0.25, sin(t * 1.7 + k * 2.0) * 0.5, 0.0)
 
 
+## A bússola aponta o destino e a distância em léguas (roteiro §6.2).
+const LEGUAS_A_JAGUARIAIVA := 9.0
+
+
+func _atualizar_bussola() -> void:
+	var ri := -1
+	for i in world.pouso_names.size():
+		if world.pouso_names[i].contains("Jaguariaíva"):
+			ri = i
+			break
+	if ri < 0 or world.trail_cum.size() < 2:
+		ui.compass.destino = ""
+		return
+	# A distância é contada pela trilha, de Viamão até Jaguariaíva: nove léguas.
+	var destino_cum := world.pouso_cum[ri]
+	var unidade := maxf(destino_cum / LEGUAS_A_JAGUARIAIVA, 1.0)
+	var aqui := world.trail_cum[world.nearest_trail_index(player.global_position)]
+	var faltam := int(round(absf(destino_cum - aqui) / unidade))
+	if faltam <= 0:
+		ui.compass.destino = "Jaguariaíva — chegando"
+	else:
+		ui.compass.destino = "Jaguariaíva — %d %s" % [faltam, "légua" if faltam == 1 else "léguas"]
+
+
 func _update_objective() -> void:
 	if state == State.LOADING:
 		ui.set_objective("", [])
@@ -2220,16 +2270,17 @@ func _update_objective() -> void:
 	if _escort and not _escort_done:
 		var goal := _escort_rancho()
 		var dist := int(goal.global_position.distance_to(player.global_position)) if goal else 0
-		ui.set_objective("Leve o Joaquim ao Pouso de Jaguariaíva", ["Pela estrada, de volta para o sul (~%d m)" % dist, "Salteadores na beira da estrada: passe agachado [C]", "Não deixe o Joaquim para trás"] as Array[String])
+		ui.set_objective("", ["(Da toca do Corvo) Leve o Joaquim até o Pouso de Jaguariaíva, de volta pela estrada (~%d m)." % dist,
+			"Salteadores na beira da estrada: passe agachado [C]. Não deixe o Joaquim para trás."] as Array[String])
 		return
 	if _preso_na_cheia() and not (_current >= 0 and _current < sites.size() and stage[_current] == 1):
-		var lines: Array[String] = ["A chuva encheu o Iapó: ninguém atravessa o vau.", "☐  Durma no Pouso de Santana do Iapó (na porta da casa) para a água baixar"]
-		ui.set_objective("Esperar a cheia baixar", lines)
+		var lines: Array[String] = ["(Do Pouso de Santana do Iapó) Espere a cheia baixar.", "☐  Durma no Pouso de Santana do Iapó (na porta da casa) para a água baixar"]
+		ui.set_objective("", lines)
 		return
 	if _current < 0 or _current >= sites.size() or stage[_current] >= 3:
 		var k := _next_clue()
 		if k >= 0:
-			ui.set_objective("Pista: esconderijo %d" % (k + 1), _clue_lines(k))
+			ui.set_objective("", _clue_lines(k))
 		else:
 			ui.set_objective("", [])
 		return
@@ -2321,6 +2372,18 @@ func _start_game() -> void:
 	ui.show_toast("De volta à trilha. %d de %d páginas do diário recuperadas." % [collected.count(true), obras.size()], 4.0)
 
 
+## A abertura: a folha de rota é a primeira coisa que o jogador lê. O clique no
+## título acende a folha; da folha em diante, o jogo começa.
+func _abrir_folha() -> void:
+	if state != State.TITLE:
+		return
+	if _folha_aberta:
+		_start_game()
+		return
+	_folha_aberta = true
+	ui.show_folha(historia.get("folha_rota", {}) as Dictionary)
+
+
 func _restart() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	get_tree().reload_current_scene()
@@ -2374,17 +2437,17 @@ func _input(event: InputEvent) -> void:
 				var mb := event as InputEventMouseButton
 				if ui.restart_btn.visible and ui.restart_btn.get_global_rect().has_point(mb.position):
 					return
-				_start_game()
+				_abrir_folha()
 				get_viewport().set_input_as_handled()
 			elif event.is_action_pressed("interact"):
-				_start_game()
+				_abrir_folha()
 		State.PLAYING:
 			if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			elif event.is_action_pressed("pause"):
 				_set_state(State.PAUSED)
 			elif event.is_action_pressed("journal"):
-				ui.fill_journal(_journal_cards(), textures, collected, _badges(), _journal_clue(), _caderno_text())
+				ui.fill_journal(_dados_diario())
 				_set_state(State.JOURNAL)
 			elif event.is_action_pressed("interact"):
 				_interact()
@@ -2466,10 +2529,15 @@ Para descer, aperte [E].", 6.0)
 
 func _open_viewer(i: int, return_to: State) -> void:
 	_viewer_return = return_to
+	_set_flag("lida_%d" % i, true)
 	var r := _camp(i).get("reward", {}) as Dictionary
 	var page := {}
 	if stage[i] >= 2:
 		page = (r.get("educational_page", r.get("story_unlock", {}))) as Dictionary
+	# A página que dá a pista do esconderijo seguinte tem a tinta mais fresca.
+	if i == _pagina_atual() and i < sites.size() - 1:
+		page = page.duplicate()
+		page["dica"] = "Tem mais pra descer aqui."
 	var d := _camp(i).get("diario", {}) as Dictionary
 	var texto := str(d.get("texto", str(_camp(i).get("completion_text", "")))).replace("{pista}", _clue_long(i + 1) if i + 1 < sites.size() else "")
 	# A pintura da viagem é a ilustração da página; a legenda é o texto dela.
@@ -2494,13 +2562,36 @@ func _close_viewer() -> void:
 	_check_ending()
 
 
-func _journal_clue() -> String:
-	var k := _next_clue()
-	if k >= 0:
-		return "Pista para o esconderijo %d:  %s" % [k + 1, _clue_long(k)]
-	if collected.count(false) == 0:
-		return "Todas as páginas recuperadas."
-	return "Encontre o próximo esconderijo para achar mais uma página."
+## As direções que o Chico recebeu, na ordem em que chegaram (aba Pistas
+## do diário): a carta primeiro, depois cada página do Joaquim.
+func _pistas_lista() -> Array:
+	var out: Array = []
+	if bool(_get_flag("carta_lida")):
+		out.append({"fonte": "Da carta do Joaquim", "texto": _clue_long(0)})
+	for k in sites.size():
+		if k < sites.size() - 1 and collected[k]:
+			out.append({"fonte": "Da página %d do Joaquim" % (k + 1), "texto": _clue_long(k + 1)})
+	return out
+
+
+## O bordo do Chico: as anotações que ele vai escrevendo conforme a
+## caminhada anda (roteiro §6.4).
+func _bordo_lista() -> Array:
+	var out: Array = []
+	var paginas := collected.count(true)
+	for e in historia.get("bordo", []) as Array:
+		var ent := e as Dictionary
+		var quando := str(ent.get("quando", ""))
+		var mostrar := false
+		if quando == "carta":
+			mostrar = bool(_get_flag("carta_lida"))
+		elif quando == "escolta":
+			mostrar = bool(_get_flag("escolta"))
+		elif quando.begins_with("paginas:"):
+			mostrar = paginas >= int(quando.substr(8))
+		if mostrar:
+			out.append(ent)
+	return out
 
 
 ## Depois da última página, o final da jornada.
@@ -2531,6 +2622,37 @@ func _show_final() -> void:
 	_set_state(State.PLAYING)
 
 
+## Os dados das cinco abas do diário do tropeiro.
+func _dados_diario() -> Dictionary:
+	return {
+		"obras": _journal_cards(),
+		"texturas": textures,
+		"coletadas": collected,
+		"medalhas": _badges(),
+		"bordo": _bordo_lista(),
+		"pistas": _pistas_lista(),
+		"campo": _caderno_text(),
+		"lidas": _paginas_lidas(),
+		"atual": _pagina_atual(),
+	}
+
+
+## Quais páginas o jogador já abriu (o "!" verde some depois de lida).
+func _paginas_lidas() -> Array:
+	var out: Array = []
+	for k in sites.size():
+		out.append(bool(_get_flag("lida_%d" % k)))
+	return out
+
+
+## A página que dá a pista do esconderijo atual (é a que leva o asterisco).
+func _pagina_atual() -> int:
+	var k := _next_clue()
+	if k <= 0:
+		return -1
+	return k - 1
+
+
 ## Cartões do diário: uma página por toca. Cada página leva a ilustração da
 ## pintura da viagem (a obra que o Joaquim deixou) e a legenda dela.
 func _journal_cards() -> Array:
@@ -2540,7 +2662,9 @@ func _journal_cards() -> Array:
 		if k < obras.size():
 			var o := obras[k] as Dictionary
 			legenda = "%s\n%s" % [str(o.get("titulo", "")), str(o.get("texto", ""))]
-		out.append({"titulo": "Página %d\n%s" % [k + 1, str(_camp(k).get("title", ""))], "legenda": legenda})
+		var dia := _camp(k).get("diario", {}) as Dictionary
+		var titulo := str(dia.get("titulo", _camp(k).get("title", "")))
+		out.append({"titulo": "Página %d\n%s" % [k + 1, titulo], "legenda": legenda})
 	return out
 
 
@@ -2575,10 +2699,14 @@ func _process(delta: float) -> void:
 	ui.clock.text = day.clock_text()
 	ui.counter.text = "Páginas  %d / %d" % [collected.count(true), obras.size()]
 
-	# Bússola: só o rumo (N, L, S, O). Achar o pouso é com a pista do diário.
+	# Bússola: o destino em léguas, e a tira de pontos cardeais do instrumento.
 	var fwd := player.forward()
 	ui.compass.heading = atan2(fwd.x, -fwd.z)
 	ui.compass.has_target = false
+	_bussola_t -= delta
+	if _bussola_t <= 0.0:
+		_bussola_t = 0.4
+		_atualizar_bussola()
 	_update_clues()
 
 	# Chegada a um acampamento: narração e começo do desafio.
@@ -4145,6 +4273,7 @@ func _run_shot() -> void:
 		vida = int(_args["hud"])
 		ui.set_vida(vida, VIDA_MAX)
 		ui.set_detect(0.6)
+		_flags["carta_lida"] = true
 	if _args.has("cheio"):
 		enchente.force("cheio")
 		_on_flood_changed("cheio")
@@ -4324,11 +4453,17 @@ func _run_shot() -> void:
 	if _args.has("journal"):
 		for i in collected.size():
 			collected[i] = i % 3 != 2
-		ui.fill_journal(_journal_cards(), textures, collected, _badges(), _journal_clue(), _caderno_text())
+		_flags["carta_lida"] = true
+		ui.fill_journal(_dados_diario())
 		ui.journal.visible = true
 	if _args.has("title"):
 		ui.hud.visible = false
 		ui.show_title(false)
+	if _args.has("folha"):
+		ui.hud.visible = false
+		ui.show_folha(historia.get("folha_rota", {}) as Dictionary, true)
+	if _args.has("aba"):
+		ui.selecionar_aba(int(_args["aba"]))
 	var frames := int(_args.get("frames", "120"))
 	for f in frames:
 		await get_tree().process_frame

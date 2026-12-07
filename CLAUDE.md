@@ -1,4 +1,4 @@
-# Caminho das Tropas — notas para o Claude Code
+# Tropeiros de Aço: O Caminho das Tropas — notas para o Claude Code
 
 Jogo em Godot 4.7.2 (GDScript), tudo gerado por código. O `LEIAME.md` descreve os arquivos.
 A pasta fica no OneDrive e é aberta em dois PCs (notebook RTX 3050 e desktop RTX 3060).
@@ -289,6 +289,39 @@ mostrava só cartões de texto. Sobravam código morto e uma mensagem errada.
 - **Os textos do diário e a página do HTML** (`..\Caminho das Tropas - Documento do Jogo.md`)
       ainda podem falar de "achar a pintura na toca" — vale conferir e ajustar, para a história
       do jogo e o texto do diário contarem a mesma coisa.
+
+## Etapa 12 (06-07/12/2026 — re-branding: Tropeiros de Aço)
+O jogo agora se chama **Tropeiros de Aço: O Caminho das Tropas**. A marca e o texto novo
+estão em `..\roteiro_tropeiros_de_aço.md`, que manda no que o jogador lê.
+- [x] **Marca no código**: `project.godot` (nome e descrição), `export_presets.cfg` (produto,
+      empresa, descrição e caminho do EXE), `gerar_exe.py` (`TropeirosDeAco.exe` /
+      `TropeirosDeAcoBasico.exe`), `LEIAME.md`, `mobile/sincronizar.py` (nome do APK) e o
+      `export_presets.cfg` do espelho Android. O `package/unique_name` do Android **não** mudou:
+      o identidade do app não se mexe em re-branding.
+- [x] **A abertura é a folha de rota**: a tela de título é só o nome (TROPEIROS / DE AÇO +
+      "O Caminho das Tropas", sem parágrafo); o clique **acende a folha de rota** (`folha_rota`
+      em `data/historia.json`, painel novo em `game_ui.gd`), que é a primeira coisa lida.
+      O jogo começa em "Começar a caminhada [E]" (`main.gd _abrir_folha`).
+- [x] **HUD**: a bússola mostra o destino em léguas ("Jaguariaíva — 9 léguas", contado pela
+      trilha) em cima da tira de pontos cardeais (`compass.gd destino`, `main.gd
+      _atualizar_bussola`); o painel de objetivo virou **uma linha** no formato da nota do
+      KRZ (origem entre parênteses, verbo primeiro: "(Da carta do Joaquim) Procure a fita
+      vermelha..."), e a pista inteira passou para a aba **Pistas** do diário.
+- [x] **Diário de Tropeiro**: cinco abas — Bordo (as anotações datadas do Chico), Cartas (as
+      páginas do Joaquim com a pintura), Pistas (as direções que ele recebeu), Campo (o caderno
+      de bichos) e Pinturas (as 10 obras). "Novo" é **!** verde na página ainda não lida e
+      **\*** laranja na página que dá a pista do esconderijo seguinte (`main.gd _bordo_lista`,
+      `_pistas_lista`, `_pagina_atual`; `game_ui.gd fill_journal`).
+- [x] **Textos**: carta nova (roteiro §5, com a ferradura marcada a ferro e "Vai, Chico. Conta
+      as léguas."), títulos novos das 9 páginas do Joaquim, `resgate` e `final_completion`
+      ("Tropeiro de Aço"), conquista final "Tropeiro de Aço", certificado "Tropeiros de Aço · dd/mm/aaaa".
+- [x] Capturas conferidas: `--title`, `--folha` (nova), `--journal --aba=0..4`, `--hud`, `--carta`.
+- [x] Espelho Android sincronizado (`mobile/sincronizar.py`).
+- **Autoteste: o baseline de 7 falhas virou 1.** Nenhuma falha nova: as 6 que sumiram são as
+  do vigia, do salteador, da onça e do desmaio, que dependem do **ritmo do laço headless**
+  (a IA sorteia por chamada de `_process`, então quantos sorteios por segundo dependem da
+  velocidade da máquina). Medir de novo no mesmo notebook antes de tratar qualquer uma delas
+  como regressão. Bench 174.3 médio / 84.7 no 1% pior (bem acima da faixa anotada antes).
 
 ## Problema "a tela pisca e trava ao virar o mouse" (notebook, 04/12/2026)
 - Não reproduzido: bench normal 59/44 FPS; `--bench --giro` (gira a câmera como o mouse) 54/38, pior

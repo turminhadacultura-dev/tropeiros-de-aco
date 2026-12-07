@@ -1,10 +1,10 @@
 {
   "game_id": "caminho_das_tropas",
-  "title": "Caminho das Tropas",
+  "title": "Tropeiros de Aço",
   "target_age": "12+",
   "carta": {
-    "titulo": "Uma carta sem remetente",
-    "texto": "Caminho de Viamão, outono de 1871.\n\nSe esta carta chegou até você, é porque eu não voltei. Sou eu, Joaquim, o velho tropeiro que te ensinou a ler o caminho.\n\nO bando do Corvo está na minha cola. Eles se escondem em tocas no meio da mata, longe da estrada, e mudam de toca toda noite. Se me pegarem, vou deixar em cada toca uma página deste diário. Cada página vai dizer onde fica a toca seguinte.\n\nOs marcos de pedra da beira do caminho contam a estrada de cem em cem metros. Use-os. O bando marca a entrada das tocas com fita vermelha e o caminho com marcas de facão, mas também amarra fitas falsas para enganar quem vem atrás. Só a pista certa separa uma da outra.\n\n{pista}"
+    "titulo": "Sem remetente",
+    "texto": "Caminho de Viamão, 14 de março de 1871.\n\nSe esta carta chegou até você, é porque eu não voltei. Sou eu, Joaquim, o velho tropeiro que te ensinei a ler o caminho.\n\nO bando do Corvo me levou na descida da coxilha. São quatro, e o chefe usa poncho preto. O Corvo. Eles se escondem em tocas no meio da mata, longe da estrada, e mudam de toca toda noite. Se me pegarem — e já me pegaram — vou deixar em cada toca uma página deste diário. Cada página vai dizer onde fica a toca seguinte.\n\nUsa o que eu te ensinei, que é o que ninguém te vai ensinar de novo:\n\nOs marcos de pedra da beira do caminho contam a estrada de cem em cem metros. Use-os. O bando marca a entrada das tocas com fita vermelha e o caminho com marcas de facão nos mourões. Mas também amarra fitas falsas para enganar quem vem atrás. Só a pista certa separa uma da outra. Não confie no que se vê. Confie no que a página diz.\n\nE uma coisa que eu nunca disse a ninguém, e digo a ti porque é a tua vez: se a ferradura aparecer marcada a ferro, não é o bando. É a nossa ferradura, é a companhia. Se a marca estiver do lado errado do mourão, é o Corvo — e ele está mais perto de ti do que parece.\n\nVou deixar o caminho escrito, porque já não confio na minha memória:\n\n{pista}\n\nVai, Chico. Conta as léguas.\n\n— Joaquim"
   },
   "acampamentos": [
     {
@@ -35,7 +35,7 @@
         }
       },
       "diario": {
-        "titulo": "Diário de Joaquim, página 1",
+        "titulo": "A descida da coxilha",
         "texto": "Me pegaram na descida da coxilha. São quatro, e o chefe usa poncho preto: o Corvo. Querem que eu leve eles até as tropas que carregam dinheiro da feira. Escrevo escondido, à luz da brasa. Ouvi eles falando da próxima toca.\n\n{pista}"
       }
     },
@@ -62,7 +62,7 @@
         }
       },
       "diario": {
-        "titulo": "Diário de Joaquim, página 2",
+        "titulo": "Andando de noite",
         "texto": "Andamos de noite, longe da estrada. O Corvo não usa o caminho dos tropeiros: corta pela mata e marca as árvores com o facão para os homens dele não se perderem. Amanhã vamos para perto do Iapó.\n\n{pista}"
       }
     },
@@ -93,7 +93,7 @@
         }
       },
       "diario": {
-        "titulo": "Diário de Joaquim, página 3",
+        "titulo": "O Iapó cheio",
         "texto": "O Iapó encheu de madrugada e o bando ficou preso deste lado, furioso. Vi as tropas paradas lá embaixo, em Santana, esperando. O Corvo olhava para elas como quem conta dinheiro. Quando a água baixar, atravessamos.\n\n{pista}"
       }
     },
@@ -121,7 +121,7 @@
         }
       },
       "diario": {
-        "titulo": "Diário de Joaquim, página 4",
+        "titulo": "Pinhão e água",
         "texto": "Eles me dão pinhão e água, e só. Um dos homens, o mais novo, me olha com pena. Acho que não está aqui porque quer. Amanhã a toca é mais longe ainda da estrada.\n\n{pista}"
       }
     },
@@ -152,7 +152,7 @@
         }
       },
       "diario": {
-        "titulo": "Diário de Joaquim, página 5",
+        "titulo": "A mentira",
         "texto": "O Corvo quer que eu diga em que pouso dormem as tropas que voltam da feira com dinheiro. Menti: falei Jaguariaíva. Ganho tempo. Que alguém leia isto antes que ele descubra.\n\n{pista}"
       }
     },
@@ -183,7 +183,7 @@
         }
       },
       "diario": {
-        "titulo": "Diário de Joaquim, página 6",
+        "titulo": "A cuia",
         "texto": "O moço que tem pena de mim me deixou ficar com a minha cuia. Escondi nela um pedaço da fita deles. Se alguém está seguindo, vai entender: estou vivo.\n\n{pista}"
       }
     },
@@ -215,7 +215,7 @@
         "sound_album_unlock": true
       },
       "diario": {
-        "titulo": "Diário de Joaquim, página 7",
+        "titulo": "O cincerro da madrinha",
         "texto": "Passou uma tropa pela estrada, perto daqui. Eu ouvia o cincerro da madrinha. O Corvo tapou a minha boca até ela ir embora. Faltam poucas tocas até a dele.\n\n{pista}"
       }
     },
@@ -246,7 +246,7 @@
         }
       },
       "diario": {
-        "titulo": "Diário de Joaquim, página 8",
+        "titulo": "O marco antigo",
         "texto": "Riscando no marco antigo, quase me pegaram. Se foi você quem leu: a toca do Corvo está perto, e ele já desconfia da minha mentira. Vá de noite. Olhe o céu do sul.\n\n{pista}"
       }
     },
@@ -277,7 +277,7 @@
         }
       },
       "diario": {
-        "titulo": "Diário de Joaquim, página 9",
+        "titulo": "A última página",
         "texto": "Última página. Amanhã o Corvo me leva para a toca dele, a mais funda de todas. Vou esconder lá a última página. Quem juntar todas as páginas vai entender o que eu carrego, e por que não posso deixar o Corvo ficar com isso.\n\n{pista}"
       }
     },
@@ -306,7 +306,7 @@
       "reward": {
         "badge": {
           "id": "tropeiro",
-          "title": "Tropeiro",
+          "title": "Tropeiro de Aço",
           "icon": "🏆"
         },
         "educational_page": {
@@ -318,13 +318,86 @@
     }
   ],
   "final_completion": {
-    "title": "Tropeiro do Caminho de Viamão",
-    "message": "No Pouso de Jaguariaíva, o Joaquim mal recupera o fôlego e já conta tudo. A Dona Firmina manda esconder a carga no mato e deixa os tropeiros de vigia, com as lanternas apagadas.\n\nDe madrugada o Corvo chega com o bando e encontra o terreiro vazio. De repente, um círculo de lanternas se acende em volta. O bando foge pela mata e nunca mais é visto no Caminho de Viamão.\n\nSó um não corre: o moço que tinha pena do Joaquim. \"Ele me deixou ficar com a cuia\", diz o velho. \"Merece uma chance.\" E o moço segue viagem com a tropa, de tropeiro aprendiz, como um dia você foi.\n\nO mapa do caminho, página por página, agora está com quem sabe usá-lo: com você.",
+    "title": "Tropeiro de Aço",
+    "message": "No Pouso de Jaguariaíva, o Joaquim mal recupera o fôlego e já conta tudo. A Dona Firmina manda esconder a carga no mato e deixa os tropeiros de vigia, com as lanternas apagadas.\n\nDe madrugada o Corvo chega com o bando e encontra o terreiro vazio. De repente, um círculo de lanternas se acende em volta. O bando foge pela mata e nunca mais é visto no Caminho de Viamão.\n\nSó um não corre: o moço que tinha pena do Joaquim. \"Ele me deixou ficar com a cuia\", diz o velho. \"Merece uma chance.\" E o moço segue viagem com a tropa, de tropeiro aprendiz, como um dia você foi.\n\nO mapa do caminho, página por página, agora está com quem sabe usá-lo: com você.\n\nA ferradura que você achou na cuia do moço tem a marca a ferro de um lado só. Do outro, você marca a sua. A companhia vai saber que o Chico chegou.",
     "rewards": []
   },
   "resgate": {
     "titulo": "Joaquim",
-    "texto": "Atrás da barraca, amarrado a uma araucária, um velho de chapéu desabado levanta a cabeça e sorri. \"Sabia que você vinha.\" Você corta as cordas.\n\n\"O Corvo saiu de madrugada para Jaguariaíva, atrás da minha mentira\", diz o Joaquim, esfregando os pulsos. \"Só que eu errei a conta: hoje quem pousa lá é a tropa da Dona Firmina, com o dinheiro da feira. Temos que chegar antes dele e avisar. Vamos pela estrada, de volta para o sul. E de olho: os homens dele ainda vigiam o caminho.\"",
+    "texto": "Atrás da barraca, amarrado a uma araucária, um velho de chapéu desabado levanta a cabeça e sorri. \"Sabia que você vinha.\" Você corta as cordas.\n\n\"O Corvo saiu de madrugada para Jaguariaíva, atrás da minha mentira\", diz o Joaquim, esfregando os pulsos. \"Só que eu errei a conta: hoje quem pousa lá é a tropa da Dona Firmina, com o dinheiro da feira. Temos que chegar antes dele e avisar. Vamos pela estrada, de volta para o sul. E de olho: os homens dele ainda vigiam o caminho.\"\n\nEle olha para as páginas que você carrega e baixa a voz. \"E você, Chico: agora que pegou todas, você é tropeiro da companhia. A ferradura se marca a ferro — e a marca fica para o outro achar.\"",
     "objetivo": "Leve o Joaquim até o Pouso de Jaguariaíva, antes do Corvo."
-  }
+  },
+  "folha_rota": {
+    "titulo": "COMPANHIA DE TROPAS DO CAMINHO DE VIAMÃO",
+    "subtitulo": "Capa de Rota nº 14 — Início da Temporada",
+    "campos": [
+      [
+        "Portador",
+        "Chico Léguas"
+      ],
+      [
+        "Tropa",
+        "sete muares e uma mula de carga"
+      ],
+      [
+        "Carga",
+        "charque, feijão, fumo, sal"
+      ],
+      [
+        "Destino",
+        "Jaguariaíva — nove léguas (e daí, até Sorocaba)"
+      ],
+      [
+        "Per intermediary",
+        "pousos de Ponta Grossa, Santana do Iapó, Piraí"
+      ]
+    ],
+    "caminho": "caminho: Itararé → Ponta Grossa → Santana do Iapó → Piraí → Jaguariaíva",
+    "instrucoes": [
+      "A carga não se abre. A carga é a confiança de quem pagou.",
+      "O ferro da ferradura se marca a ferro, e não a lápis. Fica para o outro achar.",
+      "Quem não conhece o caminho, para no pouso e espera. Não se inventa caminho na mata.",
+      "Se a água subir, espere. A monção passa. Sempre passa.",
+      "A muda do tempo não é assunto de tropeiro. Não é assunto de ninguém. Siga a marca."
+    ],
+    "observacoes": "Se encontrar um homem alto, de sobretudo empoeirado e óculos de latão, não converse. Ele não é desta estrada. Ninguém nesta estrada fala inglês.",
+    "assinatura": "Castro, 14 de março — o capitão não assinou."
+  },
+  "bordo": [
+    {
+      "titulo": "Bordo — 14 de março de 1871",
+      "quando": "carta",
+      "texto": "Peguei a folha de rota com o capataz. Nove léguas até Jaguariaíva, e o tempo fechou de manhã. O Joaquim sumiu na coxilha. Vou contar os marcos e ver onde param as fitas."
+    },
+    {
+      "titulo": "Bordo — 15 de março de 1871",
+      "quando": "paginas:1",
+      "texto": "Primeira página, escrita à luz da brasa. Levaram o Joaquim na descida da coxilha, quatro homens, e o chefe usa poncho preto. A fita vermelha é deles. Só que nem toda fita é deles."
+    },
+    {
+      "titulo": "Bordo — 18 de março de 1871",
+      "quando": "paginas:3",
+      "texto": "Três páginas. O Iapó encheu e prendeu o bando do outro lado. Ele anda de noite, longe da estrada, e risca as árvores com facão para os homens dele não se perderem. Estou contando os marcos igual ele mandou."
+    },
+    {
+      "titulo": "Bordo — 21 de março de 1871",
+      "quando": "paginas:5",
+      "texto": "Cinco páginas. O Corvo quer saber em que pouso dorme o dinheiro da feira, e o Joaquim mentiu: disse Jaguariaíva. Mentira boa. Mentira que me dá tempo."
+    },
+    {
+      "titulo": "Bordo — 24 de março de 1871",
+      "quando": "paginas:7",
+      "texto": "Sete páginas. Passou uma tropa na estrada, perto da toca, e o Joaquim ouviu o cincerro da madrinha. O moço do bando tem pena dele. Não sei se isso é sorte ou armadilha."
+    },
+    {
+      "titulo": "Bordo — 27 de março de 1871",
+      "quando": "paginas:9",
+      "texto": "Nove páginas. Falta a última, que está na toca do Corvo. Ele mandou olhar o céu do sul, de noite. Eu tenho o céu. Eu tenho o caminho. Vou buscar."
+    },
+    {
+      "titulo": "Bordo — 30 de março de 1871",
+      "quando": "escolta",
+      "texto": "O Joaquim está livre. A tropa da Dona Firmina estava no pouso de Jaguariaíva, e o Corvo encontrou o terreiro vazio. Agora sou tropeiro da companhia: a ferradura se marca a ferro, e a marca fica para o outro achar."
+    }
+  ]
 }

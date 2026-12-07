@@ -1,4 +1,4 @@
-"""Gera o EXE do Caminho das Tropas (Windows), para compartilhar e testar.
+"""Gera o EXE do Tropeiros de Aço (Windows), para compartilhar e testar.
 
     python gerar_exe.py             # gera o EXE
     python gerar_exe.py --testar     # gera e ainda abre o EXE numa captura de tela
@@ -11,7 +11,7 @@ Passos:
    só na primeira vez; depois fica instalado);
 3. importa o projeto (para os modelos do Blender virarem recursos de verdade);
 4. roda o autoteste (avisa, mas não impede, se algum teste falhar);
-5. exporta build\\CaminhoDasTropas.exe: um arquivo só, com o jogo inteiro dentro
+5. exporta build\\TropeirosDeAco.exe: um arquivo só, com o jogo inteiro dentro
    (dá para mandar por e-mail ou pendrive e rodar em qualquer Windows).
 
 Sobre o PC básico:
@@ -21,7 +21,7 @@ Sobre o PC básico:
    também pode escolher na pausa (Esc) e o jogo baixa a qualidade sozinho se o
    computador não conseguir manter 24 quadros por segundo.
 
-   A opção --basico gera um segundo arquivo (build\\CaminhoDasTropasBasico.exe)
+   A opção --basico gera um segundo arquivo (build\\TropeirosDeAcoBasico.exe)
    que já vem forçado no OpenGL: é para testar num PC velho, onde o Vulkan nem
    existe. Não é preciso para jogar — o EXE normal já se adapta.
 """
@@ -37,8 +37,8 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent
 BUILD = RAIZ / "build"
-EXE = BUILD / "CaminhoDasTropas.exe"
-EXE_BASICO = BUILD / "CaminhoDasTropasBasico.exe"
+EXE = BUILD / "TropeirosDeAco.exe"
+EXE_BASICO = BUILD / "TropeirosDeAcoBasico.exe"
 NOME_PRESET = "Windows Desktop"
 
 # Só estes arquivos do pacote de templates interessam (o resto é Android, Linux, Mac...).
