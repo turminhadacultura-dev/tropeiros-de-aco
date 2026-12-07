@@ -53,6 +53,7 @@ var ending: Control
 var viewer_page: Label
 var viewer_hint: Label
 var journal_badges: Label
+var journal_fase: Label
 var journal_bordo: VBoxContainer
 var journal_pistas: VBoxContainer
 var journal_obras: VBoxContainer
@@ -564,6 +565,9 @@ func _build_journal() -> void:
 	box.add_theme_constant_override("separation", 8)
 	journal.add_child(box)
 	box.add_child(_label("Diário de Tropeiro", 44, ACCENT))
+	# Em que fase o Chico está (vem de `data/fases.json`).
+	journal_fase = _label("", 19, Color(0.78, 0.7, 0.58))
+	box.add_child(journal_fase)
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 10)
@@ -655,6 +659,9 @@ func fill_journal(dados: Dictionary) -> void:
 	for b in badges:
 		row.append(b if b != "" else "○")
 	journal_badges.text = "Conquistas   " + "  ".join(row) if not badges.is_empty() else ""
+	# A fase em que o Chico está.
+	journal_fase.text = str(dados.get("fase", ""))
+	journal_fase.visible = journal_fase.text != ""
 	# Bordo
 	for c in journal_bordo.get_children():
 		c.queue_free()

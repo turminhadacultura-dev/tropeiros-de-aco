@@ -7,6 +7,15 @@ uniform vec3 moon_dir = vec3(0.0, -1.0, 0.0);
 uniform sampler2D cloud_noise : repeat_enable, filter_linear_mipmap;
 uniform float cloud_cover = 0.42;
 uniform vec3 cross_dir = vec3(0.12, 0.55, 0.83);
+// A paleta da fase (data/fases.json): cada era tem o seu céu.
+uniform vec3 day_zen = vec3(0.16, 0.34, 0.70);
+uniform vec3 day_hor = vec3(0.58, 0.72, 0.86);
+uniform vec3 dusk_zen = vec3(0.13, 0.12, 0.33);
+uniform vec3 dusk_hor = vec3(0.98, 0.46, 0.24);
+uniform vec3 night_zen = vec3(0.004, 0.007, 0.022);
+uniform vec3 night_hor = vec3(0.02, 0.03, 0.065);
+uniform vec3 cloud_lit = vec3(1.0, 0.98, 0.95);
+uniform vec3 cloud_shade = vec3(0.62, 0.66, 0.72);
 
 float hash13(vec3 p3) {
 	p3 = fract(p3 * 0.1031);
@@ -20,13 +29,6 @@ void sky() {
 	float day_f = smoothstep(-0.02, 0.3, se);
 	float night_f = smoothstep(-0.02, -0.22, se);
 	float dusk_f = (1.0 - day_f) * (1.0 - night_f);
-
-	vec3 day_zen = vec3(0.16, 0.34, 0.70);
-	vec3 day_hor = vec3(0.58, 0.72, 0.86);
-	vec3 dusk_zen = vec3(0.13, 0.12, 0.33);
-	vec3 dusk_hor = vec3(0.98, 0.46, 0.24);
-	vec3 night_zen = vec3(0.004, 0.007, 0.022);
-	vec3 night_hor = vec3(0.02, 0.03, 0.065);
 
 	vec3 zen = mix(mix(dusk_zen, day_zen, day_f), night_zen, night_f);
 	vec3 hor = mix(mix(dusk_hor, day_hor, day_f), night_hor, night_f);
@@ -60,9 +62,9 @@ void sky() {
 				+ texture(cloud_noise, cuv * 2.3 - vec2(t * 1.7, 0.0)).r * 0.35;
 		float c = smoothstep(1.0 - cloud_cover, 1.0 - cloud_cover + 0.28, n);
 		c *= smoothstep(0.0, 0.12, d.y);
-		vec3 lit = mix(vec3(1.0, 0.55, 0.32), vec3(1.0, 0.98, 0.95), day_f);
+		vec3 lit = mix(vec3(1.0, 0.55, 0.32), cloud_lit, day_f);
 		lit = mix(lit, vec3(0.05, 0.06, 0.09), night_f);
-		vec3 shade = mix(vec3(0.35, 0.22, 0.32), vec3(0.62, 0.66, 0.72), day_f);
+		vec3 shade = mix(vec3(0.35, 0.22, 0.32), cloud_shade, day_f);
 		shade = mix(shade, vec3(0.015, 0.02, 0.035), night_f);
 		vec3 ccol = mix(shade, lit, smoothstep(0.35, 0.95, n) * 0.6 + pow(sd, 4.0) * 0.5);
 		col = mix(col, ccol, c * 0.9);

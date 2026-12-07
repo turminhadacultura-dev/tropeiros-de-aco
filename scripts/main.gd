@@ -6,6 +6,9 @@ extends Node3D
 enum State { LOADING, TITLE, PLAYING, VIEWER, JOURNAL, PAUSED, ENDING, NARRATION, REWARD, SORT }
 
 const SEED := 1771
+## A fase que o jogo está mostrando. A Etapa 13+: `data/fases.json` é a fonte
+## da verdade (semente, paleta, clima, densidade); aqui só se escolhe qual.
+const FASE_ATUAL := 2
 const SAVE_PATH := "user://progresso.cfg"
 var save_path := SAVE_PATH
 ## Raio e espaço do capim: mudam com o perfil de qualidade (ver scripts/qualidade.gd).
@@ -28,6 +31,12 @@ const SAVE_VERSION := 3   # 3: mundo com serras e sem obras
 
 var state := State.LOADING
 var world: WorldGen
+## A fase atual (de `data/fases.json`): o mundo, a paleta e o clima saem dela.
+var _fase: Fase
+## A fase chove? (lido uma vez do `fases.json`, não a cada quadro)
+var _fase_chuva := false
+## A semente do mundo desta fase (vem do `fases.json`).
+var _semente := SEED
 var ui: GameUI
 var player: Player
 var day: DayCycle
@@ -117,10 +126,10 @@ const BILHETES := {
 	3: "Quem anda farejando o meu rastro: volte para a estrada enquanto pode. A mata não devolve xereta.
 
 — C.",
-	5: "Achou a cuia do velho? Ele é esperto, mas eu sou mais. Para cada fita sua que você desamarra, eu amarro outras duas.
+	5: "Achou a cuia do velho? Ele é esperto, mas eu sou mais. Para cada fita tua que tu desamarra, eu amarro outras duas.
 
 — C.",
-	7: "Já sei quem você é: o aprendiz do Joaquim. O velho fala de você dormindo. Pois venha, então. A minha toca é a mais funda de todas, e eu estou esperando.
+	7: "Já sei quem tu és: o aprendiz do Joaquim. O velho fala de ti dormindo. Pois vem, então. A minha toca é a mais funda de todas, e eu estou esperando.
 
 — C.",
 }
@@ -343,8 +352,13 @@ func _generate() -> void:
 	var t0 := Time.get_ticks_msec()
 	_load_obras()
 	_load_story()
+	# A fase: `data/fases.json` é a fonte da verdade do mundo, da paleta e do clima.
+	_fase = Fase.new(FASE_ATUAL)
+	_semente = int(_fase.atual().get("semente", SEED))
+	# O clima é fixo na fase: lê uma vez, não a cada quadro.
+	_fase_chuva = _fase.clima_bool("chuva")
 	await _step("Erguendo as coxilhas...")
-	world = WorldGen.new(SEED)
+	world = WorldGen.new(_semente, _fase.mundo())
 	world.gen_layout()
 	world.gen_heights()
 	await _step("Enchendo as lagoas e abrindo a trilha dos tropeiros...")
@@ -355,6 +369,7 @@ func _generate() -> void:
 	world.gen_pousos(POUSOS)
 	await _step("Moldando o terreno...")
 	_make_materials()
+	_aplicar_vegetacao()
 	var terrain := Node3D.new()
 	terrain.name = "Terrain"
 	add_child(terrain)
@@ -364,7 +379,9 @@ func _generate() -> void:
 	var veg := Vegetation.new()
 	veg.name = "Vegetation"
 	add_child(veg)
-	veg.densidade = float(_perfil_qualidade()["vegetacao"])
+	# A fase decide quanta arvore e quanta moita tem (a dobra da mata fechada).
+	veg.densidade = float(_perfil_qualidade()["vegetacao"]) * _fase.densidade("arvores", 1.0)
+	veg.arbustos = _fase.densidade("arbustos", 1.0)
 	veg.near_end = float(_perfil_qualidade()["veg_perto"])
 	veg.far_end = float(_perfil_qualidade()["veg_far"])
 	veg.build(world, _mats)
@@ -487,6 +504,19 @@ func _std(color: Color, rough: float = 0.9, double_sided: bool = false) -> Stand
 	return m
 
 
+## Os materiais que recebem a cor de folhagem da fase e os que recebem a de
+## casca. A lista é do material, não da fase: quem muda de fase é o `fases.json`.
+const MATS_FOLHAGEM := [
+	"leaves", "young_leaves", "leaves_b", "imbuia_copa", "bracatinga_copa", "erva_copa",
+	"bush", "bush_b", "bush_c", "bush_outono", "bush_dourado", "fern",
+	"palm_leaves", "palm_dead", "capao_outono", "capao_verde", "capim_dourado",
+	"liquen", "musgo",
+]
+const MATS_CASCA := [
+	"bark", "young_bark", "dead_bark", "palm_bark", "capao_bark", "bush_twig",
+]
+
+
 func _make_materials() -> void:
 	_noise_tex = _noise(7, 0.012)
 	var terrain := ShaderMaterial.new()
@@ -544,10 +574,103 @@ func _make_materials() -> void:
 	_mats["cloth"] = _std(Color(0.6, 0.52, 0.4), 0.95, true)
 
 
+## O `fases.json` carregou? (se o arquivo sumiu ou está corrompido, o jogo
+## segue no visual antigo, como estava antes da Etapa 13).
+func _fase_carregada() -> bool:
+	return _fase != null and _fase.carregada()
+
+
+## O ceu de antes da Etapa 13 (o mesmo que está no `sky.gdshader`): é o que o
+## jogo usa quando a fase não traz a cor dela.
+const CEU_PADRAO := {
+	"ceu_dia": Color(0.16, 0.34, 0.70),
+	"ceu_horizonte": Color(0.58, 0.72, 0.86),
+	"ceu_crepusculo_topo": Color(0.13, 0.12, 0.33),
+	"ceu_crepusculo_horizonte": Color(0.98, 0.46, 0.24),
+	"ceu_noite_topo": Color(0.004, 0.007, 0.022),
+	"ceu_noite_horizonte": Color(0.02, 0.03, 0.065),
+	"nuvem_clara": Color(1.0, 0.98, 0.95),
+	"nuvem_escura": Color(0.62, 0.66, 0.72),
+}
+
+
+## A paleta do ceu da fase (vem de `data/fases.json`).
+## As cores vao como `Vector3`: o shader do ceu usa `vec3` sem `source_color`,
+## entao os numeros entram crus - igual ao ceu de antes.
+func _aplicar_ceu(sky_mat: ShaderMaterial) -> void:
+	if not _fase_carregada():
+		return
+	sky_mat.set_shader_parameter("day_zen", _fase.cor_crua("ceu_dia", CEU_PADRAO["ceu_dia"]))
+	sky_mat.set_shader_parameter("day_hor", _fase.cor_crua("ceu_horizonte", CEU_PADRAO["ceu_horizonte"]))
+	sky_mat.set_shader_parameter("dusk_zen", _fase.cor_crua("ceu_crepusculo_topo", CEU_PADRAO["ceu_crepusculo_topo"]))
+	sky_mat.set_shader_parameter("dusk_hor", _fase.cor_crua("ceu_crepusculo_horizonte", CEU_PADRAO["ceu_crepusculo_horizonte"]))
+	sky_mat.set_shader_parameter("night_zen", _fase.cor_crua("ceu_noite_topo", CEU_PADRAO["ceu_noite_topo"]))
+	sky_mat.set_shader_parameter("night_hor", _fase.cor_crua("ceu_noite_horizonte", CEU_PADRAO["ceu_noite_horizonte"]))
+	sky_mat.set_shader_parameter("cloud_lit", _fase.cor_crua("nuvem_clara", CEU_PADRAO["nuvem_clara"]))
+	sky_mat.set_shader_parameter("cloud_shade", _fase.cor_crua("nuvem_escura", CEU_PADRAO["nuvem_escura"]))
+	# O quanto de ceu coberto de nuvem a fase tem.
+	sky_mat.set_shader_parameter("cloud_cover", _fase.num("clima", "nuvens", 0.42))
+
+
+## As cores do dia da fase: a nevoa (claro e escuro) e o sol.
+func _paleta_dia() -> Dictionary:
+	if not _fase_carregada():
+		return DayCycle.PALETA_PADRAO.duplicate() as Dictionary
+	return {
+		"neblina": _fase.cor_paleta("neblina", DayCycle.PALETA_PADRAO["neblina"]),
+		"neblina_noite": _fase.cor_paleta("neblina_noite", DayCycle.PALETA_PADRAO["neblina_noite"]),
+		"sol": _fase.cor_paleta("sol", DayCycle.PALETA_PADRAO["sol"]),
+		"neblina_densidade": _fase.num("clima", "neblina", 1.0),
+	}
+
+
+## A tinta da fase na vegetacao: a folhagem e a casca da era.
+## O branco (a Fase 2) deixa tudo como estava.
+func _aplicar_vegetacao() -> void:
+	if not _fase_carregada():
+		return
+	var vento := _fase.num("clima", "vento", 1.0)
+	_tintar_grupo(MATS_FOLHAGEM, _fase.tint("folhagem"), vento)
+	_tintar_grupo(MATS_CASCA, _fase.tint("casca"), vento)
+
+
+## Pinta um grupo de materiais com a cor da fase e escala o balanço com o vento.
+func _tintar_grupo(nomes: Array, tinta: Color, vento: float) -> void:
+	for nome in nomes:
+		_tintar_material(nome, tinta, vento)
+
+
+## Pinta um material da arvore com a cor da fase e escala o balanço com o vento.
+## A tinta é um multiplicador em espaço linear (é onde o shader multiplica),
+## então a cor do material é convertida antes e depois da conta.
+func _tintar_material(nome: String, tinta: Color, vento: float) -> void:
+	var m := _mats.get(nome, null) as ShaderMaterial
+	if m == null:
+		return
+	# O branco é a fase sem cor propria: o material fica como esta, intacto.
+	if tinta != Color.WHITE:
+		for chave in ["albedo", "albedo2"]:
+			var v: Variant = m.get_shader_parameter(chave)
+			if v is Color:
+				m.set_shader_parameter(chave, _mistura(v as Color, tinta))
+	var sway: Variant = m.get_shader_parameter("sway")
+	if sway is float:
+		m.set_shader_parameter("sway", (sway as float) * vento)
+
+
+## Multiplica duas cores em espaço linear (e volta para sRGB, que é como o
+## material guarda a cor).
+func _mistura(a: Color, b: Color) -> Color:
+	var la := a.srgb_to_linear()
+	var r := Color(la.r * b.r, la.g * b.g, la.b * b.b, la.a)
+	return r.linear_to_srgb()
+
+
 func _build_sky() -> void:
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = load("res://shaders/sky.gdshader")
 	sky_mat.set_shader_parameter("cloud_noise", _noise(99, 0.008))
+	_aplicar_ceu(sky_mat)
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.process_mode = Sky.PROCESS_MODE_REALTIME
@@ -603,6 +726,7 @@ func _build_sky() -> void:
 
 	day = DayCycle.new()
 	add_child(day)
+	day.paleta = _paleta_dia()
 	day.setup(sun, moon, _env, sky_mat)
 	# No OpenGL a sombra direcional sai errada (manchas escuras no chão), então
 	# ela fica desligada lá também — a lua idem.
@@ -639,6 +763,11 @@ func _build_grass() -> void:
 	_grass_mat.set_shader_parameter("grid_n", Vector2(WorldGen.NX, WorldGen.NZ))
 	_grass_mat.set_shader_parameter("spacing", GRASS_SPACING)
 	_grass_mat.set_shader_parameter("radius", GRASS_RADIUS)
+	# A fase: o quanto de capim e a cor dele.
+	if _fase_carregada():
+		_grass_mat.set_shader_parameter("grama", _fase.densidade("grama", 1.0))
+		_grass_mat.set_shader_parameter("vento", _fase.num("clima", "vento", 1.0))
+		_grass_mat.set_shader_parameter("tint", _fase.tint_capim_crua())
 	_grass_mat.set_shader_parameter("water_level", world.water_level)
 	_grass_mat.set_shader_parameter("noise_tex", _noise_tex)
 	var mm := MultiMesh.new()
@@ -852,7 +981,7 @@ func _build_enchente() -> void:
 	enchente = Enchente.new()
 	enchente.name = "Enchente"
 	add_child(enchente)
-	enchente.setup(world, player, _mats["water"], SEED + 5)
+	enchente.setup(world, player, _mats["water"], _semente + 5)
 	enchente.changed.connect(_on_flood_changed)
 	chuva = Chuva.new()
 	chuva.name = "Chuva"
@@ -911,6 +1040,10 @@ func _rancho_iapo() -> Rancho:
 ## jogador dorme lá uma noite (aí o rio baixa).
 func _update_chuva() -> void:
 	if chuva == null or enchente == null:
+		return
+	# Uma fase de chuva (a dos Trilhos) chove o tempo todo: nao ha Iapo nela.
+	if _fase_chuva:
+		chuva.alvo = 1.0
 		return
 	if bool(_get_flag("iapo_dormiu")):
 		chuva.alvo = 0.0
@@ -976,7 +1109,7 @@ func _build_fauna() -> void:
 	fauna = Fauna.new()
 	fauna.name = "Fauna"
 	add_child(fauna)
-	fauna.build(world, player, SEED + 21, avoid)
+	fauna.build(world, player, _semente + 21, avoid)
 	fauna.bicada.connect(func() -> void: _hurt(1, "queroquero"))
 	fauna.aviso_ninho.connect(func() -> void:
 		if state == State.PLAYING:
@@ -989,7 +1122,7 @@ func _build_fauna() -> void:
 	perigos.name = "Perigos"
 	add_child(perigos)
 	perigos.vegetation = vegetation
-	perigos.build(world, player, day, SEED + 33, sites, avoid)
+	perigos.build(world, player, day, _semente + 33, sites, avoid)
 	perigos.ferido.connect(_hurt)
 	perigos.pego.connect(_on_pego)
 	perigos.assaltado.connect(_on_assalto)
@@ -1104,7 +1237,7 @@ func _update_escort(delta: float) -> void:
 		_escort_said = randf_range(25.0, 40.0)
 		var falas := [
 			"Esse marco aí fui eu que ajudei a fincar, faz uns vinte anos.",
-			"Você leu o caminho direitinho. Eu sabia que tinha olho bom.",
+			"Tu leu o caminho direitinho. Eu sabia que tinhas olho bom.",
 			"O moço do bando... tomara que ele saia dessa vida.",
 			"Ouviu? Nada de grilo. Tem gente no mato.",
 			"A Dona Firmina é teimosa, mas escuta um velho amigo.",
@@ -1426,6 +1559,10 @@ func _caderno_text() -> String:
 
 
 func _build_start_sign() -> void:
+	# As placas do "Caminho de Viamão" só existem na fase que tem esse prop.
+	# (Se o `fases.json` não carregar, o jogo segue como estava.)
+	if _fase_carregada() and not _fase.tem_prop("placas"):
+		return
 	_trail_sign(2, "Caminho de Viamão\n↓ Viamão     Sorocaba ↑", 1.0)
 	_trail_sign(world.trail.size() - 8, "Caminho de Viamão\nRumo a Itararé e Sorocaba ↑", -1.0)
 
@@ -1628,7 +1765,7 @@ func _gate_key(i: int) -> Vector2i:
 
 func _build_clues() -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = SEED + 77
+	rng.seed = _semente + 77
 	var best_d := INF
 	for k in world.trail.size():
 		var dd := absf(world.trail[k].z - world.stream_z)
@@ -2043,7 +2180,7 @@ func _close_story() -> void:
 	_set_state(State.PLAYING)
 	if kind == "carta":
 		_set_flag("carta_lida", true)
-		ui.show_toast("Siga a trilha para o norte e conte os marcos de pedra.\nA pista fica no canto da tela e no diário [Tab].", 6.0)
+		ui.show_toast("Siga a trilha para o norte e conte os marcos de pedra.\nA pista fica no canto da tela e na aba Pistas do diário [Tab].", 6.0)
 		return
 	if kind == "page":
 		_check_ending()
@@ -2634,6 +2771,7 @@ func _dados_diario() -> Dictionary:
 		"campo": _caderno_text(),
 		"lidas": _paginas_lidas(),
 		"atual": _pagina_atual(),
+		"fase": _fase.linha() if _fase_carregada() else "",
 	}
 
 

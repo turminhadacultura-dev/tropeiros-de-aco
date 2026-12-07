@@ -323,6 +323,90 @@ estão em `..\roteiro_tropeiros_de_aço.md`, que manda no que o jogador lê.
   velocidade da máquina). Medir de novo no mesmo notebook antes de tratar qualquer uma delas
   como regressão. Bench 174.3 médio / 84.7 no 1% pior (bem acima da faixa anotada antes).
 
+## Etapa 13 (07/12/2026 — estrutura de fase: o mundo atual vira "a Fase 2 de verdade")
+O Documento do Jogo §11: `main.gd` lê a fase atual e monta o mundo a partir dela; **nenhum `if`
+de nome de fase espalhado pelo código**. Quem decide "como é a fase 4" é o `data/fases.json`.
+- [x] **`data/fases.json` (novo)**: as 10 fases (época, desafio, chefão, pista, fenda, semente,
+      paleta, clima, densidade, props). A **Fase 2 é a única jogável**; as outras 9 já estão
+      escritas com os dados delas para as etapas seguintes.
+- [x] **`scripts/fase.gd` (novo, `class_name Fase`)**: lê o arquivo e dá a fase atual.
+      API: `atual()`, `fase(id)`, `cor_paleta()`, `tint()`, `tint_capim()`, `clima_bool()`,
+      `densidade()`, `num()`, `tem_prop()`, `mundo()` (o que o `worldgen` precisa) e `linha()`
+      (a linha do diário).
+- [x] **`main.gd`**: `FASE_ATUAL := 2` decide a fase; `_generate()` tira a semente e a "era"
+      do arquivo (`world = WorldGen.new(_semente, _fase.mundo())`); as sub-sementes (enchente,
+      fauna, perigos, rng) saem da semente da fase, então uma fase nova tem um mundo coerente,
+      só re-pintado. `day.paleta` e as cores do céu/neblina/sol/nuvens vêm do arquivo
+      (`_aplicar_ceu`, `_paleta_dia`); a tinta da folhagem, da casca e do capim também
+      (`_aplicar_vegetacao`, `_tintar_material`); a densidade de árvores, moitas e capim
+      (vegetation.gd e grass.gdshader); o vento escala o balanço das árvores e do capim;
+      uma fase com `chuva` chove o tempo todo (`_update_chuva`).
+- [x] **A Fase 2 ficou exatamente igual**: no `fases.json` os números do céu, da névoa, do sol
+      e das nuvens são os mesmos de antes (as listas `[0.16, 0.34, 0.70]` foram usadas em vez
+      de hex, para não arredondar); folhagem/casca/capim brancos, densidades 1.0, nuvens 0.42,
+      semente 1771 (a antiga `SEED`).
+- [x] **`worldgen.gd`**: aceita a "era" da fase — largura do vale, densidade da mata e nível da
+      água (`mata`, `vale`, `agua`).
+- [x] **`vegetation.gd`**: `arbustos` (a fase decide quanta moita brota).
+- [x] **`game_ui.gd`**: o diário mostra a fase do Chico (aba em cima do título).
+- [x] **As placas do caminho são da fase**: `tem_prop("placas")` — a Fase 2 tem; as outras, não.
+- [x] Espelho Android sincronizado (`mobile/sincronizar.py`).
+- [x] **Autoteste: 1 falha** (a da onça) — **a mesma que a versão antiga dá**. Medido lado a
+  lado: a versão do HEAD (worktree) deu exatamente a mesma falha e os mesmos 106 testes OK.
+  Nenhuma regressão.
+- [x] **Bench**: 164,0 e 168,2 (médio) contra 169,4 e 170,6 da versão antiga, medido
+  alternando a ordem (este notebook varia com o calor). Sem perda real. Fechamento:
+  177,0 médio / 77,9 no 1% pior.
+- [x] **A Fase 2 é igual à antiga**: um script de conferência comparou os 28 parâmetros da
+  fase (céu, névoa, sol, nuvens, folhagem, casca, capim, semente, todas as densidades e o
+  clima) com os números que o jogo usava antes — **todos batem**. E as capturas do dia e da
+  noite são visualmente idênticas às da versão antiga (a diferença que sobra é o balanço do
+  vento, que muda entre duas capturas da mesma versão).
+- [x] **Capturas conferidas**: o diário mostra a linha da fase em cima das abas
+  ("Fase 2 de 10 · Caminho de Viamão · Era dos tropeiros (XVIII–XIX)") e a placa do
+  "Caminho de Viamão" continua na trilha.
+- [x] **Correções depois da revisão do código** (o revisor achou problemas que só
+  apareceriam nas fases 1 e 3–10, ainda não jogáveis):
+  - **A cor em hex entrava errada no céu e no capim.** O shader da árvore usa
+    `vec3 : source_color` (o Godot decodifica sRGB), mas o céu e o capim usam `vec3`
+    cru — a mesma cor virava duas coisas diferentes, e as 9 fases com hex ficariam
+    escuras demais. Agora o `fase.gd` tem três leituras: `cor_paleta` (cor de tela,
+    sRGB), `cor_linear`/`cor_crua` (número cru do shader) e `tint` (multiplicador).
+    A Fase 2 usa listas `[r, g, b]` e continua byte a byte igual.
+  - **`tint_capim()` só sabia ler hex** — um capim em lista virava branco sem aviso.
+    Agora passa por `cor_paleta` e aceita as duas formas.
+  - **`_update_chuva()` lia o JSON a cada quadro** (60x por segundo): a chuva da fase
+    agora é lida uma vez, no `_generate()`.
+  - **O limiar da moita saturava**: com `arbustos` alto demais a moita brotava em
+    100% das posições e deixava de seguir a borda da mata. Agora tem teto (0.9).
+  - **As guardas `_fase == null` nunca eram verdade** — o jeito real de falhar é o
+    `fases.json` sumir ou ficar corrompido (aí `_fase` existe mas a lista vem
+    vazia). Agora tem `Fase.carregada()` e o `main.gd` usa `_fase_carregada()`.
+  - **`Fase.cor()` reimplementava o `Color.from_string()`** do Godot — agora usa o do
+    Godot (15 linhas a menos).
+  - **Paleta padrão duplicada em 3 lugares** — agora há `CEU_PADRAO` no `main.gd` e
+    `DayCycle.PALETA_PADRAO` no `day_cycle.gd`, e o `main.gd` usa o do `day_cycle`.
+  - **`atual()` varria as 10 fases a cada chamada** — agora tem cache.
+  - **`Fase.definir(id)`** — para o dia em que houver menu de fase.
+- [x] **A Fase 1 foi renderizada de verdade** (com o `FASE_ATUAL` mudado só para o
+  teste): céu acinzentado, neblina densa do Peabiru, folhagem com o tom da fase e
+  **sem as placas** (a Fase 1 não tem o prop "placas"). O mecanismo funciona.
+- [x] **Fases.json corrompido**: o jogo abre e roda igual (106 OK / 1 falha), com o
+  aviso "Fase: res://data/fases.json não é uma lista de fases".
+- **Cuidado**: `scripts/fase.gd` é novo — o Godot só registra o `class_name` depois de um
+  `--import` (o cache de classes globais). Se der "Could not find type Fase", rode
+  `godot_console --headless --path . --import` antes.
+- **Cuidado**: `day_cycle.gd` guarda a paleta num `Dictionary` sem tipo; ao ler um valor
+  dela é preciso `var x: Color = paleta["neblina"]` (com `:=` o GDScript não inferi).
+- **Cuidado**: no `main.gd`, o `Fase` é um `RefCounted`; se o `fases.json` não carregar, o
+  jogo segue como estava (os `_fase` são checados e as fases que faltam usam o padrão).
+- **Cuidado**: no `fases.json`, a cor pode ser `"#RRGGBB"` (cor de tela) ou `[r, g, b]`
+  (número cru do shader). A Fase 2 usa listas, para guardar os valores antigos do céu
+  sem arredondar; as outras fases usam hex.
+- **Para a próxima etapa**: `FASE_ATUAL` ainda é `const` (o motor de fases não troca de
+  fase em tempo de execução), e o `clima.neve` e os `props` além de "placas" estão no
+  `fases.json` mas ainda não têm código que os use.
+
 ## Problema "a tela pisca e trava ao virar o mouse" (notebook, 04/12/2026)
 - Não reproduzido: bench normal 59/44 FPS; `--bench --giro` (gira a câmera como o mouse) 54/38, pior
   quadro 30 ms, sem travadas; nenhum reset do driver no log do sistema.

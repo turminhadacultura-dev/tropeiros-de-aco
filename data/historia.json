@@ -247,7 +247,7 @@
       },
       "diario": {
         "titulo": "O marco antigo",
-        "texto": "Riscando no marco antigo, quase me pegaram. Se foi você quem leu: a toca do Corvo está perto, e ele já desconfia da minha mentira. Vá de noite. Olhe o céu do sul.\n\n{pista}"
+        "texto": "Riscando no marco antigo, quase me pegaram. Se foi tu quem leu: a toca do Corvo está perto, e ele já desconfia da minha mentira. Vai de noite. Olha o céu do sul.\n\n{pista}"
       }
     },
     {
@@ -324,7 +324,7 @@
   },
   "resgate": {
     "titulo": "Joaquim",
-    "texto": "Atrás da barraca, amarrado a uma araucária, um velho de chapéu desabado levanta a cabeça e sorri. \"Sabia que você vinha.\" Você corta as cordas.\n\n\"O Corvo saiu de madrugada para Jaguariaíva, atrás da minha mentira\", diz o Joaquim, esfregando os pulsos. \"Só que eu errei a conta: hoje quem pousa lá é a tropa da Dona Firmina, com o dinheiro da feira. Temos que chegar antes dele e avisar. Vamos pela estrada, de volta para o sul. E de olho: os homens dele ainda vigiam o caminho.\"\n\nEle olha para as páginas que você carrega e baixa a voz. \"E você, Chico: agora que pegou todas, você é tropeiro da companhia. A ferradura se marca a ferro — e a marca fica para o outro achar.\"",
+    "texto": "Atrás da barraca, amarrado a uma araucária, um velho de chapéu desabado levanta a cabeça e sorri. \"Sabia que tu vinhas.\" Você corta as cordas.\n\n\"O Corvo saiu de madrugada para Jaguariaíva, atrás da minha mentira\", diz o Joaquim, esfregando os pulsos. \"Só que eu errei a conta: hoje quem pousa lá é a tropa da Dona Firmina, com o dinheiro da feira. Temos que chegar antes dele e avisar. Vamos pela estrada, de volta para o sul. E de olho: os homens dele ainda vigiam o caminho.\"\n\nEle olha para as páginas que você carrega e baixa a voz. \"E tu, Chico: agora que pegaste todas, tu és tropeiro da companhia. A ferradura se marca a ferro — e a marca fica para o outro achar.\"",
     "objetivo": "Leve o Joaquim até o Pouso de Jaguariaíva, antes do Corvo."
   },
   "folha_rota": {

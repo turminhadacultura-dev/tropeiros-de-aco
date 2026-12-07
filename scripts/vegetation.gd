@@ -12,6 +12,8 @@ const FAR_END := 1200.0
 ## Multiplicador da densidade de arvores (1.0 = normal; 0.7 = perfil leve).
 ## Vem do modulo Qualidade: quanto menor, menos arvores e menos peso na tela.
 var densidade := 1.0
+## A densidade das moitas é da fase (mata fechada ou campo aberto).
+var arbustos := 1.0
 ## Distancia em que a arvore detalhada vira a simplificada (o perfil leve usa menos).
 var near_end := NEAR_END
 ## Distancia em que a arvore simplificada some de vez (o perfil leve some antes).
@@ -234,7 +236,11 @@ func build(w: WorldGen, mats: Dictionary) -> void:
 			var roll := rng.randf()
 			var dens := w.sample(w.forest, x, z)
 			var edge := 1.0 - absf(dens - 0.35) * 2.5
-			if roll > dens * 0.6 + maxf(edge, 0.0) * 0.2 + 0.01:
+			# A fase decide quanta moita tem: mais arbustos, mais chance de brotar.
+			# O teto evita que a moita deixe de seguir a borda da mata (viraria
+			# um tapete uniforme em qualquer canto).
+			var limiar := minf((dens * 0.6 + maxf(edge, 0.0) * 0.2 + 0.01) * maxf(arbustos, 0.05), 0.9)
+			if roll > limiar:
 				continue
 			if not _free_spot(x, z, 2.8, 0.5):
 				continue

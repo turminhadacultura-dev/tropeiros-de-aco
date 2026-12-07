@@ -14,6 +14,12 @@ uniform float radius = 40.0;
 uniform float water_level = 0.0;
 uniform vec3 player_pos = vec3(0.0);
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+// A tinta da fase: cada era tem o seu capim.
+uniform vec3 tint = vec3(1.0);
+// A densidade do capim da fase (1.0 = o de sempre).
+uniform float grama = 1.0;
+// O vento da fase (1.0 = o de sempre).
+uniform float vento = 1.0;
 const vec3 GREEN = vec3(0.060, 0.095, 0.022);
 const vec3 GOLD = vec3(0.20, 0.165, 0.055);
 
@@ -45,7 +51,8 @@ void vertex() {
 	s *= 1.0 - 0.45 * m.g;
 	s *= 1.0 - 0.8 * m.b;
 	s *= step(water_level + 0.1, h);
-	s *= step(0.18, r3);
+	// A fase decide quanto capim aparece (o corte é sobre os tufos de menos sorte).
+	s *= step(clamp(0.18 * (2.0 - grama), 0.0, 0.9), r3);
 
 	float a = r2 * 6.2831;
 	float ca = cos(a);
@@ -59,7 +66,7 @@ void vertex() {
 	// Vento em rajadas que atravessam o campo.
 	float wave = sin(TIME * 1.6 + wxz.x * 0.21 + wxz.y * 0.13) * 0.5 + 0.5;
 	float gust = sin(TIME * 0.45 - wxz.x * 0.03) * 0.5 + 0.5;
-	vec2 wind = vec2(0.7, 0.4) * (wave * 0.6 + gust * 0.5) * 0.28 + vec2(sin(TIME * 3.1 + r1 * 20.0), cos(TIME * 2.7 + r2 * 20.0)) * 0.03;
+	vec2 wind = (vec2(0.7, 0.4) * (wave * 0.6 + gust * 0.5) * 0.28 + vec2(sin(TIME * 3.1 + r1 * 20.0), cos(TIME * 2.7 + r2 * 20.0)) * 0.03) * vento;
 
 	// O jogador amassa o capim ao passar.
 	vec2 away = wxz - player_pos.xz;
@@ -81,7 +88,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 field = mix(GREEN, GOLD, v_patch);
+	vec3 field = mix(GREEN, GOLD, v_patch) * tint;
 	vec3 tip = field * mix(1.25, 1.7, v_var);
 	vec3 col = mix(field * 0.45, tip, v_tip);
 	if (v_flower > 0.5 && v_tip > 0.85) {

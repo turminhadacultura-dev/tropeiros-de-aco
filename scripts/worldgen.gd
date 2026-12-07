@@ -19,6 +19,8 @@ const WATER := -2.0
 
 var seed_value := 0
 var rng := RandomNumberGenerator.new()
+## A era da fase (dados de `data/fases.json`): como o mundo é moldado.
+var era := {}
 
 var heights := PackedFloat32Array()
 var trail_mask := PackedFloat32Array()   # 1 = chão batido da trilha
@@ -54,8 +56,9 @@ var _n_forest := FastNoiseLite.new()
 var _n_width := FastNoiseLite.new()
 
 
-func _init(p_seed: int) -> void:
+func _init(p_seed: int, p_era: Dictionary = {}) -> void:
 	seed_value = p_seed
+	era = p_era
 	rng.seed = p_seed
 	_n_base.seed = p_seed
 	_n_base.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -128,7 +131,9 @@ func gen_layout() -> void:
 			acc += c.x * w
 			wsum += w
 		_valley_x[j] = acc / maxf(wsum, 0.0001)
-		_valley_w[j] = 62.0 + _n_width.get_noise_1d(zz) * 22.0
+		# A largura do vale é da fase: um vale de campos abertos ou um de mata fechada.
+		var vale := float(era.get("vale", 1.0))
+		_valley_w[j] = (62.0 + _n_width.get_noise_1d(zz) * 22.0) * vale
 
 	# O riacho cruza o vale perto de 27% da viagem.
 	stream_z = HALF_Z - SIZE_Z * 0.27
@@ -185,11 +190,13 @@ func gen_heights() -> void:
 			# Encostas bem arborizadas; fundo com capões e campo aberto.
 			var d := absf(x - _valley_x[j]) - _valley_w[j]
 			dens = maxf(dens, smoothstep(-15.0, 25.0, d) * 0.85)
-			forest[id] = dens
+			# A densidade da mata é da fase (mata fechada ou campo aberto).
+			forest[id] = clampf(dens * float(era.get("mata", 1.0)), 0.0, 1.0)
 
 
 func gen_water() -> void:
-	water_level = WATER
+	# O nível da água é da fase (o Iapó cheio, o vale alagado).
+	water_level = WATER + float(era.get("agua", 0.0))
 	var floor_h := water_level - 1.3
 	for id in heights.size():
 		var h := heights[id]
