@@ -479,6 +479,13 @@ com os mesmos números. Só a renomeação — o conteúdo da Fase 2 (Trilhos) v
       já nasce com a chuva e a névoa da paleta dos Trilhos.
 - [x] **Autoteste: 108 OK, 1 falha** — a mesma da onça que já era o baseline da Etapa 14.
       Nenhuma regressão.
+- **O número de falhas do autoteste varia com a máquina** (medido no mesmo notebook,
+  no mesmo dia): **1 falha** com a máquina livre e **7 falhas** (o baseline antigo:
+  vigia 2, salteador 1, onça 3, desmaio 1) com o OneDrive sincronizando e a GPU
+  ocupada. São os testes que dependem do **ritmo do laço headless** (quantos sorteios
+  por segundo a IA faz) — já está anotado na Etapa 14. Por isso o **limite do hook é
+  7** (o pior caso) e o autoteste **passa a rodar no desktop RTX 3060**: lá o número
+  é estável e é o mesmo que vale.
 - [x] **Bench**: 165,8 e 161,0 (médio) contra 167,9 e 163,9 da versão antiga, medido
       alternando a ordem com a GPU livre. Sem perda real.
 - [x] **Corrigido um bug que fazia o `--shot` deixar a janela aberta**: o bloco de
@@ -492,6 +499,67 @@ com os mesmos números. Só a renomeação — o conteúdo da Fase 2 (Trilhos) v
 - **Para a próxima etapa**: a Etapa 16 (o conteúdo da Fase 2 — o trilho de ferro, a
   locomotiva, a sucata e o desafio do relógio); e as fases 4, 5, 7, 8 e 10 ainda sem frase
   de salto escrita.
+
+## Etapa 16 (07/12/2026 — a Fase 2, Caminho dos Trilhos: o trilho, o trem, as estações e a sucata)
+**Decisões do usuário** (07/12/2026): o trilho é assentado **no lugar da estrada** (a trilha de
+2,5 km vira o leito do trem); o trem é **fatal** (pegou na linha, desmaia e acorda na estação
+mais perto); os **pousos viram estações**, sobra **uma tropa só** (o trem está acabando com o
+ofício) e a mula continua; o desafio do trem entra em **2 ou 3 das 10 tocas** — isso é a
+**Etapa 16b**, ainda não feita. Tudo liga pelo prop `"trilho"` (e `"sucata"`) do `fases.json`:
+a Fase 1 não mudou nada.
+- [x] **`scripts/ferrovia.gd` (novo, `class_name Ferrovia`)**: a linha é a trilha inteira mais
+      85 m retos além de cada ponta (`linha_de`). Brita (seção trapezoidal), dormentes a cada
+      0,7 m e trilhos de bitola métrica, em pedaços de 40 pontos com `visibility_range` de 700 m.
+      **Ponte de treliça de ferro** sobre o vau (`_achar_ponte`: de um barranco seco ao outro,
+      tabuleiro com colisão — dá para atravessar a pé; pilares de pedra). **Boca de túnel** de
+      pedra nas duas pontas (`_tunel`, com colisão: o jogador não entra): dentro do túnel a linha
+      fica reta na altura da boca e não tem trilho à vista. **Sucata a vapor** (`espalhar_sucata`:
+      caldeira, rodas, pilha de trilhos, vagão tombado, engrenagem), longe dos pousos, das tocas
+      e do vau. API: `ponto(s)`, `direcao(s)`, `s_perto(p)`, `s_da_trilha(k)`, `boca(sul)`.
+- [x] **`scripts/locomotiva.gd` (novo, `class_name Locomotiva`)**: locomotiva a vapor (caldeira
+      preta com cintas de latão, chaminé de sino, cabine verde, limpa-trilhos), tênder e dois
+      vagões com janelas acesas. **O horário é fixo** (`PARTIDAS`): rumo a Sorocaba às 6, 10, 14 e
+      18 h; rumo a Viamão às 8, 12, 16 e 20 h; 16 m/s, 1,62 h de boca a boca (cabe entre duas
+      partidas: linha singela). **A posição é uma conta da hora** (`atualizar(hora, ...)`), então
+      o desmaio (que pula 3 h) e o salvamento não desencontram o trem do quadro. Avisos: apito ao
+      sair do túnel, a 260 m de quem está perto da linha e de novo a 90 m se o jogador está em cima
+      dela; resfolegar em loop (`Ambience.make_chuff_loop`, novo em `audio.gd`); fumaça (a
+      `plume` das fogueiras, solta no mundo); farol aceso à noite. `atinge(p)` (o corpo do trem),
+      `hora_de_passagem(partida, s)`, `passagens_em(s)`, `quadro(s)`.
+- [x] **`scripts/rancho.gd`**: `build(nome, semente, estacao, trilho_y)`. A **estação** (1901):
+      casa de tábuas encostada na plataforma, beiral de zinco sobre as pranchas (2,6 m acima
+      delas), plataforma com rampas a 2 m do eixo, caixa d'água da locomotiva e o **quadro de
+      horários** na parede (`set_quadro`, o texto sai do `Locomotiva.quadro`). A porta de dormir
+      agora é `porta_local` (na estação ela fica nos fundos, virada para o terreiro).
+- [x] **`scripts/main.gd`**: `ESTACOES` (Ponta Grossa, **Castro** — Santana do Iapó já se chamava
+      Castro desde 1857 —, Piraí, Jaguariaíva); `_tem_trilho()`, `_build_ferrovia()`,
+      `_update_trem()` (tira a mula da linha; pega o jogador → `_desmaio(motivo)`). O
+      `_desmaio` ganhou o motivo e diz "uns ferroviários te acharam e te trouxeram para a
+      Estação de ...". Na Fase 2 sobra a Tropa do Seu Bento, andando a 4,4 m do eixo
+      (`Caravan.lane`, antes a constante `LANE`). `worldgen.gd abrir_leito()` tira a mata dos
+      trechos além das pontas (fora dos túneis).
+- [x] **Capturas novas** (Fase 2): `--trem` (com `--trail`, `--longe`, `--lado`, `--partida`),
+      `--ponte`, `--tunel=0|1`, `--quadro=i`. Conferidas: a linha de dia, o trem chegando com a
+      fumaça por cima das araucárias, a ponte de treliça, a boca do túnel, a estação com a caixa
+      d'água, o quadro de horários legível, a tropa na beira da linha e o trem à noite.
+- [x] **Autoteste**: `_test_trem` (também `--so=trem`) monta a linha e o trem em cima da trilha da
+      Fase 1 e confere: a linha é a trilha, a ponte passa por cima do vau, a sucata, a viagem cabe
+      entre duas partidas, o trem está onde o quadro diz, pega quem está na linha e não quem está
+      a 4 m, some fora do horário e de madrugada, o quadro lista as 8 passagens e o desmaio.
+      Resultado: **113 OK e as mesmas 7 falhas do baseline** (vigia 2, salteador 1, onça 3,
+      desmaio 1), nenhuma nova (antes: 102 OK + as 7).
+- [x] **Bench**: desktop RTX 3060, 1600×900 — **Fase 2: 149,0 / 146,6 médio** (1% pior 107,7 / 105,8);
+      **Fase 1: 116,1 / 115,5** (1% pior 87,0). A versão anterior (worktree do HEAD, mesmo PC, mesma
+      hora) deu **116,5 / 114,9** na Fase 1: nenhuma perda. (Os ~165 da Etapa 15 foram outra condição
+      da máquina; comparar sempre lado a lado.)
+- **Cuidado**: o trem não tem colisão física — ele só "pega" (`atinge`) e desmaia. A tropa
+  fica fora da linha pela `lane`; o salteador e as rodas de espera do vau não sabem do trem
+  (se um deles ficar em cima da linha, o trem passa por dentro).
+- **Cuidado**: as falas e o diário da Fase 2 ainda são os da Fase 1 ("pouso", "tropeiros");
+  só o desmaio sabe da estação.
+- **Para a próxima etapa (16b)**: o **desafio do trem em 2 ou 3 tocas** (o relógio de bolso, o
+  quadro de horários e a travessia na janela certa entre dois trens). O que já existe para ele:
+  `trem.hora_de_passagem`, `trem.passagens_em`, `trem.vem_vindo(p)` e o quadro em cada estação.
 
 ## Problema "a tela pisca e trava ao virar o mouse" (notebook, 04/12/2026)
 - Não reproduzido: bench normal 59/44 FPS; `--bench --giro` (gira a câmera como o mouse) 54/38, pior

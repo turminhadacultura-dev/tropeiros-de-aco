@@ -346,6 +346,10 @@ godot_console --path . -- --shot=C:/temp/escolta.png --escolta   # o Joaquim sol
 godot_console --path . -- --shot=C:/temp/bilhete.png --bilhete=3 --dist=1.4  # bilhete do Corvo (3, 5 ou 7)
 godot_console --path . -- --shot=C:/temp/salto.png --salto --espera=2.4  # a tela do salto temporal (--espera = segundos até a foto)
 godot_console --path . -- --shot=C:/temp/salto_era.png --salto --saltoera --espera=3  # a era nova que o salto deixou (a cena se refaz)
+godot_console --path . -- --fase=2 --shot=C:/temp/trem.png --trail=0.4 --trem --longe=35 --lado=7   # Fase 2: o trem chegando (--partida=0..7)
+godot_console --path . -- --fase=2 --shot=C:/temp/ponte.png --ponte --hour=11     # Fase 2: a ponte de ferro sobre o vau
+godot_console --path . -- --fase=2 --shot=C:/temp/tunel.png --tunel=0 --hour=11   # Fase 2: a boca do túnel (0 = sul, 1 = norte)
+godot_console --path . -- --fase=2 --shot=C:/temp/quadro.png --quadro=1 --hour=11 # Fase 2: o quadro de horários da estação 2
 # também curucaca, queroquero, ninho, jararaca, marimbondo, vigia, salteador, onca (--onca=dorme|espreita, --lantern, --n=i, --ang, --hud=vida, --perigo liga os perigos)
 godot_console --path . -- --bench --sem=fauna,perigos,obs   # desempenho sem os sistemas novos (para comparar)
 ```

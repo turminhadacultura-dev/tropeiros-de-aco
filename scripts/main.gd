@@ -99,6 +99,17 @@ const POUSOS := [
 	{"nome": "Pouso do Piraí", "frac": 0.55},
 	{"nome": "Pouso de Jaguariaíva", "frac": 0.84},
 ]
+## Na Fase 2 (1901) os pousos viraram estações do trem (decisão do usuário, 07/12/2026).
+## Santana do Iapó já se chamava Castro desde 1857.
+const ESTACOES := [
+	{"nome": "Estação de Ponta Grossa", "frac": 0.09},
+	{"nome": "Estação de Castro", "ford": true},
+	{"nome": "Estação de Piraí", "frac": 0.55},
+	{"nome": "Estação de Jaguariaíva", "frac": 0.84},
+]
+## A estrada de ferro e o trem (só nas fases com o prop "trilho").
+var ferrovia: Ferrovia
+var trem: Locomotiva
 var ranchos: Array[Rancho] = []
 var enchente: Enchente
 var chuva: Chuva
@@ -434,8 +445,10 @@ func _gerar_mundo(fase_id: int) -> bool:
 	world.gen_water()
 	world.gen_stream()
 	world.gen_trail()
+	if _tem_trilho():
+		world.abrir_leito(Ferrovia.linha_de(world)["fora"])
 	world.gen_sites(obras.size())
-	world.gen_pousos(POUSOS)
+	world.gen_pousos(ESTACOES if _tem_trilho() else POUSOS)
 	await _step("Moldando o terreno...")
 	_make_materials()
 	_aplicar_vegetacao()
@@ -468,6 +481,7 @@ func _gerar_mundo(fase_id: int) -> bool:
 	_build_challenges()
 	_build_clues()
 	_build_paisagem()
+	_build_ferrovia()
 	await _step("Arreando as tropas...")
 	_build_caravans()
 	_build_enchente()
@@ -1040,12 +1054,18 @@ func _build_caravans() -> void:
 		{"nome": "Tropa do Seu Bento", "comp": ["tropeiro", "madrinha", "carga", "carga", "carga", "carga", "sela_cavaleiro"], "ini": 0.33, "dir": 1.0},
 		{"nome": "Tropa da Dona Firmina", "comp": ["sela_cavaleiro", "madrinha", "carga", "carga", "carga", "tropeiro"], "ini": 0.78, "dir": -1.0},
 	]
+	# Na era do trem sobra uma tropa só: o trem está acabando com o ofício.
+	if _tem_trilho():
+		tropas.resize(1)
 	for i in tropas.size():
 		var t: Dictionary = tropas[i]
 		var c := Caravan.new()
 		c.name = "Tropa%d" % (i + 1)
 		c.label = str(t["nome"])
 		add_child(c)
+		# Na Fase 2 a tropa anda na beira da linha, longe dos trilhos.
+		if _tem_trilho():
+			c.lane = 4.4
 		c.setup(world, player, t["comp"], float(t["ini"]), float(t["dir"]), 40 + i * 13, sounds)
 		c.set_fire(fire_res, crackle)
 		c.rumor = _rumor
@@ -1419,7 +1439,7 @@ Na mata escura, quando ouvir o esturro, vire-se e encare." if first else "O bote
 
 
 ## Sem vida: tropeiros acham o jogador e o levam para o rancho mais perto.
-func _desmaio() -> void:
+func _desmaio(motivo: String = "") -> void:
 	if _fainting:
 		return
 	_fainting = true
@@ -1455,7 +1475,9 @@ func _desmaio() -> void:
 	var tw2 := create_tween()
 	tw2.tween_property(ui.fade, "color:a", 0.0, 1.4)
 	var nome := best.nome if best != null else "pouso"
-	ui.show_toast("Você desmaiou...\nUns tropeiros te acharam e te trouxeram para o %s." % nome, 6.0)
+	var quem := "Uns ferroviários te acharam e te trouxeram para a %s." if best != null and best.estacao \
+			else "Uns tropeiros te acharam e te trouxeram para o %s."
+	ui.show_toast(("%s\n" % motivo if motivo != "" else "") + "Você desmaiou...\n" + quem % nome, 7.0 if motivo != "" else 6.0)
 	_fainting = false
 	if state == State.PLAYING:
 		player.enabled = true
@@ -1724,8 +1746,59 @@ func _build_pousos() -> void:
 		add_child(r)
 		r.global_position = world.pouso_points[i]
 		r.basis = Basis.looking_at(world.pouso_facing[i], Vector3.UP)
-		r.build(world.pouso_names[i], 300 + i * 11)
+		# Na Fase 2 o pouso é uma estação: a plataforma fica na altura do trilho.
+		var tk := world.nearest_trail_index(world.pouso_points[i])
+		var tp := world.trail[tk]
+		var trilho_y := world.height_at(tp.x, tp.z) + Ferrovia.LEITO_Y + 0.2 - world.pouso_points[i].y
+		r.build(world.pouso_names[i], 300 + i * 11, _tem_trilho(), trilho_y)
 		ranchos.append(r)
+
+
+## A fase tem a estrada de ferro? (Fase 2, Caminho dos Trilhos.)
+func _tem_trilho() -> bool:
+	return _fase_carregada() and _fase.tem_prop("trilho")
+
+
+## A estrada de ferro (em cima do antigo caminho), a sucata e o trem. O quadro de
+## horários de cada estação sai do horário do trem.
+func _build_ferrovia() -> void:
+	if not _tem_trilho():
+		return
+	ferrovia = Ferrovia.new()
+	ferrovia.name = "Ferrovia"
+	add_child(ferrovia)
+	ferrovia.montar(world, Props.vc_mat())
+	if _fase.tem_prop("sucata"):
+		ferrovia.espalhar_sucata(18, _semente + 77, Props.vc_mat())
+	var fr := _fire_resources()
+	trem = Locomotiva.new()
+	trem.name = "Trem"
+	add_child(trem)
+	trem.montar(ferrovia, Props.vc_mat(), fr["plume_pm"], fr["plume_quad"])
+	for r in ranchos:
+		var sp := ferrovia.s_perto(r.global_position)
+		r.set_quadro(trem.quadro(float(sp["s"])))
+
+
+## O trem passa: tira a mula da linha e, se pegar o jogador, ele desmaia.
+func _update_trem() -> void:
+	trem.atualizar(day.hour, day.night, player.global_position)
+	if not trem.ativo:
+		return
+	if montaria != null and not montaria.ridden() and trem.atinge(montaria.body_point() - Vector3(0, 0.6, 0)):
+		var mp := montaria.body_point()
+		var d := ferrovia.direcao(trem.s_frente)
+		var lado := Vector3(-d.z, 0.0, d.x)
+		var perto := ferrovia.s_perto(mp)
+		if lado.dot(mp - ferrovia.ponto(float(perto["s"]))) < 0.0:
+			lado = -lado
+		var dest := mp + lado * 4.0
+		dest.y = world.height_at(dest.x, dest.z)
+		montaria.place(dest, d)
+	if not dangers_on or state != State.PLAYING or _fainting:
+		return
+	if trem.atinge(player.global_position + Vector3(0, 0.9, 0)):
+		_desmaio("O trem te pegou em cima da linha!\nO apito avisa de longe: quando ouvir, saia dos trilhos.")
 
 
 var placas: Array[Node3D] = []
@@ -3038,6 +3111,8 @@ func _process(delta: float) -> void:
 		c.flood = flood_block
 	for r in ranchos:
 		r.set_night(day.night)
+	if trem != null:
+		_update_trem()
 	_update_search(delta, flood_block)
 	_update_chuva()
 	if perigos != null:
@@ -3104,7 +3179,7 @@ func _process(delta: float) -> void:
 					break
 		if _focus_kind == "" and not (montaria != null and montaria.ridden()):
 			for r in ranchos:
-				var porta := r.global_transform * Vector3(0, 1.2, 7.2)
+				var porta := r.global_transform * r.porta_local
 				if cam.distance_to(porta) < 5.0 and (porta - cam).normalized().dot(fwd) > 0.55:
 					_focus_kind = "dormir"
 					_dormir_em = r
@@ -3259,6 +3334,7 @@ func _run_selftest() -> void:
 			"melhorias": r = await _test_melhorias()
 			"perigos": r = await _test_perigos()
 			"fauna": r = await _test_fauna()
+			"trem": r = await _test_trem()
 		print("RESULTADO: " + ("TUDO OK" if r else "HÁ FALHAS"))
 		await _frames(30)
 		get_tree().quit(0 if r else 1)
@@ -3504,6 +3580,7 @@ func _run_selftest() -> void:
 	all_ok = await _test_perigos() and all_ok
 	all_ok = await _test_melhorias() and all_ok
 	all_ok = await _test_final() and all_ok
+	all_ok = await _test_trem() and all_ok
 
 	var trail_len := 0.0
 	for k in range(1, world.trail.size()):
@@ -3511,6 +3588,72 @@ func _run_selftest() -> void:
 	print("  info  trilha com %.0f m, nível da água %.1f m" % [trail_len, world.water_level])
 	print("RESULTADO: " + ("TUDO OK" if all_ok else "HÁ FALHAS"))
 	get_tree().quit(0 if all_ok else 1)
+
+
+## Etapa 16: a estrada de ferro e o trem da Fase 2. O autoteste roda na Fase 1,
+## então a linha e o trem são montados aqui em cima da trilha dela, testados e
+## jogados fora.
+func _test_trem() -> bool:
+	var ok := true
+	var fv := Ferrovia.new()
+	add_child(fv)
+	fv.montar(world, Props.vc_mat())
+	fv.espalhar_sucata(18, 77, Props.vc_mat())
+	var fr := _fire_resources()
+	var tr := Locomotiva.new()
+	add_child(tr)
+	tr.montar(fv, Props.vc_mat(), fr["plume_pm"], fr["plume_quad"])
+	# A linha é a trilha: passa por cima dela, de ponta a ponta, e vai além dos dois lados.
+	var meio_k := world.trail.size() / 2
+	var mp := fv.ponto(fv.s_da_trilha(meio_k))
+	var tp := world.trail[meio_k]
+	ok = _check(Vector2(mp.x - tp.x, mp.z - tp.z).length() < 0.5 and fv.total() > world.trail_length() + 150.0,
+		"a linha do trem é a trilha (%.0f m, com os túneis)" % fv.total()) and ok
+	ok = _check(fv.ponte_ini >= 0 and fv.ponto(fv.cum[(fv.ponte_ini + fv.ponte_fim) / 2]).y > world.water_level + 1.5,
+		"a ponte de ferro passa por cima do vau") and ok
+	ok = _check(fv.sucata_pos.size() >= 10, "sucata a vapor na beira da linha (%d peças)" % fv.sucata_pos.size()) and ok
+	# O horário: cada viagem acaba antes da próxima partida (linha singela).
+	ok = _check(tr.horas_de_viagem() < 2.0, "a viagem cabe entre duas partidas (%.2f h)" % tr.horas_de_viagem()) and ok
+	var s_meio := fv.s_da_trilha(meio_k)
+	var h := tr.hora_de_passagem(2, s_meio)
+	tr.atualizar(h, 0.0, mp)
+	ok = _check(tr.ativo and absf(tr.s_frente - s_meio) < 0.5, "na hora do quadro, o trem está onde o quadro diz") and ok
+	ok = _check(tr.atinge(mp + Vector3(0, 1.0, 0)) and not tr.atinge(mp + fv.base_ao_longo(fv.direcao(s_meio)).x * 4.0 + Vector3(0, 1.0, 0)),
+		"o trem pega quem está na linha e não quem está a 4 m dela") and ok
+	tr.atualizar(h + 3.0, 0.0, mp)
+	ok = _check(tr.ativo == false or tr.partida_atual != 2, "fora do horário o trem some no túnel") and ok
+	tr.atualizar(23.0, 1.0, mp)
+	ok = _check(not tr.ativo and not tr.visible, "de madrugada não corre trem") and ok
+	var q := tr.quadro(s_meio)
+	ok = _check(q.contains("Rumo a Sorocaba") and q.contains("Rumo a Viamão") and q.count("h") >= 8,
+		"o quadro de horários lista as 8 passagens") and ok
+	# Fatal: o trem pega o jogador em cima da linha e ele desmaia (decisão do usuário).
+	ferrovia = fv
+	trem = tr
+	var pos0 := player.global_position
+	var hora0 := day.hour
+	var dangers0 := dangers_on
+	dangers_on = true
+	state = State.PLAYING
+	day.hour = h
+	player.global_position = mp + Vector3(0, 0.1, 0)
+	_update_trem()
+	ok = _check(_fainting, "o trem pega o jogador na linha: ele desmaia") and ok
+	var t_end := Time.get_ticks_msec() + 15000
+	while _fainting and Time.get_ticks_msec() < t_end:
+		await get_tree().physics_frame
+	ok = _check(not _fainting and vida == VIDA_MAX, "e acorda inteiro, longe do trilho") and ok
+	ferrovia = null
+	trem = null
+	fv.queue_free()
+	tr.queue_free()
+	dangers_on = dangers0
+	day.hour = hora0
+	day.apply()
+	player.global_position = pos0
+	player.velocity = Vector3.ZERO
+	await _frames(5)
+	return ok
 
 
 ## Desempenho: percorre a trilha inteira (de dia, ~40 s) e mede o FPS.
@@ -4777,6 +4920,48 @@ func _run_shot() -> void:
 		player.global_position = Vector3(sp.x, world.height_at(sp.x, sp.z), sp.z)
 		player.rotation.y = atan2(-to.x, -to.z)
 		player.head.rotation.x = deg_to_rad(-8.0)
+	if _args.has("ponte") and ferrovia != null and ferrovia.ponte_ini >= 0:
+		# A ponte de ferro sobre o vau, vista de lado (Fase 2).
+		var sm := (ferrovia.cum[ferrovia.ponte_ini] + ferrovia.cum[ferrovia.ponte_fim]) * 0.5
+		var pm := ferrovia.ponto(sm)
+		var d := ferrovia.direcao(sm)
+		var cp := pm + Vector3(-d.z, 0, d.x) * float(_args.get("lado", "24")) + d * 6.0
+		cp.y = maxf(world.height_at(cp.x, cp.z), world.water_level + 0.2)
+		player.global_position = cp
+		_look_from(cp, pm + Vector3(0, 1.5, 0))
+	if _args.has("quadro") and ferrovia != null:
+		# O quadro de horários de uma estação, de perto, da plataforma.
+		var r := ranchos[int(_args["quadro"])]
+		var cp := r.global_transform * Vector3(-1.75, r.plataforma_topo, -13.3)
+		player.global_position = cp
+		_look_from(cp, r.global_transform * Vector3(-1.75, 1.75, -10.9))
+	if _args.has("tunel") and ferrovia != null:
+		# A boca do túnel (0 = sul, 1 = norte), vista da linha.
+		var sul := int(_args["tunel"]) == 0
+		var sb := ferrovia.boca(sul)
+		var s_cam := sb + (30.0 if sul else -30.0)
+		var cp := ferrovia.ponto(s_cam)
+		var d := ferrovia.direcao(s_cam)
+		cp += Vector3(-d.z, 0, d.x) * 3.0
+		cp.y = world.height_at(cp.x, cp.z)
+		player.global_position = cp
+		_look_from(cp, ferrovia.ponto(sb) + Vector3(0, 3.0, 0))
+	if _args.has("trem") and trem != null:
+		# O trem chegando (Fase 2): junto com --trail ou --stream, que dão o lugar.
+		# --longe = a que distância a frente do trem está; --lado = o jogador fora da linha.
+		var sp := ferrovia.s_perto(player.global_position)
+		var q := int(_args.get("partida", "2"))
+		var sentido := int(Locomotiva.PARTIDAS[q][1])
+		var s_trem := float(sp["s"]) - sentido * float(_args.get("longe", "40"))
+		day.hour = trem.hora_de_passagem(q, s_trem)
+		day.apply()
+		trem.atualizar(day.hour, day.night, player.global_position)
+		var d := ferrovia.direcao(float(sp["s"]))
+		var cp := ferrovia.ponto(float(sp["s"])) + Vector3(-d.z, 0, d.x) * float(_args.get("lado", "7"))
+		cp.y = world.height_at(cp.x, cp.z)
+		player.global_position = cp
+		var frente: Node3D = trem.carros[0]["no"]
+		_look_from(cp, frente.global_position + Vector3(0, 2.0, 0))
 	if _args.has("pos"):
 		var parts := str(_args["pos"]).split(",")
 		var x := float(parts[0])

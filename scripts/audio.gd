@@ -532,3 +532,37 @@ static func make_train_whistle() -> AudioStreamWAV:
 		v += sopro * 1.4 * clampf(1.0 - t / 0.9, 0.0, 1.0)
 		s[k] = clampf(v * env * 0.30, -1.0, 1.0)
 	return _wav(s, false)
+
+
+## O resfolegar da locomotiva (loop de 1 s): quatro baforadas de vapor por
+## volta da roda, o ronco grave da caldeira e o "tac-tac" das rodas nas juntas
+## do trilho.
+static func make_chuff_loop() -> AudioStreamWAV:
+	var n := int(1.0 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	var lp := 0.0
+	var lp2 := 0.0
+	var ph := 0.0
+	for k in n:
+		var t := float(k) / RATE
+		# Baforadas: ruído com ataque rápido e queda de ~0,1 s, a cada 0,25 s.
+		var tb := fmod(t, 0.25)
+		var forca := 1.0 if int(t / 0.25) % 2 == 0 else 0.75
+		var env := minf(tb / 0.008, 1.0) * exp(-tb / 0.07) * forca
+		var w := rng.randf() * 2.0 - 1.0
+		lp = (lp + 0.35 * w) / 1.35
+		lp2 = (lp2 + 0.08 * w) / 1.08
+		var v := (lp * 1.1 + lp2 * 1.8) * env
+		# Ronco grave da caldeira.
+		ph += TAU * 46.0 / RATE
+		v += sin(ph) * 0.12 + sin(ph * 2.03) * 0.05
+		# Tac-tac das rodas nas juntas (duas batidas por volta).
+		for tj: float in [0.12, 0.2, 0.62, 0.7]:
+			var dj := t - tj
+			if dj >= 0.0 and dj < 0.03:
+				v += sin(TAU * 900.0 * dj) * exp(-dj / 0.006) * 0.35
+		s[k] = clampf(v * 0.5, -1.0, 1.0)
+	return _wav(s, true)
