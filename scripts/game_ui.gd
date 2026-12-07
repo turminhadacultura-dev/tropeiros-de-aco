@@ -28,6 +28,7 @@ var serif: SystemFont
 var root: Control
 var loading: Control
 var loading_label: Label
+var loading_fase: Label
 var title: Control
 var folha: Control
 var restart_btn: Button
@@ -197,9 +198,21 @@ func _build_loading() -> void:
 	box.add_theme_constant_override("separation", 18)
 	loading.add_child(box)
 	box.add_child(_label("Tropeiros de Aço", 54, INK))
+	loading_fase = _label("", 28, Color(0.92, 0.72, 0.42))
+	box.add_child(loading_fase)
 	loading_label = _label("", 22, Color(0.8, 0.72, 0.6))
 	box.add_child(loading_label)
 	loading.visible = true
+
+
+## A fase que está nascendo (aparece enquanto o mundo se monta).
+func set_loading_fase(text: String) -> void:
+	loading_fase.text = text
+
+
+## Some com a tela de carregamento (quando o jogador entra direto na era nova).
+func hide_loading() -> void:
+	loading.visible = false
 
 
 func set_loading(text: String) -> void:

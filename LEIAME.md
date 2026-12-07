@@ -344,6 +344,8 @@ godot_console --path . -- --shot=C:/temp/garca.png --bicho=garca --dist=5  godot
 godot_console --path . -- --shot=C:/temp/placa.png --placa=1   # placa da trilha (1 = começo, 2 = fim)
 godot_console --path . -- --shot=C:/temp/escolta.png --escolta   # o Joaquim solto, na toca do Corvo
 godot_console --path . -- --shot=C:/temp/bilhete.png --bilhete=3 --dist=1.4  # bilhete do Corvo (3, 5 ou 7)
+godot_console --path . -- --shot=C:/temp/salto.png --salto --espera=2.4  # a tela do salto temporal (--espera = segundos até a foto)
+godot_console --path . -- --shot=C:/temp/salto_era.png --salto --saltoera --espera=3  # a era nova que o salto deixou (a cena se refaz)
 # também curucaca, queroquero, ninho, jararaca, marimbondo, vigia, salteador, onca (--onca=dorme|espreita, --lantern, --n=i, --ang, --hud=vida, --perigo liga os perigos)
 godot_console --path . -- --bench --sem=fauna,perigos,obs   # desempenho sem os sistemas novos (para comparar)
 ```

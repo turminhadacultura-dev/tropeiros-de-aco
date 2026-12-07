@@ -3,17 +3,22 @@ extends RefCounted
 ## As fases do jogo. `data/fases.json` é a fonte da verdade: quem decide
 ## "como é a fase 4" é o arquivo, e não um if de nome de fase espalhado
 ## pelo código (Documento do Jogo §11). A fase que o jogo está mostrando
-## agora é a `atual` — hoje a 2 (Caminho de Viamão), a única jogável.
+## agora é a `atual` — hoje a 1 (Caminho de Viamão), a única jogável.
 
 const CAMINHO := "res://data/fases.json"
 
+## Para onde o salto temporal está levando (0 = nenhum salto pendente).
+## Vive na classe, e não no `Main`, porque o salto recria a cena: o destino
+## precisa sobreviver à recriação (é a cena nova que já acorda na era nova).
+static var salto_para := 0
+
 var lista: Array = []
-var id_atual := 2
+var id_atual := 1
 ## A fase atual em cache (o `atual()` é chamado muitas vezes por quadro).
 var _atual_cache: Dictionary = {}
 
 
-func _init(p_atual: int = 2) -> void:
+func _init(p_atual: int = 1) -> void:
 	id_atual = p_atual
 	var f := FileAccess.open(CAMINHO, FileAccess.READ)
 	if f == null:
@@ -30,6 +35,34 @@ func _init(p_atual: int = 2) -> void:
 func definir(id: int) -> void:
 	id_atual = id
 	_atual_cache = {}
+
+
+## A fase existe no arquivo? (o salto para a Fase 11 não tem para onde ir)
+func existe(id: int) -> bool:
+	return not fase(id).is_empty()
+
+
+## O ano de uma era (o contador temporal do salto). O ano da fase 2 é 1901:
+## a virada do século, a era do trilho.
+func ano_da(id: int) -> int:
+	var d := fase(id)
+	return int(d.get("ano", d.get("semente", 0)))
+
+
+## A frase do Chico ao deixar esta fase (roteiro §7.1). Sem frase escrita,
+## o salto mostra uma frase genérica.
+func frase_salto(id: int) -> String:
+	var d := fase(id)
+	return str(d.get("frase_salto", ""))
+
+
+## O título e a época de uma fase (a tela do salto mostra os dois).
+func titulo_da(id: int) -> String:
+	return str(fase(id).get("titulo", ""))
+
+
+func epoca_da(id: int) -> String:
+	return str(fase(id).get("epoca", ""))
 
 
 ## A fase de um número (1..10).
@@ -79,7 +112,7 @@ func cor_paleta(chave: String, padrao: Color = Color.WHITE) -> Color:
 
 ## A cor da paleta no espaço *linear* (o em que o shader multiplica).
 ## O hex (sRGB) vira linear; a lista `[r, g, b]` já são os números crus do
-## shader e entram como estão (é assim que a Fase 2 guarda os valores antigos).
+## shader e entram como estão (é assim que a Fase 1 guarda os valores antigos).
 func cor_linear(chave: String, padrao: Color = Color.WHITE) -> Color:
 	var p := atual().get("paleta", {}) as Dictionary
 	var v: Variant = p.get(chave, "")

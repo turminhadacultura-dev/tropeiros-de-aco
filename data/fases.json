@@ -1,52 +1,10 @@
 [
  {
   "id": 1,
-  "titulo": "Caminho de Peabiru",
-  "epoca": "Passado ancestral (pré-colonial)",
-  "desafio": "Reaproveita o desafio \"achar objetos\"",
-  "chefao": "Guardião de Pedra do Peabiru (golem)",
-  "pista": "Lenço rasgado num galho de araucária",
-  "fenda": true,
-  "semente": 1701,
-  "paleta": {
-   "ceu_dia": "#2e4a5e",
-   "ceu_horizonte": "#7e9a88",
-   "ceu_crepusculo_topo": "#33284a",
-   "ceu_crepusculo_horizonte": "#c9743c",
-   "ceu_noite_topo": "#03060a",
-   "ceu_noite_horizonte": "#0a1016",
-   "neblina": "#b7c8c0",
-   "neblina_noite": "#0a1016",
-   "sol": "#e6eedc",
-   "folhagem": "#8fbf7a",
-   "casca": "#6a5a4a",
-   "nuvem_clara": "#cfd6de",
-   "nuvem_escura": "#7d8794",
-   "capim": "#8fa06a"
-  },
-  "clima": {
-   "nuvens": 0.65,
-   "neblina": 2.2,
-   "chuva": false,
-   "neve": false,
-   "vento": 0.6
-  },
-  "densidade": {
-   "arvores": 1.35,
-   "arbustos": 1.2,
-   "grama": 0.7,
-   "mata": 1.25,
-   "vale": 0.9,
-   "agua": 0.3
-  },
-  "props": [
-   "ruinas"
-  ]
- },
- {
-  "id": 2,
   "titulo": "Caminho de Viamão",
   "epoca": "Era dos tropeiros (XVIII–XIX)",
+  "ano": 1771,
+  "frase_salto": "O tempo apertou o passo e o ar mudou de gosto... agora é ferro que canta. Vem, Joaquim!",
   "desafio": "Os desafios já prontos, um por toca",
   "chefao": "Zé Espora (batedor montado em mula blindada)",
   "pista": "Ferradura marcada a ferro + bilhete rabiscado",
@@ -134,9 +92,11 @@
   ]
  },
  {
-  "id": 3,
+  "id": 2,
   "titulo": "Caminho dos Trilhos",
   "epoca": "Era ferroviária / steampunk (virada do XX)",
+  "ano": 1901,
+  "frase_salto": "A água tá subindo pro teto... essa máquina do Dunkfield Jones virou os Campos Gerais do avesso!",
   "desafio": "Tempo — achar o momento em que a locomotiva passa",
   "chefao": "Maquinista Caldeira (engenheiro rebelde)",
   "pista": "Relógio de bolso quebrado, parado na hora do próximo salto",
@@ -179,9 +139,56 @@
   ]
  },
  {
+  "id": 3,
+  "titulo": "Caminho de Peabiru",
+  "epoca": "Passado ancestral (pré-colonial)",
+  "ano": 1701,
+  "frase_salto": "Essa fenda tá quente... o velho passou por aqui faz pouco. Segura o chapéu, Chico!",
+  "desafio": "Reaproveita o desafio \"achar objetos\"",
+  "chefao": "Guardião de Pedra do Peabiru (golem)",
+  "pista": "Lenço rasgado num galho de araucária",
+  "fenda": true,
+  "semente": 1701,
+  "paleta": {
+   "ceu_dia": "#2e4a5e",
+   "ceu_horizonte": "#7e9a88",
+   "ceu_crepusculo_topo": "#33284a",
+   "ceu_crepusculo_horizonte": "#c9743c",
+   "ceu_noite_topo": "#03060a",
+   "ceu_noite_horizonte": "#0a1016",
+   "neblina": "#b7c8c0",
+   "neblina_noite": "#0a1016",
+   "sol": "#e6eedc",
+   "folhagem": "#8fbf7a",
+   "casca": "#6a5a4a",
+   "nuvem_clara": "#cfd6de",
+   "nuvem_escura": "#7d8794",
+   "capim": "#8fa06a"
+  },
+  "clima": {
+   "nuvens": 0.65,
+   "neblina": 2.2,
+   "chuva": false,
+   "neve": false,
+   "vento": 0.6
+  },
+  "densidade": {
+   "arvores": 1.35,
+   "arbustos": 1.2,
+   "grama": 0.7,
+   "mata": 1.25,
+   "vale": 0.9,
+   "agua": 0.3
+  },
+  "props": [
+   "ruinas"
+  ]
+ },
+ {
   "id": 4,
   "titulo": "Furnas do Espelho",
   "epoca": "Dimensão alternativa (reflexo invertido)",
+  "ano": 1884,
   "desafio": "Orientação com gravidade mudando",
   "chefao": "O Reflexo de Aço (cópia sombria de Chico)",
   "pista": "Cantil de metal amassado flutuando",
@@ -226,6 +233,7 @@
   "id": 5,
   "titulo": "Corredeiras do Rio Iapó",
   "epoca": "Retorno / convergência fluvial",
+  "ano": 1935,
   "desafio": "Atravessiar na cheia — a cheia do Iapó já existe",
   "chefao": "A Balsa de Ferro (embarcação armada)",
   "pista": "Berrante de Joaquim",
@@ -270,6 +278,8 @@
   "id": 6,
   "titulo": "Muros de Capão Alto",
   "epoca": "Era das grandes fazendas (XVIII)",
+  "ano": 1760,
+  "frase_salto": "O vento aqui corta até aço... mas eu conheço essas pedras de longe. Segura firme, Joaquim!",
   "desafio": "Furtividade em área construída (os muros)",
   "chefao": "Capataz Sombra (tenente com chicote de correntes)",
   "pista": "Estribo de ferro marcado com o sinal da tropa",
@@ -315,6 +325,7 @@
   "id": 7,
   "titulo": "Arenitos de Vila Velha",
   "epoca": "Passado geológico / weird west",
+  "ano": 1820,
   "desafio": "Escalar / trepar",
   "chefao": "Corvo-de-Aço (autômato voador)",
   "pista": "Croqui a carvão na base de um arenito",
@@ -359,6 +370,7 @@
   "id": 8,
   "titulo": "Noite na Vila Nova de Castro",
   "epoca": "Virada do XIX para XX",
+  "ano": 1899,
   "desafio": "Andar de telhado em telhado",
   "chefao": "Os Irmãos Gatilho (pistoleiros em sincronia)",
   "pista": "Folha de jornal antigo com letras circuladas",
@@ -404,6 +416,8 @@
   "id": 9,
   "titulo": "Bosque da Geada Negra",
   "epoca": "Inverno dos Campos Gerais (anomalia)",
+  "ano": 1953,
+  "frase_salto": "O céu rasgou em cima do Guartelá. Acabou a corrida, Bando do Corvo — dessa vez ninguém foge!",
   "desafio": "Não escorregar (o gelo)",
   "chefao": "O Lobo da Cerração (fera corrompida)",
   "pista": "Poncho de lã rasgado em galhos altos",
@@ -448,6 +462,7 @@
   "id": 10,
   "titulo": "Paredões do Cânion Guartelá",
   "epoca": "Clímax — convergência de eras",
+  "ano": 1871,
   "desafio": "A luta final",
   "chefao": "Comandante Corvo",
   "pista": "O próprio Joaquim, refém",

@@ -474,3 +474,61 @@ static func make_corvo_whistle() -> AudioStreamWAV:
 		ph += TAU * f / RATE
 		s[k] = (sin(ph) + sin(ph * 2.0) * 0.12) * env * 0.4
 	return _wav(s, false)
+
+
+# ------------------------------------------------------- sons do salto temporal
+
+## Relógio acelerado: os tiques apertam até virarem um rumor. É o som do
+## tempo se espremendo antes do salto (roteiro §7.1).
+static func make_clock_rush() -> AudioStreamWAV:
+	var n := int(3.2 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 404
+	var t_at := 0.0
+	while t_at < 2.9:
+		var at := int(t_at * RATE)
+		var comp := int(160 * RATE / 22050.0)
+		for k in comp:
+			if at + k >= n:
+				break
+			var e := pow(1.0 - float(k) / comp, 3.0)
+			var v := (rng.randf() * 2.0 - 1.0) * 0.55 + sin(float(k) / RATE * TAU * 2400.0) * 0.45
+			s[at + k] += v * e * 0.42
+		# O intervalo entre os tiques encurta: o relógio corre.
+		t_at += lerpf(0.26, 0.035, t_at / 2.9)
+	return _wav(s, false)
+
+
+## Apito de trem a vapor: duas notas batendo juntas, com o sopro do vapor na
+## entrada. É a era do trilho do outro lado do salto.
+static func make_train_whistle() -> AudioStreamWAV:
+	var n := int(1.9 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91
+	var ph1 := 0.0
+	var ph2 := 0.0
+	var sopro := 0.0
+	for k in n:
+		var t := float(k) / RATE
+		var f := 760.0
+		if t < 0.14:
+			f = lerpf(660.0, 760.0, t / 0.14)
+		var env: float
+		if t < 0.10:
+			env = t / 0.10
+		elif t < 1.30:
+			env = 1.0
+		else:
+			env = maxf(1.0 - (t - 1.30) / 0.55, 0.0)
+		ph1 += TAU * f / RATE
+		ph2 += TAU * f * 1.503 / RATE
+		var v := sin(ph1) * 0.55 + sin(ph2) * 0.32
+		# O sopro do vapor: ruído filtrado que some com a nota.
+		sopro = (sopro + 0.28 * (rng.randf() * 2.0 - 1.0)) / 1.28
+		v += sopro * 1.4 * clampf(1.0 - t / 0.9, 0.0, 1.0)
+		s[k] = clampf(v * env * 0.30, -1.0, 1.0)
+	return _wav(s, false)

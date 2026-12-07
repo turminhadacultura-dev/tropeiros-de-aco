@@ -38,6 +38,8 @@ var _bob := 0.0
 var _last_step_phase := 0.0
 var _step_player: AudioStreamPlayer3D
 var _rng := RandomNumberGenerator.new()
+var _tremor := 0.0
+var _tremor_forca := 0.0
 
 
 func _ready() -> void:
@@ -219,6 +221,26 @@ func _physics_process(delta: float) -> void:
 		ref = RIDE_WALK * 1.6
 	head.position.y = _eye + sin(_bob) * amp * clampf(hspeed / ref, 0.0, 1.3)
 	head.position.x = cos(_bob * 0.5) * amp * 0.6 * clampf(hspeed / ref, 0.0, 1.3)
+	_tremor_camera(delta)
+
+
+## Vibra a câmera por um instante: é o pulso do salto temporal (roteiro §7.1).
+func tremor(forca: float, duracao: float) -> void:
+	_tremor_forca = forca
+	_tremor = duracao
+
+
+func _tremor_camera(delta: float) -> void:
+	if _tremor > 0.0:
+		_tremor -= delta
+		var amp := _tremor_forca * clampf(_tremor / 0.35, 0.0, 1.0)
+		camera.position = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * amp * 0.05
+		camera.rotation.z = randf_range(-1.0, 1.0) * amp * 0.03
+		return
+	if _tremor_forca > 0.0:
+		camera.position = Vector3.ZERO
+		camera.rotation.z = 0.0
+		_tremor_forca = 0.0
 
 
 func _play_step(in_water: bool, running: bool) -> void:

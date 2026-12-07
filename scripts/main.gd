@@ -3,12 +3,12 @@ extends Node3D
 ## o estado do jogo, a interação com as obras, o salvamento e o modo de
 ## captura de tela.
 
-enum State { LOADING, TITLE, PLAYING, VIEWER, JOURNAL, PAUSED, ENDING, NARRATION, REWARD, SORT }
+enum State { LOADING, TITLE, PLAYING, VIEWER, JOURNAL, PAUSED, ENDING, NARRATION, REWARD, SORT, SALTO }
 
 const SEED := 1771
 ## A fase que o jogo está mostrando. A Etapa 13+: `data/fases.json` é a fonte
 ## da verdade (semente, paleta, clima, densidade); aqui só se escolhe qual.
-const FASE_ATUAL := 2
+const FASE_ATUAL := 1
 const SAVE_PATH := "user://progresso.cfg"
 var save_path := SAVE_PATH
 ## Raio e espaço do capim: mudam com o perfil de qualidade (ver scripts/qualidade.gd).
@@ -27,7 +27,7 @@ var _fps_timer := 0.0
 var _fps_observado := 0.0
 var _ja_baixou_sozinho := false
 const ARRIVE_DIST := 11.0
-const SAVE_VERSION := 3   # 3: mundo com serras e sem obras
+const SAVE_VERSION := 4   # 4: as fases foram renumeradas (o salvamento antigo aponta a fase errada)
 
 var state := State.LOADING
 var world: WorldGen
@@ -66,12 +66,18 @@ var _viewer_return := State.PLAYING
 var _lantern_hint_shown := false
 var _save_timer := 0.0
 var _args := {}
+## O jogo está no autoteste? (`_args` perde a marca no meio da corrida, e
+## o salto temporal precisa saber que não pode recarregar a cena.)
+var _em_teste := false
 var _focus_kind := ""
 var _focus_target: Dictionary = {}
 var _focus_ch: Challenge
 var _rest_need := ""
 var _current := -1
 var _sfx: AudioStreamPlayer
+## O som do salto temporal (o relógio e o apito): tem player próprio porque o
+## do mundo pode estar tocando outra coisa quando o pulso dispara.
+var _sfx_salto: AudioStreamPlayer
 var _chime: AudioStreamWAV
 var _fanfare: AudioStreamWAV
 var _voice := true
@@ -81,6 +87,7 @@ var _fitas: Array[Node3D] = []
 var montaria: Montaria
 var _npc_sounds := {}
 var _reward_index := -1
+
 ## Acampamento cujo desafio libera a mula (o 3º).
 const MULE_CAMP := 2
 
@@ -142,6 +149,8 @@ var _bilhetes_on := true
 var joaquim: Tropeiro
 var _escort := false
 var _escort_done := false
+## O salto temporal está em curso (não dá para começar outro por cima).
+var _salto_rodando := false
 var _escort_said := 0.0
 var _roda_final: Espera
 const ESCORT_GOAL := "Jaguaria"
@@ -195,7 +204,6 @@ const RUMORES := [
 ## Trava de "um jogo aberto por vez" (fica viva também quando a cena recomeça).
 static var _trava: TCPServer
 
-
 ## Dois jogos abertos ao mesmo tempo disputam o mouse (a tela pisca e trava).
 ## O segundo percebe que a porta já está ocupada e fecha sozinho.
 func _ja_aberto() -> bool:
@@ -213,6 +221,12 @@ func _ja_aberto() -> bool:
 
 func _ready() -> void:
 	_parse_args()
+	_em_teste = _args.has("selftest")
+	if _em_teste:
+		save_path = "user://autoteste.cfg"
+	if _args.has("shot"):
+		# A captura não mexe no salvamento do jogador.
+		save_path = "user://captura.cfg"
 	_escolher_qualidade()
 	# Aplica o perfil já no começo: o capim e a vegetação são montados com os
 	# números do perfil (num PC básico o campo de capim tem que ser bem menor).
@@ -225,6 +239,11 @@ func _ready() -> void:
 	_setup_input()
 	ui = GameUI.new()
 	add_child(ui)
+	# O som do salto tem player próprio: o do mundo (`_sfx`) pode estar
+	# tocando outra coisa quando o pulso dispara.
+	_sfx_salto = AudioStreamPlayer.new()
+	_sfx_salto.volume_db = -4.0
+	add_child(_sfx_salto)
 	ui.start_pressed.connect(_start_game)
 	ui.folha_closed.connect(_start_game)
 	ui.restart_pressed.connect(_restart)
@@ -349,14 +368,64 @@ func _step(text: String) -> void:
 
 
 func _generate() -> void:
+	# TESTE: forçar o viewport a refazer o alvo 3D depois da recriação da cena.
+	if _args.has("escala_reset"):
+		get_viewport().scaling_3d_scale = 1.0
+		await get_tree().process_frame
+		get_viewport().scaling_3d_scale = float(_perfil_qualidade()["escala"])
+		await get_tree().process_frame
+	# O autoteste apaga a marca "selftest" de `_args` no meio da corrida: o
+	# salto precisa saber que está no teste antes disso aconteça.
+	_em_teste = _args.has("selftest")
+	# O salto pendente manda na fase: a cena que está nascendo é a da era
+	# nova (o destino atravessa a recriação da cena).
+	_salto_destino = Fase.salto_para
+	Fase.salto_para = 0
+	_chegou_pelo_salto = _salto_destino > 0
+	var destino := _fase_de_entrada()
+	var has_save := await _gerar_mundo(destino)
+	if _args.has("shot"):
+		await _run_shot()
+		return
+	if _args.has("selftest"):
+		await _run_selftest()
+		return
+	if _args.has("bench"):
+		await _run_bench()
+		return
+	ui.hide_loading()
+	if _chegou_pelo_salto:
+		# A cena nasceu por causa de um salto: o jogador entra direto na era
+		# nova, sem a tela de título.
+		_set_flag("carta_lida", true)
+		_set_state(State.PLAYING)
+		ui.show_toast("%s · %d — o tempo virou outra vez." % [
+			_fase.titulo_da(_fase.id_atual), _fase.ano_da(_fase.id_atual)], 6.0)
+		return
+	if has_save and bool(_get_flag("escolta")) and bool(_get_flag("ending_seen")):
+		# O jogador já terminou a escolta antes: o salto recomeça logo.
+		_iniciar_salto()
+		return
+	state = State.TITLE
+	ui.show_title(has_save)
+
+
+## Gera o mundo de uma fase. É separado de `_generate()` porque o salto
+## temporal recria a cena: a cena nova acorda já na era de destino, e quem
+## chama isto é a própria cena, com a fase que o salto mandou.
+func _gerar_mundo(fase_id: int) -> bool:
 	var t0 := Time.get_ticks_msec()
 	_load_obras()
 	_load_story()
 	# A fase: `data/fases.json` é a fonte da verdade do mundo, da paleta e do clima.
-	_fase = Fase.new(FASE_ATUAL)
+	_fase = Fase.new(fase_id)
+	# A tela de carregamento diz que era está nascendo.
+	ui.set_loading_fase("%s · %d" % [
+		_fase.titulo_da(_fase.id_atual), _fase.ano_da(_fase.id_atual)])
 	_semente = int(_fase.atual().get("semente", SEED))
 	# O clima é fixo na fase: lê uma vez, não a cada quadro.
 	_fase_chuva = _fase.clima_bool("chuva")
+	ui.set_loading_fase("%s · %d" % [_fase.titulo_da(_fase.id_atual), _fase.ano_da(_fase.id_atual)])
 	await _step("Erguendo as coxilhas...")
 	world = WorldGen.new(_semente, _fase.mundo())
 	world.gen_layout()
@@ -387,7 +456,9 @@ func _generate() -> void:
 	veg.build(world, _mats)
 	vegetation = veg
 	await _step("Acendendo as fogueiras...")
-	_build_sky()
+	# O céu espera a textura de ruído ficar pronta: sem isso, o cubemap do céu
+	# nasce com lixo na tela (e a luz do ambiente, que vem do céu, vem junto).
+	await _build_sky()
 	_build_player()
 	_build_grass()
 	_build_fireflies()
@@ -413,18 +484,7 @@ func _generate() -> void:
 	print("Mundo gerado em %d ms" % (Time.get_ticks_msec() - t0))
 	print("Renderizador: %s | qualidade: %s" % [
 		RenderingServer.get_current_rendering_method(), _nivel])
-
-	if _args.has("shot"):
-		await _run_shot()
-		return
-	if _args.has("selftest"):
-		await _run_selftest()
-		return
-	if _args.has("bench"):
-		await _run_bench()
-		return
-	state = State.TITLE
-	ui.show_title(has_save)
+	return has_save
 
 
 func _load_obras() -> void:
@@ -625,7 +685,7 @@ func _paleta_dia() -> Dictionary:
 
 
 ## A tinta da fase na vegetacao: a folhagem e a casca da era.
-## O branco (a Fase 2) deixa tudo como estava.
+## O branco (a Fase 1) deixa tudo como estava.
 func _aplicar_vegetacao() -> void:
 	if not _fase_carregada():
 		return
@@ -666,11 +726,30 @@ func _mistura(a: Color, b: Color) -> Color:
 	return r.linear_to_srgb()
 
 
+## Espera uma textura de ruído ficar pronta (ela é gerada em segundo plano).
+## Devolve `true` se ficou pronta a tempo.
+func _esperar_ruido(tex: NoiseTexture2D) -> bool:
+	if tex == null:
+		return true
+	var t := 0.0
+	while t < 10.0:
+		if tex.get_image() != null:
+			return true
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	return false
+
+
 func _build_sky() -> void:
 	var sky_mat := ShaderMaterial.new()
 	sky_mat.shader = load("res://shaders/sky.gdshader")
 	sky_mat.set_shader_parameter("cloud_noise", _noise(99, 0.008))
 	_aplicar_ceu(sky_mat)
+	# A textura de ruído das nuvens é montada em segundo plano. O cubemap do
+	# céu é desenhado uma vez só: se ele for desenhado antes da textura ficar
+	# pronta, o céu da era nova nasce com lixo na tela (e a luz do ambiente,
+	# que vem do céu, vem quebrada junto).
+	await _esperar_ruido(sky_mat.get_shader_parameter("cloud_noise") as NoiseTexture2D)
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.process_mode = Sky.PROCESS_MODE_REALTIME
@@ -1141,14 +1220,6 @@ Vire-se e encare a onça: de lanterna acesa você a vê de longe. De costas, ela
 			ui.show_toast("Um vigia do bando do Corvo desconfiou de algo!\nAgache com [C] e saia da vista dele. De lanterna acesa, ele te vê de longe.", 6.0))
 	_hurt_snd = Ambience.make_hurt()
 	ui.set_vida(vida, VIDA_MAX)
-	# Para medir desempenho: --sem=fauna,perigos,obs
-	var sem := str(_args.get("sem", ""))
-	if sem.contains("fauna"):
-		fauna.set_process(false)
-	if sem.contains("perigos"):
-		perigos.set_process(false)
-
-
 # ================================================================ o final: resgate e escolta
 
 func _escort_rancho() -> Rancho:
@@ -1255,7 +1326,7 @@ func _finish_escort() -> void:
 	joaquim.say("Firmina! Apaga esse fogo e esconde a carga, que o Corvo vem aí!", 4.0)
 	_play(_chime)
 	await get_tree().create_timer(3.0).timeout
-	_show_final()
+	_iniciar_salto()
 
 
 # ================================================================ o Corvo
@@ -1721,9 +1792,12 @@ func _build_challenges() -> void:
 				ui.show_toast("Você já procura faz tempo... Repare: alguma coisa reflete a luz ali perto.", 5.0))
 		challenges.append(ch)
 	day.sky_mat.set_shader_parameter("cross_dir", Challenge.CROSS_DIR.normalized())
-	_sfx = AudioStreamPlayer.new()
-	_sfx.volume_db = -4.0
-	add_child(_sfx)
+	# O player de som sobrevive ao salto (o mundo é refeito no lugar): só
+	# nasce um se ainda não existe.
+	if _sfx == null or not is_instance_valid(_sfx):
+		_sfx = AudioStreamPlayer.new()
+		_sfx.volume_db = -4.0
+		add_child(_sfx)
 	_chime = Ambience.make_chime()
 	_fanfare = Ambience.make_fanfare()
 
@@ -2562,6 +2636,10 @@ func _alternar_tela_cheia() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# Durante o salto o mundo está sendo refeito: o jogador (e as coisas que
+	# dependem dele) podem não existir por um instante.
+	if player == null or not is_instance_valid(player):
+		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
 		var ke := event as InputEventKey
 		if ke.keycode == KEY_F11 or (ke.keycode == KEY_ENTER and ke.alt_pressed):
@@ -2742,7 +2820,11 @@ func _check_ending() -> void:
 	_set_state(State.PLAYING)
 
 
-## O certificado e a mensagem final (depois de levar o Joaquim ao pouso).
+## O certificado e a mensagem final (quando não há mais era para onde saltar:
+## o fim da jornada, na Fase 10).
+## O certificado do Tropeiro de Aço: o fim da jornada (Fase 10). Desde a
+## Etapa 14 o certificado não vem no fim de Viamão — o fim de Viamão é o
+## salto temporal para a Fase 2 (Caminho dos Trilhos).
 func _show_final() -> void:
 	if not bool(_get_flag("ending_seen")):
 		_set_flag("ending_seen", true)
@@ -2757,6 +2839,135 @@ func _show_final() -> void:
 		_say(str(fin.get("message", "")))
 		return
 	_set_state(State.PLAYING)
+
+
+# ================================================================ o salto temporal
+
+## A fase para onde o primeiro salto leva (Fase 2 — Caminho dos Trilhos).
+## O certificado do Tropeiro de Aço fica para o fim do caminho (Fase 10).
+const FASE_SALTO := 2
+
+## O mundo está nascendo por causa de um salto: o jogador entra direto na
+## era nova, sem a tela de título.
+var _chegou_pelo_salto := false
+## Para onde o salto está levando (0 = nenhum salto pendente). Vive no
+## `Fase.salto_para` enquanto a cena é recriada e passa para cá quando a
+## cena nova acorda.
+var _salto_destino := 0
+## A tela do salto (o clarão, a frase do Chico e o contador).
+var _transicao: Transicao
+
+
+## O salto temporal (roteiro §7.1, Documento do Jogo §5.2): o clarão engole
+## o cenário, a frase curta do Chico entra e o contador gira até travar no
+## ano da era nova. A virada acontece no escuro: a cena é recriada e o
+## jogador acorda na outra época.
+func _iniciar_salto() -> void:
+	if _salto_rodando:
+		return
+	var destino := FASE_SALTO
+	if not _fase.existe(destino):
+		# A era de destino não existe no arquivo: o jogo continua onde está.
+		_set_state(State.PLAYING)
+		return
+	_salto_rodando = true
+	_set_flag("ending_seen", true)
+	_set_state(State.SALTO)
+	var frase := _fase.frase_salto(_fase.id_atual)
+	if frase == "":
+		frase = "O tempo se rasga e o mundo vira do avesso..."
+	var tr := Transicao.new()
+	ui.root.add_child(tr)
+	_transicao = tr
+	tr.terminou.connect(_trocar_fase)
+	tr.tocar(frase, _fase.ano_da(destino), _fase.titulo_da(destino), _fase.epoca_da(destino))
+	# O relógio dispara: o pulso da máquina antes de o tempo virar.
+	_sfx_salto.stream = Ambience.make_clock_rush()
+	_sfx_salto.play()
+	if player != null and is_instance_valid(player):
+		player.tremor(1.0, 1.4)
+	# O apito do trem: a era nova tem cheiro de ferro.
+	await get_tree().create_timer(1.2).timeout
+	if _sfx_salto != null and is_instance_valid(_sfx_salto):
+		_sfx_salto.stream = Ambience.make_train_whistle()
+		_sfx_salto.play()
+
+
+## O clarão acabou: a era nova vai nascer. No jogo, a cena é recriada; no
+## autoteste e na captura, o mundo continua onde está (o teste não pode
+## perder a cena).
+func _trocar_fase() -> void:
+	_salto_rodando = false
+	var tr := _transicao
+	_transicao = null
+	if _em_teste:
+		# No autoteste a cena não recomeça (o teste continua no mesmo mundo):
+		# o que se confere aqui é o pulso, a frase e o contador.
+		if tr != null and is_instance_valid(tr):
+			tr.desvanecer()
+		_set_state(State.PLAYING)
+		return
+	if _args.has("shot") and not _args.has("saltoera"):
+		# A captura é da tela do salto: a cena não recomeça (a imagem sai
+		# antes do fim da cortina).
+		return
+	# O salto se apaga no escuro: só depois a era nova nasce.
+	if tr != null and is_instance_valid(tr):
+		tr.escurecer()
+	# A virada espera a cortina escurecer: depois a cena recomeça.
+	get_tree().create_timer(0.8).timeout.connect(_recomecar_cena)
+
+
+## A cena nasce de novo, na era de destino: é a cena nova que acorda lá.
+func _recomecar_cena() -> void:
+	_salvar_para_salto(FASE_SALTO)
+	Fase.salto_para = FASE_SALTO
+	get_tree().reload_current_scene()
+
+
+## Grava o salvamento da era que vem: a fase nova e o progresso limpo (as
+## páginas da fase que ficou para trás são zeradas; a carta continua lida).
+## O progresso da fase antiga não se perde: ele fica guardado na seção
+## "fase_anterior" do mesmo arquivo.
+func _salvar_para_salto(destino: int) -> void:
+	if _args.has("shot") or _em_teste:
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load(save_path) == OK:
+		for k in cfg.get_section_keys("progresso"):
+			cfg.set_value("fase_anterior", k, cfg.get_value("progresso", k))
+	var flags := _flags.duplicate(true)
+	flags["carta_lida"] = true
+	flags["ending_seen"] = false
+	flags.erase("escolta")
+	cfg.set_value("progresso", "coletadas", [])
+	cfg.set_value("progresso", "etapas", [])
+	cfg.set_value("progresso", "achados", {})
+	cfg.set_value("progresso", "atual", -1)
+	cfg.set_value("progresso", "fase", destino)
+	cfg.set_value("progresso", "voz", _voice)
+	cfg.set_value("progresso", "versao", SAVE_VERSION)
+	cfg.set_value("progresso", "flags", flags)
+	cfg.save(save_path)
+
+
+## Em que fase o jogador está (é o salvamento que guarda a fase do salto).
+func _fase_do_save() -> int:
+	if _args.has("shot") or _em_teste:
+		return FASE_ATUAL
+	var cfg := ConfigFile.new()
+	if cfg.load(save_path) != OK:
+		return FASE_ATUAL
+	return int(cfg.get_value("progresso", "fase", FASE_ATUAL))
+
+
+## De que fase o jogo começa: o salto pendente primeiro, depois o salvamento.
+func _fase_de_entrada() -> int:
+	if _salto_destino > 0:
+		return _salto_destino
+	if _args.has("fase"):
+		return int(_args["fase"])
+	return _fase_do_save()
 
 
 ## Os dados das cinco abas do diário do tropeiro.
@@ -2945,6 +3156,12 @@ func _save_progress() -> void:
 	if _args.has("shot") or player == null:
 		return
 	var cfg := ConfigFile.new()
+	# A memória da fase que ficou para trás (seção "fase_anterior") continua
+	# guardada: o salto não apaga a viagem.
+	var anterior := ConfigFile.new()
+	if anterior.load(save_path) == OK and anterior.has_section("fase_anterior"):
+		for k in anterior.get_section_keys("fase_anterior"):
+			cfg.set_value("fase_anterior", k, anterior.get_value("fase_anterior", k))
 	var idx: Array[int] = []
 	for i in collected.size():
 		if collected[i]:
@@ -2955,6 +3172,7 @@ func _save_progress() -> void:
 	cfg.set_value("progresso", "rumo", player.rotation.y)
 	cfg.set_value("progresso", "lanterna", player.lantern_on())
 	cfg.set_value("progresso", "flags", _flags)
+	cfg.set_value("progresso", "fase", _fase.id_atual)
 	cfg.set_value("progresso", "versao", SAVE_VERSION)
 	cfg.set_value("progresso", "etapas", stage)
 	var achados := {}
@@ -2970,8 +3188,6 @@ func _save_progress() -> void:
 
 
 func _load_progress() -> bool:
-	if _args.has("selftest"):
-		save_path = "user://autoteste.cfg"
 	if _args.has("shot") or _args.has("selftest"):
 		return false
 	var cfg := ConfigFile.new()
@@ -3697,15 +3913,39 @@ func _test_final() -> bool:
 	var s_cum := world.trail_cum[world.nearest_trail_index(world.site_access[sites.size() - 1])]
 	ok = _check(r_cum < s_cum, "o Pouso de Jaguariaíva fica ao sul da toca do Corvo (%.0f m antes, na estrada)" % (s_cum - r_cum)) and ok
 	_put_player(r.global_transform * Vector3(2.5, 0, -6.0))
+	t_end = Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < t_end:
+		await get_tree().physics_frame
+		if state == State.SALTO:
+			break
+	ok = _check(state == State.SALTO and bool(_get_flag("ending_seen")) and _transicao != null and is_instance_valid(_transicao),
+		"com o Joaquim no Pouso de Jaguariaíva, o tempo pulsa e a tela do salto aparece") and ok
+	# O contador gira até travar no ano da era nova (Fase 2 — Caminho dos Trilhos).
+	var tr: Transicao = null
 	t_end = Time.get_ticks_msec() + 15000
 	while Time.get_ticks_msec() < t_end:
 		await get_tree().physics_frame
-		if state == State.ENDING:
+		for c in ui.root.get_children():
+			if c is Transicao:
+				tr = c as Transicao
+		if tr != null and tr.ano_travado() == 1901:
 			break
-	ok = _check(state == State.ENDING and bool(_get_flag("ending_seen")) and _roda_final != null and _roda_final.visible,
-		"com o Joaquim no Pouso de Jaguariaíva, a tropa é avisada e vem o final") and ok
+	ok = _check(tr != null and tr.ano_travado() == 1901 and tr.titulo.text == "Caminho dos Trilhos",
+		"o contador do salto trava no ano da era nova (1901 · Caminho dos Trilhos)") and ok
+	# O salto acaba e o jogador volta ao jogo (no autoteste a cena não recomeça).
+	t_end = Time.get_ticks_msec() + 15000
+	while Time.get_ticks_msec() < t_end:
+		await get_tree().physics_frame
+		if state == State.PLAYING:
+			break
+	ok = _check(state == State.PLAYING, "o salto acaba e o jogador volta ao jogo") and ok
 	# Desfaz.
 	_set_state(State.PLAYING)
+	_salto_rodando = false
+	_fase.definir(FASE_ATUAL)
+	for c in ui.root.get_children():
+		if c is Transicao:
+			c.queue_free()
 	_escort = false
 	_escort_done = false
 	joaquim.visible = false
@@ -4266,6 +4506,14 @@ func _parse_args() -> void:
 			_args[s] = "1"
 
 
+## Um material vermelho chapado: serve para descobrir se a malha está sendo
+## desenhada (vê-se vermelho) ou se o problema é o material.
+func _vermelho() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.0, 0.0)
+	return m
+
+
 func _run_shot() -> void:
 	ui.loading.visible = false
 	_set_state(State.PLAYING)
@@ -4602,10 +4850,164 @@ func _run_shot() -> void:
 		ui.show_folha(historia.get("folha_rota", {}) as Dictionary, true)
 	if _args.has("aba"):
 		ui.selecionar_aba(int(_args["aba"]))
-	var frames := int(_args.get("frames", "120"))
-	for f in frames:
-		await get_tree().process_frame
+	# O salto: a captura mostra a tela do pulso (`--salto`) ou a era nova que
+	# nasceu (`--salto --saltoera`, que deixa a cena se refazer).
+	# (na cena que já nasceu pelo salto, o salto não repete)
+	if _args.has("salto") and not _chegou_pelo_salto:
+		_iniciar_salto()
+		if _args.has("saltoera"):
+			# Quem tira a foto é a cena nova (a que acorda na era nova).
+			return
+	# A espera da captura: em segundos (`--espera`) ou em quadros (`--frames`).
+	if _args.has("espera"):
+		await get_tree().create_timer(float(_args["espera"])).timeout
+	else:
+		var frames := int(_args.get("frames", "120"))
+		for f in frames:
+			await get_tree().process_frame
+	# A imagem sai depois do quadro ter sido desenhado: sem isso, uma cena
+	# recriada (o salto) pode sair com o buffer velho em cima.
+	for c in get_children():
+		if c is Node3D:
+			for g in c.get_children():
+				if g is MeshInstance3D:
+					if _args.has("semagua") and "water" in g.name.to_lower():
+						g.visible = false
+					if _args.has("semterreno") and c.name == "Terrain" and g.name != "Water":
+						g.visible = false
+					if _args.has("matvermelho") and c.name == "Terrain" and g.name != "Water":
+						(g as MeshInstance3D).set_surface_override_material(0, _vermelho())
+	if _args.has("matvermelho") and _grass != null:
+		_grass.material_override = _vermelho()
+	if _args.has("escala1"):
+		# A escala 3D (0,72 no perfil leve) e a cópia da textura de tela: depois
+		# de recriar a cena, o desenho 3D sai torto. Teste: escala 1,0.
+		get_viewport().scaling_3d_scale = 1.0
+	if _args.has("redimensiona"):
+		# Redimensionar a janela força o renderizador a refazer o quadro inteiro
+		# (teste da teoria do "quadro velho na tela").
+		var w := get_window().size
+		get_window().size = Vector2i(w.x + 2, w.y + 2)
+		for _i in 4:
+			await get_tree().process_frame
+		get_window().size = w
+		for _i in 4:
+			await get_tree().process_frame
+	if _args.has("aguasimples") and _mats.has("water"):
+		# A água simples não usa a textura de profundidade da tela.
+		var wm := ShaderMaterial.new()
+		wm.shader = load("res://shaders/water_simples.gdshader")
+		wm.set_shader_parameter("normal_a", _noise(21, 0.02, 256, true))
+		wm.set_shader_parameter("normal_b", _noise(33, 0.03, 256, true))
+		_mats["water"] = wm
+		for c in get_children():
+			if c is Node3D:
+				for g in c.get_children():
+					if g is MeshInstance3D and "water" in g.name.to_lower():
+						(g as MeshInstance3D).set_surface_override_material(0, wm)
+	# Se a cena foi mexida (material trocado, nó escondido), a foto tem que
+	# sair de um quadro DEPOIS da mudança: a imagem do viewport é a do último
+	# quadro desenhado.
+	if _args.has("matvermelho") or _args.has("semagua") or _args.has("semterreno") 			or _args.has("escala1") or _args.has("aguasimples") or _args.has("redimensiona"):
+		for _i in 6:
+			await get_tree().process_frame
+	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(str(_args["shot"]))
 	print("Captura salva: ", _args["shot"], "  FPS: ", Engine.get_frames_per_second())
+	# --- depuração ---
+	if _grass_mat != null:
+		print("DEBUGCAPIM tint=", _grass_mat.get_shader_parameter("tint"),
+			" grama=", _grass_mat.get_shader_parameter("grama"),
+			" vento=", _grass_mat.get_shader_parameter("vento"),
+			" noise=", _grass_mat.get_shader_parameter("noise_tex"),
+			" player=", _grass_mat.get_shader_parameter("player_pos"),
+			" water=", _grass_mat.get_shader_parameter("water_level"),
+			" half=", _grass_mat.get_shader_parameter("half_size"),
+			" cell=", _grass_mat.get_shader_parameter("cell_res"),
+			" grid=", _grass_mat.get_shader_parameter("grid_n"),
+			" spacing=", _grass_mat.get_shader_parameter("spacing"),
+			" radius=", _grass_mat.get_shader_parameter("radius"))
+	if _mats.has("terrain"):
+		print("DEBUGTERRENO noise=", (_mats["terrain"] as ShaderMaterial).get_shader_parameter("noise_tex"),
+			" water=", (_mats["terrain"] as ShaderMaterial).get_shader_parameter("water_level"))
+	if _noise_tex != null:
+		var ni := _noise_tex.get_image()
+		print("DEBUGRUIDO pronto=", ni != null,
+			" larg=", _noise_tex.get_width(), " alt=", _noise_tex.get_height(),
+			" seamless=", _noise_tex.seamless)
+		if ni != null:
+			var px := ni.get_pixel(int(ni.get_width() / 2), int(ni.get_height() / 2))
+			print("DEBUGRUIDO pixel=", px)
+	var n_chunks := 0
+	var n_superficies := 0
+	for c in get_children():
+		if c is Node3D and c.name == "Terrain":
+			for g in c.get_children():
+				if g is MeshInstance3D:
+					n_chunks += 1
+					n_superficies += (g as MeshInstance3D).mesh.get_surface_count() if (g as MeshInstance3D).mesh else -1
+	var vp := get_viewport()
+	var arvore := 0
+	var nomes := ""
+	for child in get_tree().root.get_children():
+		arvore += 1
+		nomes += child.name + "/" + child.get_class() + " "
+	print("DEBUGARVORE raiz=", arvore, " ", nomes)
+	var cam := player.camera
+	print("DEBUGCAM campos=", cam.global_position, " xf=", cam.global_transform.basis,
+		" rot=", cam.global_rotation, " proj=", cam.projection,
+		" fov=", cam.fov, " keep=", cam.keep_aspect, " near=", cam.near, " far=", cam.far)
+	var chao := Vector3(player.global_position.x, world.height_at(player.global_position.x, player.global_position.z), player.global_position.z)
+	print("DEBUGPROJ chao=", chao, " -> tela=", cam.unproject_position(chao),
+		" frente=", cam.unproject_position(cam.global_position + cam.global_transform.basis.z * -10.0),
+		" atras=", cam.unproject_position(cam.global_position + cam.global_transform.basis.z * 10.0),
+		" atras_e_baixo=", cam.unproject_position(cam.global_position + cam.global_transform.basis.z * 10.0 - Vector3.UP * 10.0))
+	print("DEBUGPLAYER rot=", player.rotation, " head=", player.head.rotation, " headpos=", player.head.position)
+	var cam2 := player.camera
+	var visiveis := 0
+	var total := 0
+	for c in get_children():
+		if c is Node3D and c.name == "Terrain":
+			for g in c.get_children():
+				if g is MeshInstance3D:
+					total += 1
+					var mi := g as MeshInstance3D
+					var ctr := mi.global_transform * mi.mesh.get_aabb().get_center()
+					if cam2.is_position_in_frustum(ctr):
+						visiveis += 1
+	print("DEBUGFRUSTUM visiveis=", visiveis, " de ", total)
+	for c in get_children():
+		if c is Node3D and c.name == "Terrain":
+			var k := 0
+			for g in c.get_children():
+				if g is MeshInstance3D and k < 4:
+					var mi2 := g as MeshInstance3D
+					var ctr2 := mi2.global_transform * mi2.mesh.get_aabb().get_center()
+					print("DEBUGBLOCO ", mi2.global_position, " aabb=", mi2.mesh.get_aabb(),
+						" visivel=", cam2.is_position_in_frustum(ctr2))
+					k += 1
+	print("DEBUGTAM vp=", vp.size, " visrect=", vp.get_visible_rect(),
+		" janela=", DisplayServer.window_get_size(), " tela=", get_window().size,
+		" escala3d=", vp.scaling_3d_scale, " modo3d=", vp.scaling_3d_mode,
+		" posjanela=", DisplayServer.window_get_position(),
+		" content=", get_window().content_scale_size, " contentm=", get_window().content_scale_mode)
+	print("DEBUGCHUNKS ", n_chunks, " superficies=", n_superficies,
+		" jogador=", player.global_position, " altura=", world.height_at(player.global_position.x, player.global_position.z))
+	if _env != null:
+		print("DEBUGENV bg=", _env.background_mode, " bgenergy=", _env.background_energy_multiplier,
+			" fog=", _env.fog_enabled, " fcor=", _env.fog_light_color,
+			" fdens=", _env.fog_density, " fsky=", _env.fog_sky_affect,
+			" faer=", _env.fog_aerial_perspective, " fheight=", _env.fog_height,
+			" fhdens=", _env.fog_height_density, " fogmode=", _env.fog_mode,
+			" amb=", _env.ambient_light_source, " ambsky=", _env.ambient_light_sky_contribution,
+			" ambener=", _env.ambient_light_energy, " ambcor=", _env.ambient_light_color,
+			" tone=", _env.tonemap_exposure, " bri=", _env.adjustment_brightness,
+			" sat=", _env.adjustment_saturation, " glow=", _env.glow_enabled,
+			" ssao=", _env.ssao_enabled)
+	for l in get_children():
+		if l is DirectionalLight3D:
+			print("DEBUGLUZ ", l.name, " energia=", l.light_energy,
+				" cor=", l.light_color, " sombra=", l.shadow_enabled,
+				" dir=", l.global_transform.basis.z)
 	get_tree().quit()

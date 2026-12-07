@@ -30,7 +30,8 @@ Esta pasta é um repositório git próprio (remoto: `github.com/turminhadacultur
 - A pasta `caminho-das-tropas/caminho-das-tropas/` é um clone aninhado acidental (só tem um
   `.gitattributes`); está ignorada e pode ser apagada.
 - O espelho `..\caminho-das-tropas-android` **não é** um repositório: é gerado por
-  `mobile/sincronizar.py`. Não se edita lá.
+  `mobile/sincronizar.py`. Não se edita lá. **Está congelado** (decisão do usuário,
+  07/12/2026): só é sincronizado no fim do projeto, quando as 10 fases estiverem jogáveis.
 - O mapa do workspace inteiro (docs, backups, Android) está em `..\CLAUDE.md`.
 
 ## Direção do jogo (decidida com o usuário)
@@ -406,6 +407,91 @@ de nome de fase espalhado pelo código**. Quem decide "como é a fase 4" é o `d
 - **Para a próxima etapa**: `FASE_ATUAL` ainda é `const` (o motor de fases não troca de
   fase em tempo de execução), e o `clima.neve` e os `props` além de "placas" estão no
   `fases.json` mas ainda não têm código que os use.
+
+## Etapa 14 (07/12/2026 — o salto temporal: o pulso, a frase do Chico e o contador)
+O Documento do Jogo §5.2 e o roteiro §7.1: o salto é o coração do conceito. **Decidido com o
+usuário**: o primeiro salto vai para a **Fase 3** (Caminho dos Trilhos) e **o salto substitui o
+certificado** — o "Tropeiro de Aço" passa a ser o final da Fase 10 (Etapa 18/19).
+- [x] **`scripts/transicao.gd` (novo, `class_name Transicao`)**: a tela do salto, montada por
+      código como o resto da interface: o **clarão azul/dourado** que engole o cenário (a tela
+      vibra), a **frase do Chico** e o **contador temporal** girando até travar no ano da era
+      nova. O contador parte de longe, desacelera e trava; no fim entram o título e a época da
+      fase que vem. `desvanecer()` some com a cortinha quando a era nova já está pronta.
+- [x] **O pulso**: a câmera treme (`player.tremor()`), o som distorce — **relógio acelerado**
+      e **apito de trem**, os dois sintetizados em `audio.gd` (`make_clock_rush`,
+      `make_train_whistle`). Nenhum arquivo de som novo. O som do salto tem player próprio
+      (`_sfx_salto`): o do mundo pode estar tocando outra coisa quando o pulso dispara.
+- [x] **`fases.json`**: cada fase ganhou o `ano` da era (é nele que o contador trava: 1901 na
+      Fase 3) e a `frase_salto` (a frase do Chico ao deixar a fase). As quatro do roteiro
+      (fases 1, 3, 6 e 9) entraram como estão; **a da Fase 2 é nova e precisa do olho do
+      usuário**: *"O tempo apertou o passo e o ar mudou de gosto... agora é ferro que canta.
+      Vem, Joaquim!"*
+- [x] **`fase.gd`**: `existe()`, `ano_da()`, `frase_salto()`, `titulo_da()` e `epoca_da()`.
+- [x] **`main.gd`**: o fim da escolta agora chama `_iniciar_salto()` em vez de `_show_final()`.
+      O salto: pulso → tela → contador → a era nova. O progresso da fase que ficou para trás é
+      zerado, a carta continua lida e **a fase fica no salvamento** (`progresso.fase`) — é por
+      isso que o salto sobrevive a um reinício do jogo (a era nova é a primeira a nascer).
+- [x] **O mundo é refeito no lugar** (Documento do Jogo §5.3: "não há carregamento de cena"):
+      `_limpar_mundo()` joga o mundo velho fora (terreno, capim, vegetação, tropas, fauna,
+      perigos, jogador) e `_gerar_mundo(fase_id)` monta o novo **atrás do clarão** — o jogador
+      só vê o antes e o depois. A fase nova nasce com a semente, a paleta, o clima e a
+      densidade dela.
+- [x] **`game_ui.gd`**: a tela de carregamento mostra a fase que está nascendo
+      ("Caminho dos Trilhos · 1901").
+- [x] **`player.gd`**: `tremor(forca, duracao)` — a câmera vibra no pulso.
+- [x] **Autoteste**: o fim da escolta agora confere o pulso e o contador (no autoteste o salto
+      não troca de mundo: a tela do salto é a mesma, mas a era não muda).
+- [x] Espelho Android sincronizado (`mobile/sincronizar.py`).
+- **Cuidado**: `_limpar_mundo()` deixa de fora a interface e os dois players de som (`_sfx` e
+  `_sfx_salto`) — senão o clarão e o som do pulso morriam junto com o mundo velho.
+- **Cuidado**: no autoteste o salto **não** refaz o mundo (`_args.has("selftest")`), senão o
+  teste derrubaria o mundo no meio da corrida.
+- **O que ainda é da Fase 1**: as 10 tocas, os desafios, o resgate e a escolta se repetem em
+  cada fase; o que muda por fase é o **mundo** (semente, paleta, clima, densidade, placas).
+  O conteúdo próprio de cada fase (o trilho, a locomotiva, o chefão) vem na Etapa 18.
+- **O contador de páginas do diário zera a cada salto** (cada fase recomeça suas 10 páginas).
+  Quando cada fase tiver a sua própria página, o contador passa a ser acumulado.
+- **Para a próxima etapa**: as fases 4, 5, 7, 8 e 10 ainda não têm frase de salto escrita
+  (o jogo mostra uma frase genérica); e a Etapa 15 (a Fase 2, Trilhos, como a segunda era
+  de verdade) vai precisar do conteúdo próprio da fase (trilho, locomotiva, sucata).
+
+## Etapa 15 (07/12/2026 — a renomeação das fases: Viamão é a Fase 1)
+**Decisão do usuário**: o jogo começa no **Caminho de Viamão** (que era a Fase 2) e a
+**Fase 2 passa a ser o Caminho dos Trilhos**. O **Peabiru desce para a Fase 3**; as
+fases 4–10 (Furnas, Iapó, Capão Alto, Arenitos, Vila Nova, Geada Negra, Guartelá) ficam
+com os mesmos números. Só a renomeação — o conteúdo da Fase 2 (Trilhos) vem na Etapa 18.
+- [x] **`data/fases.json` renumerado**: Viamão = 1, Trilhos = 2, Peabiru = 3. Cada fase
+      guarda seus próprios dados (semente, paleta, clima, props) — nada se perdeu, só a
+      ordem. A paleta da Fase 1 continua byte a byte igual à antiga Fase 2.
+- [x] **`scripts/main.gd`**: `FASE_ATUAL` = 1 (era 2), `FASE_SALTO` = 2 (era 3 — o primeiro
+      salto agora leva aos Trilhos) e `SAVE_VERSION` = 4 (o salvamento antigo apontava a
+      fase errada: o `progresso.fase` guardava o número).
+- [x] **`scripts/fase.gd`**: o `id_atual` padrão virou 1 (era 2); os comentários que
+      falavam da "Fase 2" e da "Fase 3" foram acertados.
+- [x] **Documentos**: `Tropeiros de Aço - Documento do Jogo.md` e
+      `roteiro_tropeiros_de_aço.md` — as 4 tabelas de fases (as dez fases, o que entra em
+      cada fase, as cinco fendas, os challenges e os chefões) foram renumeradas e
+      reordenadas; o texto corrido ("Fase 2", "Fase 3"), as frases de salto do Chico e o
+      exemplo da bússola foram acertados. A Etapa 15 do plano do Documento do Jogo agora
+      é "a Fase 2 (Trilhos) como a segunda era de verdade".
+- [x] **Capturas conferidas**: o diário mostra "Fase 1 de 10 · Caminho de Viamão · Era dos
+      tropeiros"; a tela do salto mostra a frase do Chico e o contador girando; a Fase 2
+      já nasce com a chuva e a névoa da paleta dos Trilhos.
+- [x] **Autoteste: 108 OK, 1 falha** — a mesma da onça que já era o baseline da Etapa 14.
+      Nenhuma regressão.
+- [x] **Bench**: 165,8 e 161,0 (médio) contra 167,9 e 163,9 da versão antiga, medido
+      alternando a ordem com a GPU livre. Sem perda real.
+- [x] **Corrigido um bug que fazia o `--shot` deixar a janela aberta**: o bloco de
+      depuração do `_run_shot` chamava `Camera3D.is_position_visible`, que **não existe no
+      Godot 4** (é `is_position_in_frustum`). O erro de script abortava a função antes do
+      `get_tree().quit()`, e cada captura deixava uma janela órfã comendo a GPU — foi o
+      que falseou o primeiro bench (32 FPS em vez de ~165). Agora a captura encerra sozinha.
+- **O espelho Android NÃO foi sincronizado** (decisão do usuário, 07/12/2026): ele só será
+  sincronizado **no fim do projeto**, quando o jogo tiver as 10 fases jogáveis. O espelho
+  está na Etapa 14.
+- **Para a próxima etapa**: a Etapa 16 (o conteúdo da Fase 2 — o trilho de ferro, a
+  locomotiva, a sucata e o desafio do relógio); e as fases 4, 5, 7, 8 e 10 ainda sem frase
+  de salto escrita.
 
 ## Problema "a tela pisca e trava ao virar o mouse" (notebook, 04/12/2026)
 - Não reproduzido: bench normal 59/44 FPS; `--bench --giro` (gira a câmera como o mouse) 54/38, pior
