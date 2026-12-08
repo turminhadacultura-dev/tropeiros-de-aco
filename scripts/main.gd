@@ -3,7 +3,7 @@ extends Node3D
 ## o estado do jogo, a interação com as obras, o salvamento e o modo de
 ## captura de tela.
 
-enum State { LOADING, TITLE, PLAYING, VIEWER, JOURNAL, PAUSED, ENDING, NARRATION, REWARD, SORT, SALTO }
+enum State { LOADING, TITLE, PLAYING, VIEWER, JOURNAL, PAUSED, ENDING, NARRATION, REWARD, SORT, SALTO, FENDA }
 
 const SEED := 1771
 ## A fase que o jogo está mostrando. A Etapa 13+: `data/fases.json` é a fonte
@@ -135,6 +135,15 @@ var _focus_vestigio: Dictionary = {}
 ## cruzamento precisam dele; não vale refazer a conta duas vezes por quadro).
 var _proximo_trem_cache := ""
 var _proximo_trem_quadro := -1
+## A fenda oculta: os 3 esconderijos possíveis, a fenda (num deles) e a
+## Dimensão dos Puzzles quando o jogador está do outro lado.
+var _fenda_lugares: Array = []
+var _esconderijos: Array[Node3D] = []
+var _fenda: Fenda
+var _dimensao: Dimensao
+## A fenda está mudando de estado (entrando ou saindo): durante o clarão o
+## [E] e o Esc não podem abrir uma segunda Dimensão.
+var _fenda_movendo := false
 ## A chuva do Iapó começa quando o jogador chega a esta distância (pela trilha) do pouso.
 const CHUVA_ANTES := 260.0
 var _dormir_em: Rancho
@@ -477,6 +486,8 @@ func _gerar_mundo(fase_id: int) -> bool:
 	# A arena do chefão abre a clareira na última toca: antes da mata nascer.
 	if Combate.existe(fase_id):
 		Combate.abrir_arena(world)
+	# Os esconderijos da fenda abrem clareirinhas: antes da mata nascer.
+	_fenda_lugares = Fenda.lugares(world, _semente, fase_id) if bool(_fase.atual().get("fenda", false)) else []
 	await _step("Moldando o terreno...")
 	_make_materials()
 	_aplicar_vegetacao()
@@ -511,6 +522,7 @@ func _gerar_mundo(fase_id: int) -> bool:
 	_build_pista_final()
 	_build_paisagem()
 	_build_ferrovia()
+	_build_fenda()
 	# O desafio da era da fase (a travessia da linha na Fase 2, os vestígios
 	# dos antigos na Fase 3). Fica fora da ferrovia de propósito: a Fase 3
 	# não tem trilho, e era o trilho que segurava a chamada.
@@ -2837,6 +2849,9 @@ func _close_story() -> void:
 		return
 	if kind == "bilhete":
 		return
+	if kind == "fenda":
+		ui.show_toast("O cartão e a dica foram para o diário [Tab].", 4.0)
+		return
 	if kind == "resgate":
 		_start_escort(true)
 		return
@@ -3141,6 +3156,8 @@ func _prompt_text() -> String:
 			return "[E]  Pegar o relógio de bolso"
 		"vestigio":
 			return "[E]  Pegar o vestígio dos antigos"
+		"fenda":
+			return "[E]  Atravessar a fenda"
 		"fire":
 			return "[E]  Descansar junto ao fogo até anoitecer" if _rest_need == "night" else "[E]  Descansar junto ao fogo até o Sol voltar"
 		"sort":
@@ -3182,6 +3199,10 @@ func _setup_input() -> void:
 func _set_state(s: State) -> void:
 	state = s
 	var playing := s == State.PLAYING
+	# De volta à trilha, a trava da fenda se solta (se algo deu errado no
+	# meio do clarão, o jogador não fica preso sem poder atravessar).
+	if playing:
+		_fenda_movendo = false
 	player.enabled = playing
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if playing else Input.MOUSE_MODE_VISIBLE
 	ui.hud.visible = s in [State.PLAYING, State.VIEWER, State.JOURNAL, State.PAUSED, State.NARRATION, State.REWARD]
@@ -3197,7 +3218,7 @@ func _set_state(s: State) -> void:
 		# A folha de rota é da abertura: fora do título ela some (senão fica por
 		# cima do jogo e, sendo tela cheia, come os cliques que prendem o mouse).
 		ui.folha.visible = false
-	day.running = s != State.PAUSED and s != State.TITLE
+	day.running = s != State.PAUSED and s != State.TITLE and s != State.FENDA
 
 
 func _start_game() -> void:
@@ -3330,6 +3351,17 @@ func _input(event: InputEvent) -> void:
 			if event.is_action_pressed("pause"):
 				_set_state(State.PLAYING)
 				get_viewport().set_input_as_handled()
+		State.FENDA:
+			if event.is_action_pressed("pause"):
+				_sair_fenda(false)
+				get_viewport().set_input_as_handled()
+			elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed \
+					and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and _dimensao != null:
+				_dimensao.clicar((event as InputEventMouseButton).position)
+				get_viewport().set_input_as_handled()
+			elif event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed and _dimensao != null:
+				_dimensao.clicar((event as InputEventScreenTouch).position)
+				get_viewport().set_input_as_handled()
 
 
 func _interact() -> void:
@@ -3365,6 +3397,9 @@ Para descer, aperte [E].", 6.0)
 			return
 		"vestigio":
 			await _pegar_vestigio()
+			return
+		"fenda":
+			await _entrar_fenda()
 			return
 		"sort":
 			pass
@@ -3427,6 +3462,9 @@ func _pistas_lista() -> Array:
 	for k in sites.size():
 		if k < sites.size() - 1 and collected[k]:
 			out.append({"fonte": "Da página %d do Joaquim" % (k + 1), "texto": _clue_long(k + 1)})
+	# As dicas extras das fendas resolvidas.
+	for f in _fendas_resolvidas():
+		out.append({"fonte": "Dica da fenda (%s)" % str(Fenda.dados(f).get("titulo", "")), "texto": str(Fenda.dados(f).get("dica", ""))})
 	return out
 
 
@@ -3447,6 +3485,10 @@ func _bordo_lista() -> Array:
 			mostrar = paginas >= int(quando.substr(8))
 		if mostrar:
 			out.append(ent)
+	# Os cartões de curiosidade das fendas resolvidas.
+	for f in _fendas_resolvidas():
+		var cartao := Fenda.dados(f).get("cartao", {}) as Dictionary
+		out.append({"titulo": "Cartão da fenda: %s" % str(cartao.get("titulo", "")), "texto": str(cartao.get("texto", ""))})
 	return out
 
 
@@ -3484,6 +3526,142 @@ func _show_final() -> void:
 		_say(str(fin.get("message", "")))
 		return
 	_set_state(State.PLAYING)
+
+
+# ================================================================ a fenda
+
+## As peças dos 3 esconderijos e a fenda, no que foi sorteado. A fenda que o
+## jogador já resolveu não volta (os esconderijos ficam: são cenário).
+func _build_fenda() -> void:
+	for lugar in _fenda_lugares:
+		var l := lugar as Dictionary
+		var n := Fenda.esconderijo(str(l["tipo"]))
+		n.name = "Esconderijo_" + str(l["tipo"])
+		add_child(n)
+		var pos := l["pos"] as Vector3
+		n.global_position = pos
+		var rumo := l["rumo"] as Vector3
+		n.rotation.y = atan2(rumo.x, rumo.z)
+		_esconderijos.append(n)
+		if bool(l["tem_fenda"]) and not _fenda_resolvida(_fase.id_atual):
+			_fenda = Fenda.new()
+			_fenda.name = "Fenda"
+			add_child(_fenda)
+			# A fenda fica atrás do esconderijo (do lado de quem não vem da trilha).
+			var atras := pos - rumo * 1.9
+			atras.y = world.height_at(atras.x, atras.z)
+			_fenda.global_position = atras
+
+
+## A fenda desta fase já foi resolvida?
+func _fenda_resolvida(fase_id: int) -> bool:
+	return bool(_get_flag("fenda_%d" % fase_id))
+
+
+## As fases cujas fendas o jogador já resolveu (em ordem).
+func _fendas_resolvidas() -> Array[int]:
+	var out: Array[int] = []
+	for f in range(1, 11):
+		if _fenda_resolvida(f) and not Fenda.dados(f).is_empty():
+			out.append(f)
+	return out
+
+
+## Atravessa a fenda: clarão dourado, e o jogador está na Dimensão dos
+## Puzzles. O tempo da fase fica parado até ele voltar.
+func _entrar_fenda(rapido: bool = false) -> void:
+	if _dimensao != null or _fenda == null or _fenda_movendo:
+		return
+	_fenda_movendo = true
+	_set_state(State.FENDA)
+	_congelar_mundo(true)
+	if not rapido:
+		_sfx_salto.stream = Ambience.make_clock_rush()
+		_sfx_salto.play()
+		await _clarao(true)
+	var d := Dimensao.new()
+	add_child(d)
+	d.global_position = Dimensao.ONDE
+	d.abrir(Fenda.dados(_fase.id_atual), ui.root)
+	d.resolvido.connect(_on_fenda_resolvida)
+	_dimensao = d
+	d.camera.make_current()
+	if not rapido:
+		await _clarao(false)
+	_fenda_movendo = false
+
+
+## Volta para a trilha, no mesmo lugar e na mesma hora de quando entrou.
+func _sair_fenda(resolveu: bool, rapido: bool = false) -> void:
+	if _dimensao == null or _fenda_movendo:
+		return
+	_fenda_movendo = true
+	if not rapido:
+		await _clarao(true)
+	_dimensao.queue_free()
+	_dimensao = null
+	player.camera.make_current()
+	_congelar_mundo(false)
+	# A fenda se fecha se o enigma foi resolvido — mesmo que o jogador tenha
+	# saído (Esc) no meio da animação da solução.
+	var fechou := resolveu or _fenda_resolvida(_fase.id_atual)
+	if fechou:
+		# A fenda se fecha: o rasgo foi costurado.
+		if _fenda != null and is_instance_valid(_fenda):
+			_fenda.queue_free()
+		_fenda = null
+		var dados := Fenda.dados(_fase.id_atual)
+		var cartao := dados.get("cartao", {}) as Dictionary
+		ui.show_story("Cartão de curiosidade", str(cartao.get("titulo", "")), str(cartao.get("texto", "")),
+			"Dica extra", str(dados.get("dica", "")), "Voltar para a trilha   [E]")
+		_story_kind = "fenda"
+	# O clarão sai **antes** do estado mudar: só depois que o véu levanta é
+	# que o jogador volta a ter o comando (e o [E] não pode abrir uma
+	# segunda Dimensão no meio da transição).
+	if not rapido:
+		await _clarao(false)
+	_fenda_movendo = false
+	if fechou:
+		_set_state(State.NARRATION)
+	else:
+		_set_state(State.PLAYING)
+
+
+func _on_fenda_resolvida() -> void:
+	_set_flag("fenda_%d" % _fase.id_atual, true)
+	_play(_chime)
+	_save_progress()
+	if _args.has("shot"):
+		return   # na captura, a foto é da cangalha nivelada (sem voltar para a trilha)
+	# Um instante para ver a cangalha nivelada e a luz dourada subir.
+	await get_tree().create_timer(1.8).timeout
+	if state == State.FENDA:
+		await _sair_fenda(true)
+
+
+## O clarão dourado da fenda (entra: true; sai: false).
+func _clarao(entra: bool) -> void:
+	var ouro := Color(1.0, 0.86, 0.55)
+	var tw := create_tween()
+	if entra:
+		ui.fade.color = Color(ouro.r, ouro.g, ouro.b, 0.0)
+		tw.tween_property(ui.fade, "color:a", 1.0, 0.55)
+	else:
+		tw.tween_property(ui.fade, "color:a", 0.0, 0.7)
+	await tw.finished
+	if not entra:
+		ui.fade.color = Color(0, 0, 0, 0)   # o desmaio e o sono usam o mesmo véu, preto
+
+
+## Do outro lado da fenda, o mundo para: os bichos, os perigos, as tropas e o trem.
+func _congelar_mundo(parar: bool) -> void:
+	var modo := Node.PROCESS_MODE_DISABLED if parar else Node.PROCESS_MODE_INHERIT
+	var nos: Array[Node] = [perigos, fauna, trem, montaria, enchente, chuva]
+	for c in caravans:
+		nos.append(c)
+	for n in nos:
+		if n != null and is_instance_valid(n):
+			n.process_mode = modo
 
 
 # ================================================================ o salto temporal
@@ -3675,6 +3853,8 @@ func _process(delta: float) -> void:
 	if state == State.LOADING or player == null:
 		return
 	_medir_fps(delta)
+	if state == State.FENDA:
+		return   # do outro lado da fenda, o tempo da fase está parado
 	var pp := player.global_position
 	_grass.global_position = Vector3(snappedf(pp.x, GRASS_SPACING), 0.0, snappedf(pp.z, GRASS_SPACING))
 	_grass_mat.set_shader_parameter("player_pos", pp)
@@ -3809,6 +3989,10 @@ func _process(delta: float) -> void:
 					_focus_kind = "travessia"
 					_focus_cruz = k
 					break
+		# A fenda oculta: de perto, olhando para ela.
+		if _focus_kind == "" and _fenda != null and is_instance_valid(_fenda) and not (montaria != null and montaria.ridden()):
+			if _fenda.ao_alcance(cam, fwd):
+				_focus_kind = "fenda"
 		if _focus_kind == "" and montaria != null:
 			if montaria.ridden():
 				_focus_kind = "dismount"
@@ -3926,6 +4110,12 @@ func _load_progress() -> bool:
 	if bool(cfg.get_value("progresso", "lanterna", false)):
 		player.set_lantern(true)
 	_flags = cfg.get_value("progresso", "flags", {})
+	# A fenda que o jogador já resolveu não volta: o rasgo se fecha (os
+	# esconderijos ficam: são cenário). A checagem tem de ser aqui, depois
+	# das flags, e não na hora de montar o mundo.
+	if _fenda != null and is_instance_valid(_fenda) and _fenda_resolvida(_fase.id_atual):
+		_fenda.queue_free()
+		_fenda = null
 	# O desafio da era: o relógio de bolso e as travessias ja feitas.
 	_relogio_pegado = bool(cfg.get_value("progresso", "relogio", false))
 	for w in _relogios:
@@ -3999,6 +4189,7 @@ func _run_selftest() -> void:
 			"caldeira": r = await _test_caldeira()
 			"peabiru": r = _test_peabiru()
 			"guardiao": r = await _test_guardiao()
+			"fenda": r = await _test_fenda()
 		print("RESULTADO: " + ("TUDO OK" if r else "HÁ FALHAS"))
 		await _frames(30)
 		get_tree().quit(0 if r else 1)
@@ -4269,6 +4460,7 @@ func _run_selftest() -> void:
 	all_ok = await _test_final() and all_ok
 	all_ok = await _test_trem() and all_ok
 	all_ok = await _test_travessia() and all_ok
+	all_ok = await _test_fenda() and all_ok
 
 	var trail_len := 0.0
 	for k in range(1, world.trail.size()):
@@ -4500,6 +4692,126 @@ func _test_travessia() -> bool:
 	player.global_position = pos0
 	await _frames(5)
 	return ok
+
+
+## A fenda oculta e o Equilíbrio da Bruaca. A fenda fica em 1 de 3
+## esconderijos; atravessar leva à Dimensão dos Puzzles com o tempo parado; a
+## volta é no mesmo lugar; resolver põe o cartão e a dica no diário.
+func _test_fenda() -> bool:
+	var ok := true
+	if not Fenda.existe(_fase.id_atual):
+		# A fase ainda não tem enigma pronto: a fenda não existe aqui.
+		print("  info  a fase %d ainda não tem fenda (o enigma não está pronto)" % _fase.id_atual)
+		return true
+	ok = _check(_fenda_lugares.size() == 3, "a fase tem 3 esconderijos possíveis para a fenda") and ok
+	var com_fenda := 0
+	var bom := true
+	for l in _fenda_lugares:
+		var lugar := l as Dictionary
+		var pos := lugar["pos"] as Vector3
+		if bool(lugar["tem_fenda"]):
+			com_fenda += 1
+		if pos.y < world.water_level + 0.5:
+			bom = false
+		for sp in world.site_points:
+			if Vector2(pos.x - sp.x, pos.z - sp.z).length() < Fenda.LONGE_DE - 0.1:
+				bom = false
+	ok = _check(com_fenda == 1, "a fenda fica em 1 dos 3 esconderijos") and ok
+	ok = _check(bom, "os esconderijos ficam em terra seca, longe das tocas") and ok
+	ok = _check(not Fenda.existe(3), "a fase sem o enigma pronto ainda não ganha fenda") and ok
+	ok = _check(_fenda != null and is_instance_valid(_fenda), "a fenda está no mundo") and ok
+	if _fenda == null or not is_instance_valid(_fenda):
+		return false
+
+	# A regra da bruaca, sozinha.
+	var eb := EnigmaBruaca.new()
+	add_child(eb)
+	await _frames(2)
+	ok = _check(not eb.esta_resolvido() and eb.no_chao() == eb.itens.size(), "a bruaca começa com a carga toda no couro") and ok
+	for k in eb.itens.size():
+		eb.mover(k, EnigmaBruaca.ESQ)
+	ok = _check(not eb.esta_resolvido() and eb.status_texto().contains("esquerda"), "tudo de um lado: a cangalha pende e o enigma não acaba") and ok
+	var lados := _divisao_bruaca(eb)
+	ok = _check(lados.size() == eb.itens.size(), "a carga tem um jeito de ir igual dos dois lados") and ok
+	for k in lados.size():
+		eb.mover(k, str(lados[k]))
+	ok = _check(eb.esta_resolvido() and eb.feito, "a carga igual dos dois lados resolve o enigma") and ok
+	eb.queue_free()
+
+	# O jogador chega na fenda e olha para ela.
+	state = State.PLAYING
+	var pos0 := player.global_position
+	var alvo := _fenda.global_position + Vector3(0, 1.2, 0)
+	var de := _fenda.global_position + Vector3(2.0, 0, 0.8)
+	de.y = world.height_at(de.x, de.z) + 0.1
+	player.global_position = de
+	_look_from(de, alvo)
+	for f in 4:
+		await get_tree().process_frame   # o foco é calculado no _process
+	ok = _check(_focus_kind == "fenda", "olhar para a fenda de perto mostra [E] Atravessar a fenda") and ok
+	var hora := day.hour
+	var onde := player.global_position
+	await _entrar_fenda(true)
+	ok = _check(state == State.FENDA and _dimensao != null, "o [E] leva o jogador para a Dimensão dos Puzzles") and ok
+	ok = _check(_dimensao != null and get_viewport().get_camera_3d() == _dimensao.camera, "na Dimensão, a câmera é a dela") and ok
+	ok = _check(not day.running, "do outro lado da fenda, o tempo da fase para") and ok
+	await _sair_fenda(false, true)
+	ok = _check(state == State.PLAYING and _fenda != null and not _fenda_resolvida(_fase.id_atual), "voltar sem resolver: a fenda continua lá") and ok
+	ok = _check(player.global_position.distance_to(onde) < 0.5 and absf(day.hour - hora) < 0.01, "a volta é no mesmo lugar e na mesma hora") and ok
+
+	# Agora resolvendo: o cartão e a dica vão para o diário.
+	await _entrar_fenda(true)
+	await _frames(2)
+	var en := _dimensao.enigma as EnigmaBruaca
+	var lados2 := _divisao_bruaca(en)
+	for k in lados2.size():
+		en.mover(k, str(lados2[k]))
+	var t0 := Time.get_ticks_msec()
+	while state != State.NARRATION and Time.get_ticks_msec() - t0 < 10000:
+		await get_tree().process_frame
+	ok = _check(state == State.NARRATION and _story_kind == "fenda", "resolvido o enigma, o jogador volta e lê o cartão de curiosidade") and ok
+	ok = _check(_fenda_resolvida(_fase.id_atual) and _fenda == null, "a fenda resolvida se fecha") and ok
+	ok = _check(get_viewport().get_camera_3d() == player.camera, "na volta, a câmera é a do jogador") and ok
+	var no_bordo := false
+	for e in _bordo_lista():
+		if str((e as Dictionary).get("titulo", "")).contains("Caminho de Viamão"):
+			no_bordo = true
+	var nas_pistas := false
+	for e in _pistas_lista():
+		if str((e as Dictionary).get("texto", "")).contains("Zé Espora"):
+			nas_pistas = true
+	ok = _check(no_bordo, "o cartão de curiosidade vai para o Bordo do diário") and ok
+	ok = _check(nas_pistas, "a dica extra vai para as Pistas do diário") and ok
+	var cfg := ConfigFile.new()
+	var salvo := cfg.load(save_path) == OK and bool((cfg.get_value("progresso", "flags", {}) as Dictionary).get("fenda_%d" % _fase.id_atual, false))
+	ok = _check(salvo, "a fenda resolvida fica salva") and ok
+	_close_story()
+
+	# Limpa: o resto do autoteste não conta com a fenda resolvida.
+	_set_flag("fenda_%d" % _fase.id_atual, false)
+	player.global_position = pos0
+	await _frames(3)
+	return ok
+
+
+## Um jeito de dividir a carga da bruaca igual nos dois lados (força bruta:
+## são poucas cargas). Devolve o lado de cada carga, ou vazio.
+func _divisao_bruaca(eb: EnigmaBruaca) -> Array:
+	var n := eb.itens.size()
+	for m in range(1 << n):
+		var e := 0
+		var d := 0
+		for k in n:
+			if m & (1 << k):
+				e += int(eb.itens[k]["peso"])
+			else:
+				d += int(eb.itens[k]["peso"])
+		if e == d:
+			var out: Array = []
+			for k in n:
+				out.append(EnigmaBruaca.ESQ if m & (1 << k) else EnigmaBruaca.DIR)
+			return out
+	return []
 
 
 ## Desempenho: percorre a trilha inteira (de dia, ~40 s) e mede o FPS.
@@ -6471,6 +6783,50 @@ func _run_shot() -> void:
 		cp.y = world.height_at(cp.x, cp.z)
 		player.global_position = cp
 		_look_from(cp, bn.global_position + Vector3(0, 1.2, 0))
+	if _args.has("fenda") and _fenda != null:
+		# A fenda vista de perto, de quem chega pelo lado do esconderijo.
+		for l in _fenda_lugares:
+			if bool((l as Dictionary)["tem_fenda"]):
+				var rumo := (l as Dictionary)["rumo"] as Vector3
+				var cp := _fenda.global_position + rumo * float(_args.get("dist", "4.5")) \
+						+ Vector3(-rumo.z, 0.0, rumo.x) * float(_args.get("lado", "1.2"))
+				cp.y = world.height_at(cp.x, cp.z)
+				player.global_position = cp
+				_look_from(cp, _fenda.global_position + Vector3(0, 1.1, 0))
+		for _i in 40:
+			await get_tree().process_frame
+	if _args.has("esconderijo"):
+		var k := clampi(int(_args["esconderijo"]), 0, maxi(_esconderijos.size() - 1, 0))
+		if not _esconderijos.is_empty():
+			var l := _fenda_lugares[k] as Dictionary
+			var rumo := l["rumo"] as Vector3
+			var n := _esconderijos[k]
+			var cp := n.global_position + rumo * float(_args.get("dist", "5.5")) \
+					+ Vector3(-rumo.z, 0.0, rumo.x) * float(_args.get("lado", "1.5"))
+			cp.y = world.height_at(cp.x, cp.z)
+			player.global_position = cp
+			_look_from(cp, n.global_position + Vector3(0, 0.4, 0))
+	if _args.has("bruaca") and _fenda != null:
+		await _entrar_fenda(true)
+		var en := _dimensao.enigma as EnigmaBruaca
+		await _frames(2)
+		match str(_args["bruaca"]):
+			"meio":
+				en.mover(0, EnigmaBruaca.ESQ)
+				en.mover(2, EnigmaBruaca.DIR)
+				en.mover(4, EnigmaBruaca.ESQ)
+				en.selecionado = 5
+				en._arrumar()
+			"torta":
+				for k in en.itens.size() - 1:
+					en.mover(k, EnigmaBruaca.ESQ)
+				en.mover(en.itens.size() - 1, EnigmaBruaca.DIR)
+			"ok":
+				var lados := _divisao_bruaca(en)
+				for k in lados.size():
+					en.mover(k, str(lados[k]))
+		for _i in 90:
+			await get_tree().process_frame
 	if _args.has("pista"):
 		# Painel do HUD com a pista do pouso indicado.
 		_set_flag("carta_lida", true)
