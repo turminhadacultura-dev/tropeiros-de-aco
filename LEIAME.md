@@ -320,6 +320,7 @@ O console do Godot fica em `%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine
 godot_console --headless --path . -- --selftest
 godot_console --headless --path . -- --selftest --so=chefe   # só o teste do combate (Etapa 18)
 godot_console --headless --path . -- --selftest --so=caldeira [--fase=2]   # só o teste do Maquinista Caldeira (Etapa 18b)
+godot_console --headless --path . -- --selftest --so=guardiao [--fase=3]   # só o teste do Guardião de Pedra (Etapa 18c)
 
 # Captura de tela de qualquer situação
 godot_console --path . -- --shot=C:/temp/foto.png --hour=18.5 --site=3 [--reveal] [--lantern]
@@ -332,6 +333,7 @@ godot_console --path . -- --shot=C:/temp/tropa.png --hour=16.5 --tropa=0 --membe
 godot_console --path . -- --shot=C:/temp/sapo.png --target=2,0       # alvo 0 do desafio 3
 godot_console --path . -- --shot=C:/temp/chefe.png --chefe=tonto --ang=80 --dist=4   # o Zé Espora (guarda|luta|investida|laco|coice|tonto|vitoria|arena)
 godot_console --path . -- --fase=2 --shot=C:/temp/caldeira.png --chefe=arrancada --chave   # o Caldeira (arena|luta|arrancada|vapor|sucata|travado|vitoria)
+godot_console --path . -- --chefe_fase=3 --shot=C:/temp/guardiao.png --chefe=atordoado --dist=9 --alto=2.5   # o Guardião (arena|luta|tremor|raizes|pedra|soco|atordoado|vitoria)
 godot_console --path . -- --shot=C:/temp/narr.png --site=2 --story=2 # também --reward=i, --sorter, --cert
 godot_console --path . -- --shot=C:/temp/fita.png --gate=3 --back=8   # da trilha, olhando a entrada
 godot_console --path . -- --shot=C:/temp/rastro.png --picada=1       # da fita, rastro adentro (marcas de facão)
@@ -356,6 +358,7 @@ godot_console --path . -- --fase=2 --shot=C:/temp/tunel.png --tunel=0 --hour=11 
 godot_console --path . -- --fase=2 --shot=C:/temp/quadro.png --quadro=1 --hour=11 # Fase 2: o quadro de horários da estação 2
 godot_console --path . -- --fase=2 --shot=C:/temp/cruzamento.png --cruzamento=0 --hour=11 --dist=5  # Fase 2: o cruzamento da linha (0, 1 ou 2); --lado desloca a câmera na diagonal
 godot_console --path . -- --fase=2 --shot=C:/temp/relogio.png --relogio --hour=11   # Fase 2: o relógio de bolso na mesa do mestre de estação
+godot_console --path . -- --fase=3 --shot=C:/temp/peabiru.png --peabiru=entrada --hour=11  # Fase 3: as peças do Peabiru (ruina, imbuia, entrada, rastro, vestigio, lenco; --dist, --ang)
 # também curucaca, queroquero, ninho, jararaca, marimbondo, vigia, salteador, onca (--onca=dorme|espreita, --lantern, --n=i, --ang, --hud=vida, --perigo liga os perigos)
 godot_console --path . -- --bench --sem=fauna,perigos,obs   # desempenho sem os sistemas novos (para comparar)
 ```

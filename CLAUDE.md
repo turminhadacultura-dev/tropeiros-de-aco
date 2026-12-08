@@ -632,6 +632,77 @@ travessia reaproveita o trem fatal, o quadro de horários, o `[E]` e a lista de 
       a `_travessia_tween` é morta no `_desmaio` para o jogador não voltar para o tabuado.
 - **Para a próxima etapa (17)**: as **fendas + a Dimensão dos Puzzles** (5 enigmas).
 
+## Etapa 17 (08/12/2026 — a Fase 3, Caminho de Peabiru: o mundo, a gramática da pista e os 10 acampamentos)
+**Onde a Etapa 16b parou**: o código da Fase 3 já estava na pasta (sem commit) e o autoteste
+falhava em **1 teste**: *"a história da Fase 3 traz os 10 acampamentos dela"* — o arquivo
+`data/historia_fase3.json` **não existia**. Era o "erro" que travou a etapa.
+- [x] **`data/historia_fase3.json` (novo)**: a história da era do Peabiru (1701) — os **10
+      acampamentos** (A Clareira do Peabiru, O Muro Caído, A Imbuia Oca, O Círculo de Pedras,
+      O Altar de Pedra, A Vasilha Quebrada, A Cortina de Cipós, As Pedras do Caminho,
+      A Noite no Peabiru, A Última Clareira), cada um com o **desafio** (um por tipo, como na
+      Fase 1), o texto de chegada, a **medalha** e a **página educativa** (10 textos de
+      história do Peabiru, escritos com cuidado e sem inventar); mais os **rumores**, o
+      **bordo**, o **resgate** e o **fim** da fase, todos da era. O `main.gd _load_story(fase_id)`
+      lê o arquivo da fase por cima da história base (que continua valendo o que a fase não
+      traz). `data/historia.json` não foi tocado.
+- [x] **A gramática da pista é da fase** (`fases.json`, "pistas"): a entrada é a **marca da mão**
+      na pedra (e não a fita vermelha) e o rastro é o **caminho de pedras** (e não a marca de
+      facão). `fase.gd pistas(id)` + `PISTAS_PADRAO` (a dos tropeiros). O texto do diário, do
+      HUD, do aviso de busca e o `_test_clues` passam a conferir a palavra da fase.
+- [x] **O desafio da era** (`fases.json`, "desafio_era"): `{"tipo": "achar_objetos", "tocas":
+      [0,2,4,6,8], "quantos": 3}` — os **vestígios dos antigos** (a pedra lavrada com o pedaço
+      do lenço rasgado amarrado, a marca do bando). São **15** no mundo (3 em cada uma das 5
+      tocas): o `[E]` "Pegar o vestígio dos antigos" e a linha de objetivo. **A página do
+      diário só sai depois do vestígio** (`_era_cumprida`, que substitui a `_travessia_feita`
+      da Fase 2 — vale para as duas).
+- [x] **As ruínas** (`props.gd`, `main.gd _build_ruinas`): 16 peças pela mata fechada (muro de
+      pedra, círculo de pedras, laje caída, altar) + a **imbuia oca** (tronco vazio com raiz e
+      boca escura), em chão plano (`_lugar_plano`).
+- [x] **A trilha de grama pisada** (`shaders/terrain.gdshader`, uniform `trilha_grama`): a
+      trilha da Fase 3 é capim pisado, e não terra batida.
+- [x] **O salto encadeado** (`fases.json`, "proxima"/"pronta"): a Fase 1 vai para a 2, a 2 para
+      a 3, a 3 para a 4. **A fase que não está pronta (`"pronta": false`) não é destino de
+      salto**: a jornada acaba nela e a última tela é o **certificado da fase** (o "Tropeiro
+      de Aço" fica para a Fase 10). `_iniciar_salto` e `_recomecar_cena` leem o arquivo; o
+      `FASE_SALTO` (constante) foi guardado.
+- [x] **O vocabulário da era**: o **vau** ("antes do vau do ribeiro", e não do Iapó), o
+      **destino da bússola** ("o litoral — 9 léguas", e não Jaguariaíva) e o **objetivo da
+      escolta** saem de `fases.json` ("destino" e "pistas.vau_antes/vau_depois").
+- [x] **As peças novas** (`props.gd`): `marca_mao` (a pedra com a mão de ocre), `pedra_caminho`
+      (a pedra chata do rastro), `vestigio`, `cabaca`, `pedra_de_figura`, `fibra_trancada`,
+      `tijolo_bolado`, `ceramica_fragmento`, `pedra_de_lava`, `raiz`, `lenco_arvore` (a pista
+      final) e as 4 ruínas + a imbuia.
+- [x] **Autoteste**: novo `_test_peabiru` (`--so=peabiru`), que confere o salto encadeado, as
+      fases prontas, a gramática da pista, os 10 acampamentos, os 15 vestígios e a pista de cada
+      pouso falando da língua da era. O teste do **final** ficou **consciente da fase**: onde a
+      era seguinte está pronta, ele confere o salto (e o ano/título vem do arquivo); onde não
+      está, confere o **certificado da fase**.
+- [x] **Capturas novas**: `--peabiru=ruina|imbuia|entrada|rastro|vestigio|lenco` (com `--dist`
+      e `--ang`). Conferidas: o muro quebrado, a imbuia de pé em chão plano, a mão de ocre na
+      pedra, o vestígio (com o `[E]` na tela), o lenço no galho, a trilha de grama e o painel do
+      HUD falando do Peabiru.
+- [x] **Autoteste**: **Fase 3 — 130 OK, 0 falhas** (notebook). **Fase 1 — 131 OK, 1 falha** (a
+      da onça, a do baseline quando a máquina está ocupada). **Fase 2 — 120 OK, 10 falhas**: são
+      **pré-existentes** (medido com o código antigo: 119 OK, 11 falhas) — a Fase 2 nunca foi
+      testada de ponta a ponta e o vau do Iapó cai longe do pouso no mundo da fase. A mudança
+      só resolveu uma delas (as garças).
+- [x] **Bench** (notebook RTX 3050, 1600×900, ordem alternada): **Fase 3 — 129,9 / 122,9**
+      (1% pior 56,8 / 53,6) contra **Fase 1 — 127,6 / 125,5** (1% pior 56,0 / 55,2): dentro do
+      barulho da máquina (±2,5%), **sem perda**.
+- **Cuidado**: o `data/historia_fase3.json` é novo e **não versionado ainda** — sem ele a Fase 3
+  abre com a história da Fase 1 (as tocas e as pistas da era dos tropeiros).
+- **Cuidado**: a `_load_story` **mescla** o arquivo da fase por cima da história base; o que a
+  fase não traz (a carta, as obras) continua valendo.
+- **Cuidado**: `props.gd` chama `b.tube(...)` com raios variedos (o tronco da imbuia) — o
+  `tube` do `MeshBuf` (`pts, radii, sides, ao_base, v_scale`) e o do `props.gd`
+  (`pts, raio, cor, lados`) são diferentes; o de raio fixo é o wrapper.
+- **Cuidado**: as peças da Fase 3 são **código**, não modelos do Blender ainda (`art/modelos/
+  objetos/` não tem `marca_mao`, `vestigio`, `ruina_*`). O `Props.make` cai no código quando o
+  `.glb` não existe.
+- **Para a próxima etapa (17b)**: as **fendas + a Dimensão dos Puzzles** (5 enigmas; a Fase 3
+  tem a fenda "Trilha das Pedras", atrás da imbuia oca), o **chefão** (Guardião de Pedra do
+  Peabiru) e a **Fase 4** (Furnas do Espelho), que ainda não está pronta.
+
 ## Etapa 18 (08/12/2026 — o combate: o Zé Espora, chefão da Fase 1)
 Feita **em paralelo** às fases (que o notebook faz), num worktree próprio: ramo `etapa18`, pasta
 `C:\dev\tropeiros-etapa18`, fora do OneDrive — como a Etapa 17. O combate vive em arquivos
@@ -737,6 +808,61 @@ depois dos 9, e a vitória dispara o salto.
 - **Decisões para o usuário revisar**: os textos do Caldeira; o que o jogador acha na cabine (o
       rascunho diz "um relógio de bolso quebrado" — ligar ao objeto da Fase 2?); o equilíbrio (igual ao
       do Zé: vida 12, válvula −3, golpe −1).
+
+### Etapa 18c (08/12/2026 — o Guardião de Pedra, chefão da Fase 3)
+**Decisões do usuário** (08/12/2026): a arena é uma **clareira simples** na última toca (4 pilares
+antigos de tambores de pedra, a 8 m do centro, e alguns blocos caídos de enfeite); os 3 ataques são
+**tremor, raízes e pedra**; vence-se com o **pilar que cai nele**: junto de um pilar, o golem vem e
+soca o pilar; quem sai na hora H não leva, e o pilar tomba em cima dele — atordoado (4,5 s), de
+joelhos, as **3 runas das costas** à mostra; o golpe apaga uma. Depois os tambores voltam para o
+lugar (a ruína se refaz: os pilares nunca acabam).
+- [x] **`scripts/chefe_guardiao.gd` (novo, `class_name ChefeGuardiao`)**: o golem (~3,3 m, blocos de
+      pedra com musgo, olhos e runas verde-água acesos; braços e pernas com pivô, anda devagar, 1,9 m/s,
+      sem sair da clareira), os pilares (com colisão; ao cair, a colisão desliga), a fala num `Label3D`
+      (ele não é um `Tropeiro`) e o som de estrondo sintetizado. Ataques com aviso: **tremor** (ergue os
+      punhos, soca o chão, um anel corre a 8 m/s até 15 m: pega quem está no chão — **pular passa**);
+      **raízes** (marcas vermelhas em linha até o jogador, seguindo-o até 60% do aviso; as raízes brotam
+      uma atrás da outra; quem é pego fica enredado, lento 1,4 s); **pedra** (arranca um bloco e
+      arremessa; a mira trava aos 70% do aviso). O **soco no pilar** não aparece na barra (não é um
+      ataque, é a chance do jogador). Derrotado: desmorona em blocos.
+- [x] **`chefoes.json`**: a entrada `"3"` (`guardiao`). **Textos são rascunho do Claude** — a vitória
+      entrega o **lenço rasgado do Joaquim num galho de araucária** (o objeto da Fase 3 na especificação).
+- [x] **`main.gd`**: a arena de teste virou função (`_combate_de_teste(f)` / `_desfazer_combate_de_teste`),
+      usada pelo Caldeira e pelo Guardião; `_test_guardiao` (também `--so=guardiao`), 20 checagens;
+      capturas `--chefe=tremor|raizes|pedra|soco|atordoado` e **`--chefe_fase=n`** (monta a arena do
+      chefe da fase n no mundo atual — o mundo da Fase 3 ainda não existe neste ramo).
+- [x] **Autoteste** (RTX 3060): **183 OK, 7 FALHAS — as do baseline**. +20, nenhuma regressão.
+- [x] **Bench**: 147,5 / 1% pior 107,5 (a Fase 1 não monta o Guardião; a diferença para os 115 de antes
+      é a carga da máquina).
+- [x] **Capturas** conferidas (`--chefe_fase=3`): a clareira com os 4 pilares; a barra ("Runas:"); o
+      anel do tremor; a linha das raízes; o anel do soco no pilar; o golem atordoado com o pilar por
+      cima e as runas acesas; a vitória (os blocos no chão).
+- **Depois da junção com o `main`** (onde está a Fase 3): rodar `--so=guardiao --fase=3` e as capturas
+      com `--fase=3`, e conferir se a clareira dos pilares não briga com as ruínas da Fase 3.
+- **Decisões para o usuário revisar**: os textos; se o golem deve falar (hoje fala pouco, em frases
+      curtas); o equilíbrio (igual aos outros: vida 12, runa −3, golpe −1).
+
+### Etapa 18d (08/12/2026 — a junção dos chefões com o `main`: um chefão por fase)
+**Decisão do usuário** (08/12/2026): **cada chefão é de uma fase, e é o motor do salto** — vencê-lo
+teleporta o jogador para a fase seguinte. Fase 1 → **Zé Espora**, Fase 2 → **Maquinista Caldeira**,
+Fase 3 → **Guardião de Pedra** (`data/chefoes.json`, chaves `"1"`, `"2"`, `"3"`).
+- [x] **Junção**: o `main` (`c8fc34d`, a Fase 3 do notebook) entrou no ramo `etapa18`, no worktree
+      `C:\dev\tropeiros-etapa18`. Conflitos só no `main.gd` (o `match` do [E]: `"chefe"` e `"vestigio"`
+      lado a lado; o `--so=`: `chefe|caldeira|guardiao|peabiru`) e no `CLAUDE.md` (as duas seções).
+      De quebra, o `"relogio"` voltou a ter o `return` dele (os dois ramos o tinham perdido).
+- [x] **A arena não briga com a Fase 3**: `_na_arena(p, folga)` — as **ruínas** não nascem dentro da
+      clareira do chefão (raio 15 m + 2), e a **araucária do lenço** (`PistaFinal`), se cair dentro, vai
+      para a beira de fora (18 m do centro) — é lá que a vitória do Guardião aponta ("na beira da
+      clareira"). Os vestígios não tocam a arena (tocas 1, 3, 5, 7, 9; o chefão é a 10ª).
+- [x] **O salto nos testes**: `_check_salto_do_chefe()` — a regra do `_iniciar_salto`: se a fase
+      seguinte está pronta, a vitória teleporta; se não (a Fase 4, hoje), vem o certificado. Usada pelos
+      três testes de chefão. O `_test_chefe` (Zé) roda só na Fase 1.
+- [x] **Autoteste** (RTX 3060), Fase 1: **183 OK, 7 FALHAS — as do baseline**. `--so=guardiao --fase=3`,
+      `--so=peabiru --fase=3`, `--so=chefe`, `--so=caldeira --fase=2`: tudo OK. Fase 3 completa (`--fase=3`):
+      **168 OK, 1 FALHA** — a das moitas ("moitas tapam a visão dos vigias"): na mata fechada da Fase 3
+      não há moita isolada perto da toca 5. **Já falhava no `main` puro** (`c8fc34d`: 129 OK, a mesma 1).
+- **Para a próxima**: juntar este ramo no `main` depois que a sessão do notebook fechar as fendas
+      (a Etapa 17 do worktree), que estão na pasta do `main` sem commit e mexem no `main.gd` também.
 
 ## Problema "a tela pisca e trava ao virar o mouse" (notebook, 04/12/2026)
 - Não reproduzido: bench normal 59/44 FPS; `--bench --giro` (gira a câmera como o mouse) 54/38, pior

@@ -96,7 +96,7 @@ static func dados_de(p_fase: int) -> Dictionary:
 ## A fase tem um chefão pronto para lutar?
 static func existe(p_fase: int) -> bool:
 	var d := dados_de(p_fase)
-	return not d.is_empty() and bool(d.get("pronto", false)) and str(d.get("id", "")) in ["ze_espora", "caldeira"]
+	return not d.is_empty() and bool(d.get("pronto", false)) and str(d.get("id", "")) in ["ze_espora", "caldeira", "guardiao"]
 
 
 ## O centro da arena e o rumo (da toca para a trilha), na última toca.
@@ -154,6 +154,8 @@ func setup(p_world: WorldGen, p_player: Player, p_ui: GameUI, p_fase: int, sound
 	match str(dados.get("id", "")):
 		"caldeira":
 			chefe = ChefeCaldeira.new()
+		"guardiao":
+			chefe = ChefeGuardiao.new()
 		_:
 			chefe = ChefeZeEspora.new()
 			# Os mourões são da arena do Zé (é neles que a investida para).

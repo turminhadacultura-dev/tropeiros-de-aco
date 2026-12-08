@@ -151,6 +151,21 @@ static func make(id: String) -> Node3D:
 		"nuvem": return nuvem()
 		"relogio": return relogio()
 		"cruzamento": return cruzamento()
+		# Fase 3 (o Peabiru): as ruinas e os objetos dos antigos.
+		"ruina_muro": return ruina_muro()
+		"ruina_circulo": return ruina_circulo()
+		"ruina_laje": return ruina_laje()
+		"ruina_altar": return ruina_altar()
+		"imbuia": return imbuia()
+		"vestigio": return vestigio()
+		"cabaca": return cabaca()
+		"pedra_de_figura": return pedra_de_figura()
+		"fibra_trancada": return fibra_trancada()
+		"tijolo_bolado": return tijolo_bolado()
+		"ceramica_fragmento": return ceramica_fragmento()
+		"pedra_de_lava": return pedra_de_lava()
+		"raiz": return raiz()
+		"lenco_arvore": return lenco_arvore()
 	if id.begins_with("pedra_empilhada"):
 		return pedras_empilhadas(id.hash())
 	return caixote()
@@ -355,6 +370,223 @@ static func cruzamento() -> Node3D:
 	box(b, Vector3(-1.6, 0.71, 1.5), Vector3(0.05, 1.42, 0.05), madeira)
 	ell(b, Vector3(-1.6, 1.42, 1.5), Vector3(0.09, 0.1, 0.09), Color(0.55, 0.42, 0.18))
 	box(b, Vector3(-1.6, 1.56, 1.5), Vector3(0.02, 0.06, 0.02), ferro)
+	return _node(b)
+
+
+## ================================================================ Fase 3: o Peabiru
+## As ruinas antigas do Peabiru (a Fase 3, 1701): o que sobrou dos caminhos
+## de pedra e dos assentamentos velhos, afundados na mata fechada.
+
+## Um trecho de muro de pedra: fiadas de blocos, com o topo quebrado.
+static func ruina_muro() -> Node3D:
+	var b := MeshBuf.new()
+	var clara := Color(0.44, 0.42, 0.38)
+	var escura := Color(0.34, 0.32, 0.29)
+	var musgo := Color(0.24, 0.31, 0.17)
+	# O muro corre no X: fiadas de blocos, cada fiada um pouco fora do esquadro
+	# da anterior, e o topo quebrado (faltam blocos em cima).
+	for fiada in 5:
+		for k in 6:
+			if fiada >= 3 and (k + fiada) % 3 == 0:
+				continue
+			if fiada == 4 and k > 2:
+				continue
+			var x := -1.5 + float(k) * 0.62 + float(fiada % 2) * 0.16
+			var y := 0.13 + float(fiada) * 0.25
+			var z := float((k * 7 + fiada * 3) % 5 - 2) * 0.035
+			var c := clara if (k + fiada) % 2 == 0 else escura
+			# Cada bloco fora do esquadro: a parede foi feita a mao, ha muito tempo.
+			var bl := Basis(Vector3.UP, float((k * 5 + fiada) % 7 - 3) * 0.014)
+			box(b, Vector3(x, y, z), Vector3(0.29, 0.12, 0.21), c, bl)
+	# Os blocos caidos no pe.
+	for k in 4:
+		var a := float(k) * 1.7
+		ell(b, Vector3(-1.1 + float(k) * 0.8, 0.09, 0.45 + sin(a) * 0.2),
+			Vector3(0.22, 0.09, 0.17), escura.darkened(0.1), Basis(Vector3.UP, a))
+	# O musgo no pe do muro.
+	box(b, Vector3(-0.2, 0.03, 0.0), Vector3(1.6, 0.03, 0.26), musgo)
+	return _node(b)
+
+
+## O circulo de pedras da clareira: o marco dos antigos.
+static func ruina_circulo() -> Node3D:
+	var b := MeshBuf.new()
+	var pedra := Color(0.35, 0.33, 0.3)
+	for k in 9:
+		var a := TAU * float(k) / 9.0
+		var p := Vector3(cos(a) * 1.15, 0.0, sin(a) * 1.15)
+		ell(b, p + Vector3(0, 0.15, 0), Vector3(0.21, 0.15, 0.19), pedra)
+	# Duas pedras no meio, caidas.
+	ell(b, Vector3(-0.2, 0.09, 0.1), Vector3(0.29, 0.09, 0.23), pedra.darkened(0.1))
+	ell(b, Vector3(0.25, 0.08, -0.15), Vector3(0.25, 0.08, 0.21), pedra.darkened(0.15))
+	return _node(b)
+
+
+## A laje caida: a pedra que caiu e ficou de pe torta.
+static func ruina_laje() -> Node3D:
+	var b := MeshBuf.new()
+	var pedra := Color(0.33, 0.31, 0.29)
+	var sombra := Color(0.24, 0.23, 0.21)
+	# A laje, de pe, meio caida.
+	box(b, Vector3(0, 0.6, 0), Vector3(0.09, 0.6, 0.44), pedra, Basis(Vector3.FORWARD, 0.22))
+	# A base, quebrada.
+	box(b, Vector3(0, 0.06, 0.1), Vector3(0.27, 0.06, 0.35), sombra)
+	# Uma pedra menor encostada.
+	ell(b, Vector3(0.3, 0.1, 0.28), Vector3(0.19, 0.1, 0.17), sombra)
+	return _node(b)
+
+
+## O altar de pedra: a plataforma onde os antigos deixavam as oferendas.
+static func ruina_altar() -> Node3D:
+	var b := MeshBuf.new()
+	var pedra := Color(0.4, 0.38, 0.34)
+	var sombra := Color(0.29, 0.28, 0.25)
+	for k in 3:
+		box(b, Vector3(0, 0.07 + float(k) * 0.14, 0),
+			Vector3(0.48 - float(k) * 0.06, 0.07, 0.4 - float(k) * 0.05),
+			pedra if k % 2 == 0 else sombra)
+	return _node(b)
+
+
+## A imbuia oca: o tronco vazio onde os antigos se escondiam da chuva.
+static func imbuia() -> Node3D:
+	var b := MeshBuf.new()
+	var casca := Color(0.44, 0.33, 0.24)
+	var claro := Color(0.55, 0.43, 0.32)
+	var escuro := Color(0.04, 0.03, 0.02)
+	# O tronco, afunilando para cima (a imbuia é alta e fina).
+	var from := b.v.size()
+	var radii := PackedFloat32Array([0.62, 0.5, 0.4, 0.32])
+	b.tube(PackedVector3Array([Vector3(0, 0, 0), Vector3(0.04, 0.95, 0.02),
+		Vector3(0.07, 1.9, 0.03), Vector3(0.09, 2.7, 0.0)]), radii, 12, 0.8, 1.0)
+	tint(b, from, casca)
+	# As raizes: o alargamento do pe, curto e grosso.
+	for k in 6:
+		var a := TAU * float(k) / 6.0 + 0.4
+		var rf := b.v.size()
+		b.tube(PackedVector3Array([Vector3(cos(a) * 0.5, 0.16, sin(a) * 0.5),
+			Vector3(cos(a) * 0.8, 0.01, sin(a) * 0.8)]),
+			PackedFloat32Array([0.22, 0.08]), 6, 0.75, 1.0)
+		tint(b, rf, casca.darkened(0.22))
+	# O topo cortado: a madeira clara da arvore partida.
+	ell(b, Vector3(0.09, 2.68, 0.0), Vector3(0.3, 0.05, 0.28), claro)
+	# A boca oca: o vao escuro na face (+Z), com o labio de madeira em volta.
+	ell(b, Vector3(0.05, 1.1, 0.22), Vector3(0.34, 0.5, 0.12), claro)
+	ell(b, Vector3(0.05, 1.1, 0.29), Vector3(0.27, 0.4, 0.12), escuro)
+	# A placa de madeira que fecha a parte de cima do oco.
+	box(b, Vector3(0.05, 1.62, 0.08), Vector3(0.24, 0.045, 0.19), claro)
+	# Dois galhos secos no alto.
+	tube(b, PackedVector3Array([Vector3(0.08, 2.2, 0.0), Vector3(0.5, 2.45, 0.22)]), 0.07, casca.darkened(0.1), 6)
+	tube(b, PackedVector3Array([Vector3(0.09, 1.95, 0.0), Vector3(-0.36, 2.15, -0.28)]), 0.06, casca.darkened(0.14), 6)
+	return _node(b)
+
+
+## O vestigio dos antigos: uma pedra lavrada com um pedaco do lenco
+## rasgado amarrado nela (a marca do bando do Corvo).
+static func vestigio() -> Node3D:
+	var b := MeshBuf.new()
+	var pedra := Color(0.37, 0.35, 0.32)
+	var risco := Color(0.16, 0.15, 0.13)
+	var lenco := Color(0.55, 0.12, 0.1)
+	ell(b, Vector3(0, 0.09, 0), Vector3(0.18, 0.09, 0.15), pedra)
+	# O desenho gravado na pedra.
+	tube(b, _arc(Vector3.ZERO, 0.09, 0.0, TAU * 0.75, 10, 0.175), 0.012, risco, 4)
+	# O pedaco de pano vermelho amarrado na pedra.
+	box(b, Vector3(0.02, 0.16, 0.13), Vector3(0.02, 0.055, 0.05), lenco, Basis(Vector3.RIGHT, 0.3))
+	return _node(b)
+
+
+## A cabaca: o recipiente de casca que se levava na cintura.
+static func cabaca() -> Node3D:
+	var b := MeshBuf.new()
+	var casca := Color(0.72, 0.6, 0.32)
+	var dentro := Color(0.22, 0.16, 0.08)
+	ell(b, Vector3(0, 0.11, 0), Vector3(0.14, 0.11, 0.14), casca)
+	# A boca aberta (o interior escuro).
+	ell(b, Vector3(0, 0.2, 0), Vector3(0.075, 0.012, 0.075), dentro)
+	return _node(b)
+
+
+## A pedra de figura: a pedra lavrada com o desenho de um rosto.
+static func pedra_de_figura() -> Node3D:
+	var b := MeshBuf.new()
+	var pedra := Color(0.36, 0.34, 0.31)
+	var risco := Color(0.16, 0.15, 0.13)
+	ell(b, Vector3(0, 0.07, 0), Vector3(0.17, 0.07, 0.14), pedra)
+	# Os riscos do rosto.
+	tube(b, PackedVector3Array([Vector3(-0.05, 0.132, 0.03), Vector3(-0.02, 0.138, 0.06),
+		Vector3(0.02, 0.138, 0.06), Vector3(0.05, 0.132, 0.03)]), 0.012, risco, 4)
+	tube(b, PackedVector3Array([Vector3(-0.04, 0.132, -0.04), Vector3(0, 0.136, -0.06),
+		Vector3(0.04, 0.132, -0.04)]), 0.01, risco, 4)
+	return _node(b)
+
+
+## A fibra trancada: o cordao de fibra que os antigos faziam.
+static func fibra_trancada() -> Node3D:
+	var b := MeshBuf.new()
+	var fibra := Color(0.62, 0.52, 0.3)
+	for k in 3:
+		var pts := PackedVector3Array()
+		for s in 13:
+			var a := TAU * float(s) / 12.0
+			var r := 0.1 - float(k) * 0.03
+			pts.append(Vector3(cos(a) * r, 0.03 + float(k) * 0.05, sin(a) * r))
+		tube(b, pts, 0.018, fibra.darkened(float(k) * 0.12), 5)
+	return _node(b)
+
+
+## O tijolo boleado: o tijolo de barro polido pelas maos e pelo uso.
+static func tijolo_bolado() -> Node3D:
+	var b := MeshBuf.new()
+	var barro := Color(0.52, 0.3, 0.2)
+	var musgo := Color(0.25, 0.33, 0.18)
+	box(b, Vector3(0, 0.035, 0), Vector3(0.09, 0.035, 0.05), barro)
+	# O musgo numa ponta.
+	box(b, Vector3(-0.06, 0.068, 0.01), Vector3(0.03, 0.008, 0.04), musgo)
+	return _node(b)
+
+
+## O caco de ceramica: o pedaco de vasilha dos antigos.
+static func ceramica_fragmento() -> Node3D:
+	var b := MeshBuf.new()
+	var barro := Color(0.58, 0.38, 0.26)
+	var dentro := Color(0.3, 0.19, 0.13)
+	# O caco: um pedaco de parede de vaso, virado para dentro.
+	for k in 5:
+		var a := 0.3 + float(k) * 0.36
+		var p := Vector3(cos(a) * 0.13, 0.12 + sin(a) * 0.13, 0)
+		box(b, p, Vector3(0.04, 0.012, 0.028), barro, Basis(Vector3.BACK, a))
+	# O interior, mais escuro.
+	for k in 3:
+		var a := 0.66 + float(k) * 0.36
+		var p := Vector3(cos(a) * 0.125, 0.12 + sin(a) * 0.125, -0.016)
+		box(b, p, Vector3(0.035, 0.008, 0.012), dentro, Basis(Vector3.BACK, a))
+	return _node(b)
+
+
+## A pedra de lava: o pedra de mo dos antigos (o basalto polido).
+static func pedra_de_lava() -> Node3D:
+	var b := MeshBuf.new()
+	var basalto := Color(0.16, 0.15, 0.15)
+	var brilho := Color(0.3, 0.29, 0.3)
+	ell(b, Vector3(0, 0.035, 0), Vector3(0.16, 0.035, 0.16), basalto)
+	# A cara polida, com a covinha do mo.
+	ell(b, Vector3(0, 0.068, 0), Vector3(0.12, 0.006, 0.12), brilho)
+	ell(b, Vector3(0, 0.07, 0), Vector3(0.03, 0.006, 0.03), basalto)
+	return _node(b)
+
+
+## A raiz: a raiz escavada da mata, comida na viagem.
+static func raiz() -> Node3D:
+	var b := MeshBuf.new()
+	var casca := Color(0.5, 0.4, 0.24)
+	for k in 3:
+		var pts := PackedVector3Array([
+			Vector3(-0.18 + float(k) * 0.12, 0.02, -0.05),
+			Vector3(-0.05 + float(k) * 0.12, 0.05, 0.02),
+			Vector3(0.1 + float(k) * 0.12, 0.02, 0.06),
+			Vector3(0.22 + float(k) * 0.12, 0.0, 0.02)])
+		tube(b, pts, 0.022, casca.darkened(float(k) * 0.1), 5)
 	return _node(b)
 
 
@@ -641,6 +873,86 @@ static func marca_facao(seed_value: int) -> Node3D:
 	mi.visibility_range_end_margin = 4.0
 	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	return n
+
+
+## A marca de mão na pedra: a marca da entrada da picada no Peabiru (1701).
+## Uma pedra de pé com a mão aberta gravada e pintada de vermelho de ocre —
+## o sinal dos antigos, que não usavam pano nem facão.
+static func marca_mao() -> Node3D:
+	var b := MeshBuf.new()
+	var pedra := Color(0.46, 0.43, 0.37)
+	var sombra := Color(0.33, 0.31, 0.27)
+	var ocre := Color(0.78, 0.24, 0.15)
+	var incl := Basis(Vector3.FORWARD, 0.06)
+	# A pedra de pé, meio caída para o lado, com o topo lascado.
+	box(b, Vector3(0, 0.44, 0), Vector3(0.17, 0.44, 0.13), pedra, incl)
+	box(b, Vector3(0.01, 0.9, 0.0), Vector3(0.15, 0.09, 0.12), pedra.darkened(0.05),
+		incl * Basis(Vector3.UP, 0.1))
+	# O alargamento da base, soterrado no mato.
+	box(b, Vector3(0, 0.05, 0.02), Vector3(0.27, 0.07, 0.21), sombra)
+	# A mão aberta gravada na face: a palma e os cinco dedos abertos.
+	ell(b, Vector3(0, 0.74, 0.135), Vector3(0.082, 0.088, 0.022), ocre, incl)
+	for k in 5:
+		var a := -0.95 + float(k) * 0.475
+		var d := Vector3(sin(a), cos(a), 0.0) * 0.135
+		# O dedo do meio e o mindinho são menores que os outros.
+		var comp := 0.8 if k == 0 or k == 4 else 1.0
+		box(b, Vector3(0, 0.74, 0.14) + d, Vector3(0.024, 0.075 * comp, 0.016), ocre,
+			incl * Basis(Vector3.FORWARD, -a))
+	return _node(b)
+
+
+## Uma pedra do caminho: a pedra chata que marca o rastro mato adentro (o
+## caminho de pedras do Peabiru). Só se vê de perto, como a marca de facão.
+static func pedra_caminho(seed_value: int) -> Node3D:
+	var b := MeshBuf.new()
+	var pedra := Color(0.5, 0.48, 0.44)
+	var musgo := Color(0.25, 0.33, 0.18)
+	var r := 0.26 + float(seed_value % 3) * 0.035
+	var girado := Basis(Vector3.UP, float(seed_value) * 0.83)
+	ell(b, Vector3(0, 0.045, 0), Vector3(r, 0.05, r * 0.78), pedra, girado)
+	ell(b, Vector3(-r * 0.4, 0.085, r * 0.22), Vector3(r * 0.34, 0.018, r * 0.24), musgo, girado)
+	var n := _node(b)
+	var mi := n.get_child(0) as MeshInstance3D
+	mi.visibility_range_end = MARCA_RANGE
+	mi.visibility_range_end_margin = 4.0
+	mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	return n
+
+
+## O lenço rasgado num galho de araucária: a pista final da Fase 3 (1701).
+## Uma araucária nova com o pedaço de pano vermelho do bando amarrado no
+## galho — a marca que o Joaquim deixou na era ancestral.
+static func lenco_arvore() -> Node3D:
+	var b := MeshBuf.new()
+	var casca := Color(0.33, 0.24, 0.17)
+	var lenco := Color(0.6, 0.14, 0.12)
+	# O tronco e o galho do lenço.
+	tube(b, PackedVector3Array([Vector3(0, 0, 0), Vector3(0.03, 1.7, 0.02), Vector3(0.05, 3.2, 0.0)]), 0.16, casca, 9)
+	tube(b, PackedVector3Array([Vector3(0.03, 2.4, 0.01), Vector3(0.42, 2.6, 0.34)]), 0.05, casca, 6)
+	# O lenço rasgado, amarrado no galho.
+	box(b, Vector3(0.47, 2.42, 0.38), Vector3(0.1, 0.16, 0.018), lenco, Basis(Vector3.RIGHT, 0.45))
+	box(b, Vector3(0.56, 2.22, 0.42), Vector3(0.085, 0.085, 0.014), lenco.darkened(0.2), Basis(Vector3.RIGHT, 0.8))
+	return _node(b)
+
+
+## A marca da entrada da picada, como a era a chama: a estaca com fita
+## vermelha (a marca dos tropeiros) ou a pedra com a mão aberta (a marca do
+## Peabiru). O nome vem de `data/fases.json` ("pistas" da fase).
+static func entrada(id: String) -> Node3D:
+	match id:
+		"marca_mao": return marca_mao()
+		"fita": return fita()
+	return fita()
+
+
+## O rastro que leva da trilha até o esconderijo, como a era o chama: a
+## marca de facão no mourão ou a pedra do caminho de pedras.
+static func rastro(id: String, seed_value: int) -> Node3D:
+	match id:
+		"pedra_caminho": return pedra_caminho(seed_value)
+		"marca_facao": return marca_facao(seed_value)
+	return marca_facao(seed_value)
 
 
 ## Bilhete do Corvo: um mourão com um papel pregado por uma faca. O papel é um

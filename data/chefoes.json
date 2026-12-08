@@ -146,5 +146,85 @@
 			"vapor": "Vapor escaldante! Quando as válvulas chiarem, saia dos lados da máquina.",
 			"sucata": "Sucata na cabeça! Saia dos círculos vermelhos antes que as peças caiam."
 		}
+	},
+	"3": {
+		"id": "guardiao",
+		"pronto": true,
+		"nome": "Guardião de Pedra",
+		"titulo": "o vigia das ruínas do Peabiru",
+		"vida": 12,
+		"pontos": 3,
+		"dano_golpe": 1,
+		"dano_fita": 3,
+		"ponto_fraco_nome": "Runas:",
+		"intro": {
+			"titulo": "O Guardião de Pedra do Peabiru",
+			"texto": "A neblina se abre na clareira da última toca. Restam de pé quatro pilares antigos, de pedras empilhadas, gastos pela chuva de mil anos. No meio deles, um monte de pedras cobertas de musgo se mexe, se levanta e abre dois olhos de luz verde-água. O Guardião do caminho antigo não fala a nossa língua, mas a voz dele ronca dentro do peito: quem pisa no Peabiru tem de provar que sabe por onde anda.",
+			"desafio": "Vencer o Guardião de Pedra",
+			"instrucao": "Pule [Espaço] quando a onda do tremor passar. Saia da linha vermelha antes que as raízes brotem, e do círculo onde a pedra vai cair. Fique junto de um pilar: o Guardião vem socá-lo. Saia na hora H e o pilar cai em cima dele. Atordoado, de joelhos, ele mostra as runas das costas: golpeie [clique esquerdo ou Q]. Três runas apagadas, ele desmorona."
+		},
+		"vitoria": {
+			"titulo": "O Guardião descansa",
+			"texto": "A última runa se apaga e o Guardião desmorona devagar, pedra por pedra, até voltar a ser só um monte de musgo no meio dos pilares. A neblina baixa. Num galho de araucária, na beira da clareira, um pano balança ao vento: o lenço do Joaquim, rasgado, preso de propósito para você achar.",
+			"proximo": "O lenço ainda está morno, e o ar em volta começa a tremer..."
+		},
+		"falas": {
+			"guarda": [
+				"...quem pisa o caminho antigo?",
+				"Volte. As pedras ainda não te conhecem.",
+				"O caminho guarda os seus."
+			],
+			"luta": [
+				"O caminho é antigo. Você é novo.",
+				"Grrrom...",
+				"As pedras lembram de tudo."
+			],
+			"soco": [
+				"Grrrom!"
+			],
+			"atordoado": [
+				"...a pedra cai.",
+				"Hrrm..."
+			],
+			"runa": [
+				"A luz... se apaga...",
+				"Hrrm!"
+			],
+			"derrota": [
+				"...passe, então."
+			]
+		},
+		"ataques": {
+			"tremor": {
+				"nome": "Tremor",
+				"aviso": 1.2,
+				"recarga": 5.0
+			},
+			"raizes": {
+				"nome": "Raízes",
+				"aviso": 1.4,
+				"recarga": 6.0,
+				"lento": 1.4
+			},
+			"pedra": {
+				"nome": "Pedra",
+				"aviso": 1.3,
+				"recarga": 5.0
+			}
+		},
+		"objetivo": [
+			"☐  Vença o Guardião de Pedra: apague as {total} runas (faltam {faltam})",
+			"Fique junto de um pilar e saia na hora H: o pilar cai em cima dele.",
+			"Golpe: clique esquerdo ou [Q]  ·  Pule [Espaço] o tremor  ·  Fora das linhas e dos círculos"
+		],
+		"dicas": {
+			"golpe": "O rebenque bate na pedra e tira pouco.\nAs runas das costas são o ponto fraco: faça um pilar cair em cima dele.",
+			"ponto_fraco": "Uma runa se apagou! Fique junto de outro pilar e espere o soco.",
+			"travou": "O pilar caiu em cima do Guardião!\nDe joelhos, ele mostra as runas das costas: golpeie!",
+			"tremor": "O tremor! Quando a onda vier pelo chão, pule [Espaço].",
+			"raizes": "Enredado nas raízes! Quando a linha vermelha correr até você, saia de lado.",
+			"pedra": "A pedra! Saia do círculo vermelho antes que ela caia.",
+			"soco": "O pilar caiu em você! Fique junto dele, mas saia quando o Guardião erguer os punhos."
+		}
 	}
 }
