@@ -32,6 +32,8 @@ var riding := false
 var crouching := false
 ## Multiplica a velocidade (o veneno da jararaca deixa o passo lento).
 var speed_mult := 1.0
+## Multiplica a gravidade (a Fase 4: o ar oscila entre leve e pesada).
+var gravity_mult := 1.0
 var subida := 0.0   # inclinação da subida sob os pés (0 = plano; 0,3 = 30%)
 var _running := false
 var _eye := EYE
@@ -152,7 +154,7 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		return
 	if not is_on_floor():
-		velocity.y -= GRAVITY * delta
+		velocity.y -= GRAVITY * gravity_mult * delta
 
 	var input := Vector2.ZERO
 	var running := false

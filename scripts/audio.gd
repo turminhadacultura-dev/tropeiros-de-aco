@@ -267,6 +267,38 @@ static func make_chime() -> AudioStreamWAV:
 	return _wav(s, false)
 
 
+## O ar ficou leve (Fase 4): um sino de cristal, agudo e limpo.
+static func make_grav_leve() -> AudioStreamWAV:
+	var n := int(1.6 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var notes := [[0.0, 1046.5], [0.1, 1567.98], [0.22, 2093.0]]
+	for nt in notes:
+		var na: Array = nt
+		var t0 := float(na[0])
+		var f := float(na[1])
+		for k in n:
+			var t := float(k) / RATE - t0
+			if t < 0.0:
+				continue
+			var e := exp(-t * 3.2) * minf(t * 500.0, 1.0)
+			s[k] += (sin(TAU * f * t) + sin(TAU * f * 2.0 * t) * 0.25) * e * 0.22
+	return _wav(s, false)
+
+
+## O ar ficou pesado (Fase 4): um baque fundo, que abafa o resto.
+static func make_grav_pesada() -> AudioStreamWAV:
+	var n := int(0.9 * RATE)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	for k in n:
+		var t := float(k) / RATE
+		var f := lerpf(110.0, 46.0, minf(t / 0.5, 1.0))
+		var e := exp(-t * 4.5) * minf(t * 300.0, 1.0)
+		s[k] += sin(TAU * f * t) * e * 0.4
+	return _wav(s, false)
+
+
 ## Fanfarra curta de medalha: arpejo maior.
 static func make_fanfare() -> AudioStreamWAV:
 	var n := int(1.8 * RATE)

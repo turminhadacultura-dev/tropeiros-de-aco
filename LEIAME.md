@@ -350,6 +350,7 @@ godot_console --headless --path . -- --selftest
 godot_console --headless --path . -- --selftest --so=chefe   # só o teste do combate (Etapa 18)
 godot_console --headless --path . -- --selftest --so=caldeira [--fase=2]   # só o teste do Maquinista Caldeira (Etapa 18b)
 godot_console --headless --path . -- --selftest --so=guardiao [--fase=3]   # só o teste do Guardião de Pedra (Etapa 18c)
+godot_console --headless --path . -- --selftest --so=furnas --fase=4   # só o teste das Furnas do Espelho (Etapa 19)
 
 # Captura de tela de qualquer situação
 godot_console --path . -- --shot=C:/temp/foto.png --hour=18.5 --site=3 [--reveal] [--lantern]
@@ -388,6 +389,7 @@ godot_console --path . -- --fase=2 --shot=C:/temp/quadro.png --quadro=1 --hour=1
 godot_console --path . -- --fase=2 --shot=C:/temp/cruzamento.png --cruzamento=0 --hour=11 --dist=5  # Fase 2: o cruzamento da linha (0, 1 ou 2); --lado desloca a câmera na diagonal
 godot_console --path . -- --fase=2 --shot=C:/temp/relogio.png --relogio --hour=11   # Fase 2: o relógio de bolso na mesa do mestre de estação
 godot_console --path . -- --fase=3 --shot=C:/temp/peabiru.png --peabiru=entrada --hour=11  # Fase 3: as peças do Peabiru (ruina, imbuia, entrada, rastro, vestigio, lenco; --dist, --ang)
+godot_console --path . -- --fase=4 --shot=C:/temp/furnas.png --furnas=cascata --hour=11   # Fase 4: as Furnas do Espelho (cascata, cascata_alta, plato, cristal, cantil; --dist, --alto)
 godot_console --path . -- --shot=C:/temp/fenda.png --fenda --hour=11   # a fenda oculta, vista de perto (--dist, --lado)
 godot_console --path . -- --shot=C:/temp/escond.png --esconderijo=0 --hour=11  # um dos esconderijos possíveis da fenda (0, 1 ou 2)
 godot_console --path . -- --shot=C:/temp/bruaca.png --bruaca=meio  # a Dimensão dos Puzzles: o Equilíbrio da Bruaca (meio, torta, ok)

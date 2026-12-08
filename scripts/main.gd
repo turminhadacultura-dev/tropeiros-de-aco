@@ -80,6 +80,10 @@ var _sfx: AudioStreamPlayer
 var _sfx_salto: AudioStreamPlayer
 var _chime: AudioStreamWAV
 var _fanfare: AudioStreamWAV
+## Os sons do ciclo da gravidade (a Fase 4): o sino do ar leve e o baque do
+## ar pesado.
+var _grav_leve: AudioStreamWAV
+var _grav_pesada: AudioStreamWAV
 var _voice := true
 var _tts_voice := ""
 var _sparkle_hint_shown := false
@@ -131,6 +135,18 @@ var _focus_cruz := -1
 var _vestigios: Array[Dictionary] = []
 ## O vestigio que esta em foco.
 var _focus_vestigio: Dictionary = {}
+## O ciclo da gravidade (a Fase 4, as Furnas do Espelho): o ar oscila entre
+## leve e pesado. Só existe na fase que traz o bloco "gravidade" no arquivo.
+var gravidade: Gravidade
+## As cascatas que sobem com o ciclo (o desafio da era da Fase 4).
+## Cada uma: {"toca", "node", "feito"}.
+var _cascatas: Array[Dictionary] = []
+## De qual cascata o foco está olhando.
+var _focus_cascata := -1
+## O que o rótulo do ar no canto está mostrando (para não reescrevê-lo a
+## cada quadro: o texto só muda uma vez por segundo).
+var _grav_hud_fase := ""
+var _grav_hud_seg := -1
 ## O texto do próximo trem, guardado por quadro (o HUD e o aviso do
 ## cruzamento precisam dele; não vale refazer a conta duas vezes por quadro).
 var _proximo_trem_cache := ""
@@ -524,8 +540,11 @@ func _gerar_mundo(fase_id: int) -> bool:
 	_build_ferrovia()
 	_build_fenda()
 	# O desafio da era da fase (a travessia da linha na Fase 2, os vestígios
-	# dos antigos na Fase 3). Fica fora da ferrovia de propósito: a Fase 3
-	# não tem trilho, e era o trilho que segurava a chamada.
+	# dos antigos na Fase 3, a cascata que sobe na Fase 4). Fica fora da
+	# ferrovia de propósito: a Fase 3 não tem trilho, e era o trilho que
+	# segurava a chamada. O ciclo da gravidade vem antes: as cascatas se
+	# registram nele.
+	_build_gravidade()
 	_build_era_desafio()
 	await _step("Arreando as tropas...")
 	_build_caravans()
@@ -1839,6 +1858,37 @@ func _build_paisagem() -> void:
 	_gruta_no_barranco()
 	_placa_de_setas()
 	_build_ruinas()
+	_build_cristais()
+
+
+## Os cristais da Fase 4 (as Furnas do Espelho): aglomerados violeta e lilás
+## espalhados pela mata, de um lado e outro da trilha.
+func _build_cristais() -> void:
+	if not _fase_carregada() or not _fase.tem_prop("cristais"):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _semente + 419
+	var feitos := 0
+	var tentativa := 0
+	while feitos < 22 and tentativa < 320:
+		tentativa += 1
+		var t := rng.randf_range(0.03, 0.98)
+		var idx := _trail_index_at(t * world.trail_length())
+		var dir := world.trail_direction(idx)
+		var lado := rng.randf_range(6.0, 20.0) * (1.0 if rng.randf() < 0.5 else -1.0)
+		var p := world.trail[idx] + Vector3(-dir.z, 0.0, dir.x) * lado + dir * rng.randf_range(-9.0, 9.0)
+		p.y = world.height_at(p.x, p.z)
+		if p.y < world.water_level + 0.5:
+			continue
+		if _na_arena(p, 2.0):
+			continue
+		var n := Props.make("cristal")
+		n.name = "Cristal%02d" % feitos
+		add_child(n)
+		n.global_position = p
+		n.rotation.y = rng.randf() * TAU
+		n.scale = Vector3.ONE * rng.randf_range(0.7, 1.4)
+		feitos += 1
 
 
 ## As ruínas do Peabiru (Fase 3): muros de pedra, círculos de pedras, lajes
@@ -2078,12 +2128,113 @@ func _build_era_desafio() -> void:
 				v.global_position = _lugar_vestigio(idx, k)
 				v.rotation.y = float(k) * 1.9 + float(idx) * 0.6
 				_vestigios.append({"toca": idx, "node": v, "feito": false})
+	if tipo == "cascata":
+		# A cascata que sobe (a Fase 4): no começo da picada de cada toca do
+		# desafio, de um lado da trilha, de frente para quem chega.
+		if gravidade == null:
+			# Sem o ciclo da gravidade a cascata nunca sobe: melhor nem existi-la.
+			push_warning("A fase pede a cascata que sobe, mas não traz o bloco da gravidade.")
+			return
+		for i in era.get("tocas", []) as Array:
+			var idx := int(i)
+			if idx < 0 or idx >= sites.size():
+				continue
+			var acesso := world.site_access[idx]
+			var toca := world.site_points[idx]
+			var dir := Vector3(toca.x - acesso.x, 0.0, toca.z - acesso.z)
+			if dir.length() < 1.0:
+				dir = Vector3.FORWARD
+			dir = dir.normalized()
+			var lado := Vector3(-dir.z, 0.0, dir.x)
+			var pos := acesso + lado * 4.5 + dir * 2.0
+			pos.y = world.height_at(pos.x, pos.z)
+			var c := Cascata.new()
+			c.name = "Cascata%02d" % (idx + 1)
+			add_child(c)
+			c.setup(pos, -lado, Color(0.58, 0.46, 0.92), Color(0.26, 0.22, 0.33))
+			_cascatas.append({"toca": idx, "node": c, "feito": false})
+			if gravidade != null:
+				gravidade.cascatas.append(c)
+
+
+## O ciclo da gravidade da fase (a Fase 4, as Furnas do Espelho). Quem traz o
+## bloco é `data/fases.json` ("gravidade"); as outras fases não têm ciclo —
+## a gravidade é a de sempre.
+func _build_gravidade() -> void:
+	if not _fase_carregada():
+		return
+	var cfg := _fase.atual().get("gravidade", {}) as Dictionary
+	if cfg.is_empty():
+		return
+	gravidade = Gravidade.new()
+	gravidade.name = "Gravidade"
+	add_child(gravidade)
+	gravidade.setup(player, cfg)
+	gravidade.mudou.connect(_on_gravidade_mudou)
+
+
+## O ar mudou de peso: o sino do ar leve, o baque do ar pesado.
+func _on_gravidade_mudou(_leve: bool, _mult: float) -> void:
+	if gravidade == null or not is_instance_valid(gravidade):
+		return
+	match gravidade.fase():
+		"leve":
+			_play(_grav_leve)
+			ui.show_toast("O ar ficou leve: o pulo vai alto e a cascata sobe.", 4.0)
+		"pesada":
+			_play(_grav_pesada)
+			ui.show_toast("O ar ficou pesado: o pulo é curto e a cascata desce.", 4.0)
+		"subindo":
+			ui.show_toast("A cascata está subindo...", 2.5)
+		"descendo":
+			ui.show_toast("A cascata está baixando...", 2.5)
+
+
+## O estado do ar no canto da tela (a Fase 4): leve, pesada, e o tempo que
+## falta para o ar virar.
+func _update_gravidade_hud() -> void:
+	if gravidade == null or not is_instance_valid(gravidade):
+		if ui.grav_label.visible:
+			ui.set_gravidade("", Color.WHITE)
+		return
+	var f := gravidade.fase()
+	var cor := Color(0.8, 0.78, 0.9)
+	var txt := ""
+	match f:
+		"leve":
+			txt = "◈ Ar leve  —  o pulo vai alto"
+			cor = Color(0.72, 0.94, 1.0)
+		"pesada":
+			txt = "◈ Ar pesado  —  o pulo é curto"
+			cor = Color(0.95, 0.76, 0.55)
+		"subindo":
+			txt = "◈ A cascata está subindo"
+			cor = Color(0.8, 0.85, 1.0)
+		"descendo":
+			txt = "◈ A cascata está baixando"
+			cor = Color(0.8, 0.72, 0.9)
+	# O rótulo só muda uma vez por segundo: reescrevê-lo a cada quadro
+	# recria a cor do tema do controle (e o refresh) sem necessidade.
+	var segundos := int(ceil(gravidade.falta()))
+	if f == _grav_hud_fase and segundos == _grav_hud_seg:
+		return
+	_grav_hud_fase = f
+	_grav_hud_seg = segundos
+	ui.set_gravidade("%s  (%ds)" % [txt, segundos], cor)
 
 
 ## A toca tem o desafio da travessia? (e a travessia já foi feita?)
 func _cruzamento_da_toca(i: int) -> int:
 	for k in _cruzamentos.size():
 		if int(_cruzamentos[k]["toca"]) == i:
+			return k
+	return -1
+
+
+## A cascata desta toca (o desafio da era da Fase 4); -1 se a toca não tem.
+func _cascata_da_toca(i: int) -> int:
+	for k in _cascatas.size():
+		if int(_cascatas[k]["toca"]) == i:
 			return k
 	return -1
 
@@ -2128,6 +2279,11 @@ func _era_cumprida(i: int) -> bool:
 			if not bool(v["feito"]):
 				return false
 		return true
+	if tipo == "cascata":
+		var k := _cascata_da_toca(i)
+		if k < 0:
+			return true
+		return bool(_cascatas[k]["feito"])
 	return true
 
 
@@ -2213,6 +2369,37 @@ func _pegar_vestigio() -> void:
 	var i := int(v["toca"])
 	if i >= 0 and i < stage.size() and stage[i] == 1 and challenges[i].is_done() and _era_cumprida(i):
 		await get_tree().create_timer(0.6).timeout
+		# Nesse meio segundo o mundo pode ter mudado (o jogador desmaiou ou
+		# saltou de fase): a corrotina só continua se o jogo estiver em jogo.
+		if not is_inside_tree() or state != State.PLAYING:
+			return
+		_complete(i)
+
+
+## O eco do cristal (o desafio da era da Fase 4): o cristal do platão ressoa
+## só quando o jogador está em cima do platão — de baixo o eco não chega.
+func _pegar_eco() -> void:
+	if _focus_cascata < 0 or _focus_cascata >= _cascatas.size():
+		return
+	var c := _cascatas[_focus_cascata]
+	if bool(c["feito"]):
+		return
+	c["feito"] = true
+	var n := c["node"] as Cascata
+	if n != null and is_instance_valid(n) and n.cristal != null and is_instance_valid(n.cristal):
+		n.cristal.visible = false
+	_focus_cascata = -1
+	_play(_chime)
+	ui.show_toast("O eco do cristal: a voz do Joaquim, carregada pela água que sobe.", 4.5)
+	_save_progress()
+	# O desafio da era desta toca pode ter acabado com o eco.
+	var i := int(c["toca"])
+	if i >= 0 and i < stage.size() and stage[i] == 1 and challenges[i].is_done() and _era_cumprida(i):
+		await get_tree().create_timer(0.6).timeout
+		# Nesse meio segundo o mundo pode ter mudado (o jogador desmaiou ou
+		# saltou de fase): a corrotina só continua se o jogo estiver em jogo.
+		if not is_inside_tree() or state != State.PLAYING:
+			return
 		_complete(i)
 
 
@@ -2335,6 +2522,8 @@ func _build_challenges() -> void:
 		add_child(_sfx)
 	_chime = Ambience.make_chime()
 	_fanfare = Ambience.make_fanfare()
+	_grav_leve = Ambience.make_grav_leve()
+	_grav_pesada = Ambience.make_grav_pesada()
 
 
 # ================================================================ pistas
@@ -3131,6 +3320,10 @@ func _update_objective() -> void:
 				if bool(v["feito"]):
 					feitos += 1
 			lines.append(("✓" if feitos >= vs.size() else "☐") + "  Ache os vestígios que os antigos deixaram (%d de %d)" % [feitos, vs.size()])
+	elif str(era.get("tipo", "")) == "cascata":
+		var kc := _cascata_da_toca(i)
+		if kc >= 0:
+			lines.append(("✓" if bool(_cascatas[kc]["feito"]) else "☐") + "  Suba na cascata (quando o ar estiver leve) e pegue o eco do cristal")
 	ui.set_objective(str(spec.get("title", "Desafio")), lines)
 
 
@@ -3156,6 +3349,8 @@ func _prompt_text() -> String:
 			return "[E]  Pegar o relógio de bolso"
 		"vestigio":
 			return "[E]  Pegar o vestígio dos antigos"
+		"cascata":
+			return "[E]  Ouvir o eco do cristal"
 		"fenda":
 			return "[E]  Atravessar a fenda"
 		"fire":
@@ -3398,6 +3593,9 @@ Para descer, aperte [E].", 6.0)
 		"vestigio":
 			await _pegar_vestigio()
 			return
+		"cascata":
+			await _pegar_eco()
+			return
 		"fenda":
 			await _entrar_fenda()
 			return
@@ -3494,16 +3692,23 @@ func _bordo_lista() -> Array:
 
 ## Depois da última página, o final da jornada.
 func _check_ending() -> void:
-	if collected.count(false) == 0 and not bool(_get_flag("ending_seen")):
+	if collected.count(false) == 0:
+		# O fim da fase com chefão ou sem resgate (a Fase 4) é o **salto
+		# temporal**, e ele não depende do `ending_seen`: aquele marca o fim
+		# da jornada (o certificado), não o fim desta fase. Sem isso, quem
+		# terminasse a fase uma vez não conseguiria terminá-la de novo.
 		if _tem_chefe():
 			# Com chefão, vencê-lo (o 10º desafio) já dispara o salto.
 			_iniciar_salto()
 			return
-		if not bool(_get_flag("escolta")):
+		if _fase_carregada() and not bool(_fase.atual().get("resgate", true)):
+			# A fase não tem o resgate do Joaquim (ele só é resgatado no fim
+			# da jornada): o fim da fase é o salto temporal.
+			_iniciar_salto()
+			return
+		if not bool(_get_flag("escolta")) and not bool(_get_flag("ending_seen")):
 			_start_resgate()
 			return
-		_set_state(State.PLAYING)
-		return
 	_set_state(State.PLAYING)
 
 
@@ -3656,7 +3861,7 @@ func _clarao(entra: bool) -> void:
 ## Do outro lado da fenda, o mundo para: os bichos, os perigos, as tropas e o trem.
 func _congelar_mundo(parar: bool) -> void:
 	var modo := Node.PROCESS_MODE_DISABLED if parar else Node.PROCESS_MODE_INHERIT
-	var nos: Array[Node] = [perigos, fauna, trem, montaria, enchente, chuva]
+	var nos: Array[Node] = [perigos, fauna, trem, montaria, enchente, chuva, gravidade]
 	for c in caravans:
 		nos.append(c)
 	for n in nos:
@@ -3771,6 +3976,13 @@ func _salvar_para_salto(destino: int) -> void:
 	cfg.set_value("progresso", "coletadas", [])
 	cfg.set_value("progresso", "etapas", [])
 	cfg.set_value("progresso", "achados", {})
+	# O desafio da era é da fase que ficou para trás: os vestígios, os
+	# cruzamentos, o relógio e os ecos não podem vazar para a fase nova
+	# (senão as tocas dela já valeriam como cumpridas).
+	cfg.set_value("progresso", "vestigios", [])
+	cfg.set_value("progresso", "cruzamentos", [])
+	cfg.set_value("progresso", "relogio", false)
+	cfg.set_value("progresso", "cascatas", [])
 	cfg.set_value("progresso", "atual", -1)
 	cfg.set_value("progresso", "fase", destino)
 	cfg.set_value("progresso", "voz", _voice)
@@ -3909,6 +4121,7 @@ func _process(delta: float) -> void:
 	_focus_target = {}
 	_focus_ch = null
 	_focus_cruz = -1
+	_focus_cascata = -1
 	var gz := {}
 	if state == State.PLAYING:
 		var cam := player.camera.global_position
@@ -3975,6 +4188,20 @@ func _process(delta: float) -> void:
 					_focus_kind = "vestigio"
 					_focus_vestigio = v
 					break
+		# O eco do cristal (o desafio da era da Fase 4): só de cima do platô.
+		if _focus_kind == "" and not (montaria != null and montaria.ridden()):
+			for k in _cascatas.size():
+				var cz := _cascatas[k]
+				if bool(cz["feito"]):
+					continue
+				var n := cz["node"] as Cascata
+				if n == null or not is_instance_valid(n) or n.cristal == null or not is_instance_valid(n.cristal):
+					continue
+				var p := n.cristal.global_position + Vector3(0, 0.55, 0)
+				if cam.distance_to(p) < 2.8 and (p - cam).normalized().dot(fwd) > 0.55 and n.eco_ao_alcance(player.global_position):
+					_focus_kind = "cascata"
+					_focus_cascata = k
+					break
 		# O cruzamento: a travessia da linha (o desafio da era da Fase 2).
 		if _focus_kind == "" and not (montaria != null and montaria.ridden()):
 			for k in _cruzamentos.size():
@@ -4012,6 +4239,12 @@ func _process(delta: float) -> void:
 		ui.set_gaze("%s\n%s" % [str(gz["label"]), str(gz["hint"])], 0.0)
 	else:
 		ui.set_gaze("Observando: %s" % str(gz["label"]), float(gz["progress"]))
+	_update_gravidade_hud()
+	# O ciclo do ar só anda quando o jogo está em jogo: no diário, na
+	# narração e na pausa o ar não muda (e o degrau não some enquanto o
+	# jogador lê uma página).
+	if gravidade != null and is_instance_valid(gravidade):
+		gravidade.ativo = state == State.PLAYING
 	_update_objective()
 	if state == State.PLAYING:
 		if not _lantern_hint_shown and day.night > 0.6 and not player.lantern_on():
@@ -4080,6 +4313,12 @@ func _save_progress() -> void:
 		if bool(v["feito"]):
 			pegados.append(int(v["toca"]))
 	cfg.set_value("progresso", "vestigios", pegados)
+	# Os ecos dos cristais (o desafio da era da Fase 4).
+	var ecos := []
+	for c in _cascatas:
+		if bool(c["feito"]):
+			ecos.append(int(c["toca"]))
+	cfg.set_value("progresso", "cascatas", ecos)
 	cfg.save(save_path)
 
 
@@ -4136,6 +4375,16 @@ func _load_progress() -> bool:
 				var n := v["node"] as Node3D
 				if n != null and is_instance_valid(n):
 					n.visible = false
+	# Os ecos dos cristais já pegados (o desafio da era da Fase 4).
+	for c in _cascatas:
+		c["feito"] = false
+	for i in cfg.get_value("progresso", "cascatas", []) as Array:
+		var k := _cascata_da_toca(int(i))
+		if k >= 0:
+			_cascatas[k]["feito"] = true
+			var casc := _cascatas[k]["node"] as Cascata
+			if casc != null and is_instance_valid(casc) and casc.cristal != null and is_instance_valid(casc.cristal):
+				casc.cristal.visible = false
 	if _preso_na_cheia():
 		enchente.force("cheio")
 		chuva.agora(1.0)
@@ -4188,6 +4437,7 @@ func _run_selftest() -> void:
 			"chefe": r = await _test_chefe()
 			"caldeira": r = await _test_caldeira()
 			"peabiru": r = _test_peabiru()
+			"furnas": r = await _test_furnas()
 			"guardiao": r = await _test_guardiao()
 			"fenda": r = await _test_fenda()
 		print("RESULTADO: " + ("TUDO OK" if r else "HÁ FALHAS"))
@@ -4293,13 +4543,34 @@ func _run_selftest() -> void:
 				print("    alvo fora do lugar: ", i + 1, " ", t["key"], " dist %.0f" % far)
 	all_ok = _check(built, "10 desafios da história montados") and all_ok
 	all_ok = _check(reach_ok, "objetos dos desafios em terra firme, perto do acampamento") and all_ok
-	all_ok = _check(challenges[2].water_spot != Vector3.INF, "acampamento do riacho tem água por perto") and all_ok
+	# A toca dos bichos do rio precisa de água por perto — e a das pegadas, de
+	# marcas na trilha. O teste acha a toca pelo tipo do desafio: cada fase
+	# (e cada era) põe o desafio em um acampamento diferente.
+	var agua_ok := true
+	var achou_agua := false
+	for ch in challenges:
+		if ch.type != "find_animals":
+			continue
+		achou_agua = true
+		agua_ok = ch.water_spot != Vector3.INF
+		break
+	all_ok = _check(not achou_agua or agua_ok, "acampamento do riacho tem água por perto") and all_ok
 	var tracks_ok := true
-	for t in challenges[1].targets:
-		var b: Vector3 = t["base"]
-		if world.trail_dist_at(b.x, b.z) > 2.5:
+	var achou_tracks := false
+	for ch in challenges:
+		if ch.type != "find_tracks":
+			continue
+		achou_tracks = true
+		# Quantas pegadas a fase pede: o que a história da fase diz.
+		var pedidas := int(ch.spec.get("required_count", 5))
+		if ch.targets.size() != pedidas:
 			tracks_ok = false
-	all_ok = _check(tracks_ok and challenges[1].targets.size() == 5, "5 pegadas na trilha") and all_ok
+		for t in ch.targets:
+			var b: Vector3 = t["base"]
+			if world.trail_dist_at(b.x, b.z) > 2.5:
+				tracks_ok = false
+		break
+	all_ok = _check(not achou_tracks or tracks_ok, "as pegadas na trilha, as que a fase pede") and all_ok
 	var gaze_ok := true
 	var night_ch := challenges[8]
 	night_ch.activate()
@@ -4547,8 +4818,8 @@ func _test_peabiru() -> bool:
 	# O arquivo decide o salto: 1 -> 2 -> 3 -> 4.
 	ok = _check(_fase.proxima_da(1) == 2 and _fase.proxima_da(2) == 3 and _fase.proxima_da(3) == 4,
 		"o salto encadeado: a Fase 1 vai para a 2, a 2 para a 3, a 3 para a 4") and ok
-	ok = _check(_fase.pronta(1) and _fase.pronta(2) and _fase.pronta(3) and not _fase.pronta(4),
-		"são destino de salto as fases 1, 2 e 3; a 4 ainda não está pronta") and ok
+	ok = _check(_fase.pronta(1) and _fase.pronta(2) and _fase.pronta(3) and _fase.pronta(4),
+		"são destino de salto as fases 1, 2, 3 e 4; a 5 ainda não está pronta") and ok
 	# A gramática da pista da era.
 	var v3 := _fase.pistas(3)
 	ok = _check(str(v3.get("entrada", "")) == "marca_mao" and str(v3.get("rastro", "")) == "pedra_caminho",
@@ -4588,6 +4859,154 @@ func _test_peabiru() -> bool:
 		if m.get_child_count() > 0 and str(m.get_child(0).name) == "Fita":
 			marcas_ok = false   # ainda é a fita: o arquivo da fase não entrou
 	ok = _check(marcas_ok, "a entrada da picada é marcada pela pedra da mão") and ok
+	return ok
+
+
+## A Fase 4 (as Furnas do Espelho): o ciclo da gravidade, a cascata que sobe e
+## o eco do cristal. Roda com `--fase=4 --so=furnas`.
+
+
+
+func _test_furnas() -> bool:
+	var ok := true
+	# O arquivo da fase: o bloco da gravidade, a pista da era, o desafio.
+	var f4 := _fase.fase(4)
+	ok = _check(_fase.pronta(4) and _fase.proxima_da(4) == 5, "a Fase 4 está pronta e o salto leva para a 5") and ok
+	ok = _check(not _fase.pronta(5), "a Fase 5 ainda não está pronta") and ok
+	var grav := f4.get("gravidade", {}) as Dictionary
+	ok = _check(not grav.is_empty() and float(grav.get("periodo", 0.0)) > 0.0,
+		"a Fase 4 traz o bloco da gravidade (o período e os dois pesos)") and ok
+	var v4 := _fase.pistas(4)
+	ok = _check(str(v4.get("entrada", "")) == "marca_espelho" and str(v4.get("rastro", "")) == "rastro_cristal",
+		"as Furnas marcam a entrada com o espelho e o rastro com as lascas de cristal") and ok
+	var era4 := _fase.desafio_era(4)
+	ok = _check(str(era4.get("tipo", "")) == "cascata" and (era4.get("tocas", []) as Array).size() == 4,
+		"o desafio da era da Fase 4 é a cascata que sobe, em 4 tocas") and ok
+	ok = _check(str(f4.get("pista_final", "")) == "cantil_metal" and not bool(f4.get("resgate", true)),
+		"a pista final é o cantil de metal e a fase não tem o resgate do Joaquim") and ok
+	if _fase.id_atual != 4:
+		print("    (esta rodada não é no mundo das Furnas: o teste do mundo pede --fase=4)")
+		return ok
+
+	# A história da fase: os 10 acampamentos das Furnas.
+	ok = _check(camps.size() == 10, "a história da Fase 4 traz os 10 acampamentos dela") and ok
+
+	# O ciclo: o ar alterna entre leve e pesado, e o peso muda no corpo.
+	ok = _check(gravidade != null and is_instance_valid(gravidade), "o ciclo da gravidade existe na Fase 4") and ok
+	if gravidade == null:
+		return ok
+	gravidade.forcar("leve")
+	await get_tree().process_frame
+	ok = _check(gravidade.mult() < 0.5 and player.gravity_mult < 0.5,
+		"com o ar leve o peso cai (%.2f)" % gravidade.mult()) and ok
+	ok = _check(gravidade.nivel() > 0.9, "com o ar leve a cascata está no alto") and ok
+	gravidade.forcar("pesada")
+	await get_tree().process_frame
+	ok = _check(gravidade.mult() > 1.2 and player.gravity_mult > 1.2,
+		"com o ar pesado o peso dobra (%.2f)" % gravidade.mult()) and ok
+	ok = _check(gravidade.nivel() < 0.1, "com o ar pesado a cascata baixa") and ok
+
+	# O pulo: com o ar leve o jogador vai muito mais alto.
+	var pulos: Dictionary = {}
+	for estado in ["leve", "pesada"]:
+		gravidade.forcar(estado)
+		await get_tree().physics_frame
+		var chao := world.height_at(player.global_position.x, player.global_position.z)
+		player.global_position.y = chao + 0.1
+		player.velocity = Vector3.ZERO
+		for f in 4:
+			await get_tree().physics_frame
+		player.velocity.y = Player.JUMP
+		var alto := 0.0
+		for f in 120:
+			await get_tree().physics_frame
+			alto = maxf(alto, player.global_position.y - chao)
+			if f > 8 and player.is_on_floor():
+				break
+		pulos[estado] = alto
+	ok = _check(float(pulos["leve"]) > 1.6, "com o ar leve o pulo vai alto (%.2f m)" % float(pulos["leve"])) and ok
+	ok = _check(float(pulos["pesada"]) < 0.8, "com o ar pesado o pulo é curto (%.2f m)" % float(pulos["pesada"])) and ok
+
+	# A cascata: uma em cada toca do desafio, e a coluna sobe e desce.
+	ok = _check(_cascatas.size() == 4, "as 4 cascatas do desafio da era estão no mundo") and ok
+	if _cascatas.is_empty():
+		return ok
+	var casc := _cascatas[0]["node"] as Cascata
+	ok = _check(casc != null and is_instance_valid(casc), "a cascata do primeiro esconderijo existe") and ok
+	if casc == null:
+		return ok
+	gravidade.forcar("leve")
+	await get_tree().process_frame
+	var nivel_alto := casc.nivel
+	gravidade.forcar("pesada")
+	await get_tree().process_frame
+	ok = _check(nivel_alto > 0.9 and casc.nivel < 0.1,
+		"a cascata sobe com o ar leve e desce com o ar pesado") and ok
+	ok = _check(casc.topo_y - casc.global_position.y > 2.5,
+		"o platô de pedra fica alto o bastante para não se alcançar num pulo só") and ok
+
+	# O eco do cristal: de baixo não ressoa; de cima, sim.
+	var i0 := int(_cascatas[0]["toca"])
+	ok = _check(not _era_cumprida(i0), "antes do eco, o desafio da era da toca não está cumprido") and ok
+	var perigos0 := dangers_on
+	dangers_on = false
+	state = State.PLAYING
+	# De baixo do platô: o cristal fica longe e o eco não ressoa. (As
+	# posições são do referencial **da cascata**, que fica girada: o +Z local
+	# é a frente dela.)
+	player.velocity = Vector3.ZERO
+	player.global_position = casc.to_global(Vector3(0.0, 0.0, 4.0))
+	player.global_position.y = world.height_at(player.global_position.x, player.global_position.z) + 0.1
+	_look_from(player.global_position, casc.cristal.global_position + Vector3(0, 0.5, 0))
+	for f in 6:
+		await get_tree().process_frame
+	ok = _check(_focus_kind != "cascata", "de baixo do platô o eco do cristal não ressoa") and ok
+	# No alto da coluna de água **também** não ressoa: a cachata é o degrau,
+	# mas o cristal fica no platô — é preciso subir nele.
+	gravidade.forcar("leve")
+	await get_tree().process_frame
+	player.velocity = Vector3.ZERO
+	player.global_position = casc.to_global(Vector3(0.0, Cascata.MAX_H + 0.05, 1.5))
+	_look_from(player.global_position, casc.cristal.global_position + Vector3(0, 0.5, 0))
+	for f in 8:
+		await get_tree().process_frame
+	ok = _check(_focus_kind != "cascata", "no alto da coluna de água o eco ainda não ressoa") and ok
+	# Em cima do platô: o foco aparece e o [E] pega o eco.
+	player.velocity = Vector3.ZERO
+	player.global_position = casc.to_global(Vector3(0.2, Cascata.TOPO + 0.05, 0.45))
+	_look_from(player.global_position, casc.cristal.global_position + Vector3(0, 0.4, 0))
+	for f in 8:
+		await get_tree().process_frame
+	ok = _check(_focus_kind == "cascata", "em cima do platô o eco do cristal aparece no foco") and ok
+	await _interact()
+	ok = _check(bool(_cascatas[0]["feito"]), "o [E] pega o eco do cristal") and ok
+	ok = _check(_era_cumprida(i0), "com o eco, o desafio da era da toca está cumprido") and ok
+	# O eco fica salvo: se o jogador recarregar, a toca não trava.
+	_save_progress()
+	var cf := ConfigFile.new()
+	var tem_eco := false
+	if cf.load(save_path) == OK:
+		for i in cf.get_value("progresso", "cascatas", []) as Array:
+			if int(i) == i0:
+				tem_eco = true
+	ok = _check(tem_eco, "o eco do cristal fica salvo (a toca não trava ao recarregar)") and ok
+	dangers_on = perigos0
+
+	# Os cristais espalhados pela mata.
+	var ncristais := 0
+	for c in get_children():
+		if str(c.name).begins_with("Cristal"):
+			ncristais += 1
+	ok = _check(ncristais >= 12, "os cristais espalhados pela mata (%d)" % ncristais) and ok
+
+	# A pista final: o cantil de metal flutuando, na última toca.
+	var pf := get_node_or_null("PistaFinal") as Node3D
+	ok = _check(pf != null and is_instance_valid(pf), "a pista final da fase (o cantil de metal) está no mundo") and ok
+	if pf != null and pf.get_child_count() > 0:
+		var mi := pf.get_child(0) as MeshInstance3D
+		if mi != null and mi.mesh != null:
+			var bb := mi.mesh.get_aabb()
+			ok = _check(bb.position.y > 0.8, "o cantil de metal flutua no ar (%.1f m)" % bb.position.y) and ok
 	return ok
 
 
@@ -5815,31 +6234,39 @@ func _test_final() -> bool:
 	_put_player(sites[sites.size() - 1].global_transform * Vector3(2.0, 0, 4.0))
 	await _frames(3)
 	_check_ending()
-	ok = _check(state == State.NARRATION and _story_kind == "resgate", "todas as páginas: o Joaquim é achado amarrado (cena do resgate)") and ok
-	_close_story()
-	await _frames(5)
-	var last := sites[sites.size() - 1].global_position
-	ok = _check(_escort and joaquim != null and joaquim.global_position.distance_to(last) < 12.0 and state == State.PLAYING,
-		"solto, o Joaquim aparece na toca do Corvo e a escolta começa") and ok
-	# Segue o jogador.
-	_put_player(joaquim.global_position + Vector3(10, 0, 0))
-	var t_end := Time.get_ticks_msec() + 15000
-	while Time.get_ticks_msec() < t_end:
-		await get_tree().physics_frame
-		if joaquim.global_position.distance_to(player.global_position) < 3.5:
-			break
-	ok = _check(joaquim.global_position.distance_to(player.global_position) < 3.5, "o Joaquim segue o jogador (%.1f m)" % joaquim.global_position.distance_to(player.global_position)) and ok
-	var roads_on := true
-	for v in perigos.vigias:
-		if v.has("road") and not bool(v["active"]):
-			roads_on = false
-	ok = _check(roads_on, "na escolta, os salteadores voltam a vigiar a estrada") and ok
-	# Chega ao Pouso de Jaguariaíva: o Joaquim avisa e vem o final.
-	var r := _escort_rancho()
-	var r_cum := world.trail_cum[world.nearest_trail_index(r.global_position)]
-	var s_cum := world.trail_cum[world.nearest_trail_index(world.site_access[sites.size() - 1])]
-	ok = _check(r_cum < s_cum, "o Pouso de Jaguariaíva fica ao sul da toca do Corvo (%.0f m antes, na estrada)" % (s_cum - r_cum)) and ok
-	_put_player(r.global_transform * Vector3(2.5, 0, -6.0))
+	# A fase pode não ter o resgate do Joaquim (ele só é resgatado no fim da
+	# jornada, na Fase 10): o fim da fase é o salto temporal (ou o certificado).
+	var tem_resgate := not _fase_carregada() or bool(_fase.atual().get("resgate", true))
+	var t_end := 0
+	if not tem_resgate:
+		ok = _check(state == State.SALTO or state == State.ENDING,
+			"todas as páginas: a fase sem o resgate do Joaquim vai para o salto (ou o certificado)") and ok
+	else:
+		ok = _check(state == State.NARRATION and _story_kind == "resgate", "todas as páginas: o Joaquim é achado amarrado (cena do resgate)") and ok
+		_close_story()
+		await _frames(5)
+		var last := sites[sites.size() - 1].global_position
+		ok = _check(_escort and joaquim != null and joaquim.global_position.distance_to(last) < 12.0 and state == State.PLAYING,
+			"solto, o Joaquim aparece na toca do Corvo e a escolta começa") and ok
+		# Segue o jogador.
+		_put_player(joaquim.global_position + Vector3(10, 0, 0))
+		t_end = Time.get_ticks_msec() + 15000
+		while Time.get_ticks_msec() < t_end:
+			await get_tree().physics_frame
+			if joaquim.global_position.distance_to(player.global_position) < 3.5:
+				break
+		ok = _check(joaquim.global_position.distance_to(player.global_position) < 3.5, "o Joaquim segue o jogador (%.1f m)" % joaquim.global_position.distance_to(player.global_position)) and ok
+		var roads_on := true
+		for v in perigos.vigias:
+			if v.has("road") and not bool(v["active"]):
+				roads_on = false
+		ok = _check(roads_on, "na escolta, os salteadores voltam a vigiar a estrada") and ok
+		# Chega ao Pouso de Jaguariaíva: o Joaquim avisa e vem o final.
+		var r := _escort_rancho()
+		var r_cum := world.trail_cum[world.nearest_trail_index(r.global_position)]
+		var s_cum := world.trail_cum[world.nearest_trail_index(world.site_access[sites.size() - 1])]
+		ok = _check(r_cum < s_cum, "o Pouso de Jaguariaíva fica ao sul da toca do Corvo (%.0f m antes, na estrada)" % (s_cum - r_cum)) and ok
+		_put_player(r.global_transform * Vector3(2.5, 0, -6.0))
 	# Onde a jornada vai depois desta fase: se a era seguinte tem conteúdo
 	# pronto, o salto acontece; se não tem, o caminho acaba aqui e a última
 	# tela é o certificado da fase.
@@ -5887,8 +6314,10 @@ func _test_final() -> bool:
 			c.queue_free()
 	_escort = false
 	_escort_done = false
-	joaquim.visible = false
-	_roda_final.set_active(false)
+	if joaquim != null and is_instance_valid(joaquim):
+		joaquim.visible = false
+	if _roda_final != null and is_instance_valid(_roda_final):
+		_roda_final.set_active(false)
 	for k in collected.size():
 		collected[k] = saved_col[k]
 		stage[k] = saved_stage[k]
@@ -6758,6 +7187,45 @@ func _run_shot() -> void:
 			cp.y = world.height_at(cp.x, cp.z)
 			player.global_position = cp
 			_look_from(cp, node.global_position + Vector3(0, look_h, 0))
+	if _args.has("furnas"):
+		# As peças da Fase 4 (as Furnas do Espelho):
+		# [--furnas=cascata|cascata_alta|plato|cristal|cantil] [--dist=m]
+		var what4 := str(_args["furnas"])
+		match what4:
+			"cascata", "cascata_alta":
+				if not _cascatas.is_empty():
+					var casc := _cascatas[0]["node"] as Cascata
+					if gravidade != null:
+						gravidade.forcar("leve" if what4 == "cascata_alta" else "pesada")
+					# Da trilha, de frente para a cascata (é de onde o jogador a vê).
+					var cp4 := world.site_access[int(_cascatas[0]["toca"])]
+					cp4.y = world.height_at(cp4.x, cp4.z) + float(_args.get("alto", "0"))
+					player.global_position = cp4
+					_look_from(cp4, casc.global_position + Vector3(0, 1.4, 0))
+			"plato":
+				if not _cascatas.is_empty():
+					var casc4 := _cascatas[0]["node"] as Cascata
+					if gravidade != null:
+						gravidade.forcar("leve")
+					# Do chão, de frente para o paredão: o platô e o cristal em cima.
+					var cp5 := casc4.global_position + casc4.global_basis.z * float(_args.get("dist", "7.0"))
+					cp5.y = world.height_at(cp5.x, cp5.z)
+					player.global_position = cp5
+					_look_from(cp5, casc4.global_position + Vector3(0, 2.6, 0))
+			"cristal":
+				var nc := get_node_or_null("Cristal00") as Node3D
+				if nc != null:
+					var cp6 := nc.global_position + Vector3(3.0, 0, 3.0)
+					cp6.y = world.height_at(cp6.x, cp6.z)
+					player.global_position = cp6
+					_look_from(cp6, nc.global_position + Vector3(0, 0.6, 0))
+			"cantil":
+				var cf := get_node_or_null("PistaFinal") as Node3D
+				if cf != null:
+					var cp7 := cf.global_position + Vector3(3.0, 0, 3.0)
+					cp7.y = world.height_at(cp7.x, cp7.z)
+					player.global_position = cp7
+					_look_from(cp7, cf.global_position + Vector3(0, 1.6, 0))
 	if _args.has("carta"):
 		_show_letter()
 		ui.story.visible = true

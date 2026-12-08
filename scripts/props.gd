@@ -166,6 +166,19 @@ static func make(id: String) -> Node3D:
 		"pedra_de_lava": return pedra_de_lava()
 		"raiz": return raiz()
 		"lenco_arvore": return lenco_arvore()
+		# Fase 4 (as Furnas do Espelho): o reflexo invertido, os cristais.
+		"cristal": return cristal()
+		"cristal_azul": return cristal_azul()
+		"espelho_quebrado": return espelho_quebrado()
+		"moldura_ouro": return moldura_ouro()
+		"bussola_cravada": return bussola_cravada()
+		"frasco_de_eco": return frasco_de_eco()
+		"cantil_pequeno": return cantil_pequeno()
+		"chave_torta": return chave_torta()
+		"ampulheta": return ampulheta()
+		"cantil_metal": return cantil_metal()
+		"marca_espelho": return marca_espelho()
+		"rastro_cristal": return rastro_cristal()
 	if id.begins_with("pedra_empilhada"):
 		return pedras_empilhadas(id.hash())
 	return caixote()
@@ -936,12 +949,262 @@ static func lenco_arvore() -> Node3D:
 	return _node(b)
 
 
+## ================================================================ Fase 4: as Furnas do Espelho
+## O reflexo invertido do mundo: violeta, lilás e cristal. As peças são as
+## que a dimensão devolve ao mundo — o espelho rachado, a moldura de ouro,
+## a bússola cravada, o frasco de eco e, no fim, o cantil de metal que flutua
+## no ar.
+
+## O cristal: um aglomerado de prismas afiados, o marco da era das Furnas.
+static func cristal() -> Node3D:
+	var b := MeshBuf.new()
+	var violeta := Color(0.478, 0.31, 0.659)
+	var claro := Color(0.718, 0.604, 0.839)
+	var musgo := Color(0.435, 0.561, 0.373)
+	# Três cristais: um alto no meio e dois menores, tortos para os lados.
+	var cistais := [
+		[Vector3(0.0, 0.0, 0.0), 1.1, 0.13, 0.0],
+		[Vector3(0.24, 0.0, 0.12), 0.7, 0.09, 0.45],
+		[Vector3(-0.19, 0.0, -0.15), 0.52, 0.075, -0.6],
+	]
+	for c in cistais:
+		var p: Vector3 = c[0]
+		var h: float = c[1]
+		var r: float = c[2]
+		var a: float = c[3]
+		var dir := Vector3(sin(a), cos(a), 0.0).normalized()
+		var gb := Basis(Vector3.BACK, -a)
+		# Cada cristal é um prisma: quatro segmentos que afinam até a ponta.
+		var segs := 4
+		for k in segs:
+			var f := float(k) / float(segs)
+			var hh := h / float(segs)
+			var rr := r * (1.0 - f * 0.82)
+			var centro := p + dir * (h * f + hh * 0.5)
+			box(b, centro, Vector3(rr, hh * 0.5, rr * 0.85), violeta if k < segs - 1 else claro, gb)
+	# O musgo no pé do aglomerado.
+	ell(b, Vector3(0.02, 0.015, -0.02), Vector3(0.3, 0.03, 0.26), musgo)
+	return _node(b)
+
+
+## A lasca de cristal azul, deitada no chão: pequena, mas acesa.
+static func cristal_azul() -> Node3D:
+	var b := MeshBuf.new()
+	var azul := Color(0.435, 0.659, 0.863)
+	# A lasca: dois prismas finos, um deles quebrado. As cores são claras,
+	# porque o brilho do material já dá o azul.
+	box(b, Vector3(0.0, 0.028, 0.0), Vector3(0.11, 0.026, 0.05), Color(0.8, 0.86, 0.95), Basis(Vector3.BACK, 0.12))
+	box(b, Vector3(0.13, 0.018, 0.01), Vector3(0.03, 0.018, 0.024), Color(0.95, 0.97, 1.0), Basis(Vector3.BACK, -0.5))
+	return _node(b, _brilho(azul, 3.5), false)
+
+
+## O espelho quebrado: um caco prateado rachado numa moldura de madeira caída.
+static func espelho_quebrado() -> Node3D:
+	var b := MeshBuf.new()
+	var madeira := Color(0.42, 0.3, 0.19)
+	var prata := Color(0.784, 0.784, 0.831)
+	var trincado := Color(0.22, 0.22, 0.26)
+	# A moldura de madeira, deitada no chão.
+	box(b, Vector3(0.0, 0.03, -0.28), Vector3(0.42, 0.03, 0.055), madeira)
+	box(b, Vector3(0.0, 0.03, 0.28), Vector3(0.42, 0.03, 0.055), madeira)
+	box(b, Vector3(-0.4, 0.03, 0.0), Vector3(0.055, 0.03, 0.28), madeira)
+	# A travessa de cima está partida: sobra um pedaço e um toco.
+	box(b, Vector3(0.26, 0.03, 0.0), Vector3(0.16, 0.03, 0.055), madeira)
+	box(b, Vector3(0.45, 0.03, 0.0), Vector3(0.04, 0.03, 0.05), madeira)
+	# O caco de espelho, deitado dentro da moldura.
+	box(b, Vector3(-0.05, 0.05, 0.02), Vector3(0.3, 0.012, 0.2), prata)
+	# As rachaduras: riscos finos no vidro.
+	box(b, Vector3(-0.05, 0.063, 0.02), Vector3(0.26, 0.002, 0.006), trincado, Basis(Vector3.UP, 0.6))
+	box(b, Vector3(0.0, 0.064, 0.02), Vector3(0.14, 0.002, 0.005), trincado, Basis(Vector3.UP, -0.9))
+	return _node(b)
+
+
+## A moldura de ouro: um quadro vazio, dourado, deitado no chão.
+static func moldura_ouro() -> Node3D:
+	var b := MeshBuf.new()
+	var ouro := Color(0.847, 0.659, 0.235)
+	var ouro_escuro := Color(0.62, 0.48, 0.17)
+	# As quatro barras do quadro, deitadas no chão.
+	box(b, Vector3(0.0, 0.02, -0.3), Vector3(0.36, 0.02, 0.04), ouro)
+	box(b, Vector3(0.0, 0.02, 0.3), Vector3(0.36, 0.02, 0.04), ouro)
+	box(b, Vector3(-0.34, 0.02, 0.0), Vector3(0.04, 0.02, 0.3), ouro)
+	box(b, Vector3(0.34, 0.02, 0.0), Vector3(0.04, 0.02, 0.3), ouro)
+	# As quinas, mais escuras e gastas.
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			box(b, Vector3(sx * 0.34, 0.025, sz * 0.3), Vector3(0.05, 0.025, 0.05), ouro_escuro)
+	return _node(b)
+
+
+## A bússola cravada: latão no chão, presa por uma estaca, com a agulha torta.
+static func bussola_cravada() -> Node3D:
+	var b := MeshBuf.new()
+	var latao := Color(0.847, 0.659, 0.235)
+	var latao_escuro := Color(0.6, 0.46, 0.16)
+	var vidro := Color(0.85, 0.86, 0.9)
+	var ferro := Color(0.25, 0.24, 0.23)
+	# A caixa da bússola, deitada.
+	ell(b, Vector3(0, 0.035, 0), Vector3(0.09, 0.035, 0.09), latao)
+	tube(b, _arc(Vector3(0, 0.05, 0), 0.085, 0.0, TAU, 14), 0.008, latao_escuro, 5)
+	# O mostrador e a agulha torta.
+	ell(b, Vector3(0, 0.062, 0), Vector3(0.072, 0.006, 0.072), vidro)
+	box(b, Vector3(0.012, 0.07, -0.01), Vector3(0.05, 0.003, 0.005), Color(0.8, 0.3, 0.25), Basis(Vector3.UP, 0.4))
+	# A estaca que cravou a bússola no chão, atravessando o mostrador.
+	tube(b, PackedVector3Array([Vector3(-0.16, 0.0, -0.1), Vector3(0.0, 0.09, 0.0),
+		Vector3(0.15, 0.05, 0.12)]), 0.018, ferro, 5)
+	return _node(b)
+
+
+## O frasco de eco: um vidro fino com um líquido luminoso lilás dentro.
+static func frasco_de_eco() -> Node3D:
+	var b := MeshBuf.new()
+	var vidro := Color(0.86, 0.87, 0.92)
+	# O corpo do frasco: um cilindro baixo de vidro fino.
+	tube(b, PackedVector3Array([Vector3(0, 0.0, 0), Vector3(0, 0.1, 0), Vector3(0, 0.19, 0)]), 0.075, vidro, 12)
+	# O gargalo e a rolha de cortiça.
+	tube(b, PackedVector3Array([Vector3(0, 0.19, 0), Vector3(0, 0.23, 0)]), 0.035, vidro, 10)
+	ell(b, Vector3(0, 0.24, 0), Vector3(0.038, 0.02, 0.038), Color(0.72, 0.58, 0.36))
+	# O líquido luminoso vai num pedaço à parte, com brilho.
+	var n := _node(b)
+	var g := MeshBuf.new()
+	ell(g, Vector3(0, 0.07, 0), Vector3(0.062, 0.065, 0.062), Color.WHITE)
+	var gm := MeshInstance3D.new()
+	gm.name = "Liquido"
+	gm.mesh = g.to_mesh(_brilho(Color(0.718, 0.604, 0.839), 3.0))
+	gm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(gm)
+	return n
+
+
+## O cantil amassado: um pedaço pequeno de chapa de metal, encurvado.
+static func cantil_pequeno() -> Node3D:
+	var b := MeshBuf.new()
+	var prata := Color(0.784, 0.784, 0.831)
+	var escurecido := Color(0.5, 0.5, 0.55)
+	# A chapa amassada: três pedaços dobrados, como um papel de ferro.
+	box(b, Vector3(0, 0.02, 0), Vector3(0.14, 0.008, 0.11), prata, Basis(Vector3.BACK, 0.15))
+	box(b, Vector3(0.05, 0.05, 0.09), Vector3(0.09, 0.007, 0.08), prata, Basis(Vector3.BACK, -0.5))
+	box(b, Vector3(-0.08, 0.05, -0.07), Vector3(0.08, 0.007, 0.07), escurecido, Basis(Vector3.BACK, 0.7))
+	# A dobra marcada, mais escura.
+	box(b, Vector3(0.0, 0.035, 0.02), Vector3(0.012, 0.03, 0.1), escurecido, Basis(Vector3.BACK, 0.2))
+	return _node(b)
+
+
+## A chave torta: metal escurecido, com um dente quebrado.
+static func chave_torta() -> Node3D:
+	var b := MeshBuf.new()
+	var metal := Color(0.3, 0.3, 0.33)
+	var metal_claro := Color(0.45, 0.45, 0.48)
+	# O corpo da chave, torto.
+	tube(b, PackedVector3Array([Vector3(-0.12, 0.02, 0), Vector3(0.0, 0.02, 0),
+		Vector3(0.1, 0.045, 0.03)]), 0.014, metal, 6)
+	# A cabeça da chave.
+	tube(b, _arc(Vector3(-0.18, 0.02, 0), 0.05, 0.0, TAU, 12), 0.012, metal_claro, 5)
+	# Os dentes: um inteiro e outro quebrado.
+	box(b, Vector3(0.13, 0.045, 0.03), Vector3(0.012, 0.022, 0.008), metal_claro)
+	box(b, Vector3(0.19, 0.05, 0.045), Vector3(0.008, 0.01, 0.006), metal_claro)
+	return _node(b)
+
+
+## A ampulheta: vidro com armação de madeira e areia lilás.
+static func ampulheta() -> Node3D:
+	var b := MeshBuf.new()
+	var madeira := Color(0.45, 0.32, 0.2)
+	var vidro := Color(0.87, 0.88, 0.93)
+	var areia := Color(0.718, 0.604, 0.839)
+	# As duas tampas de madeira e os três pés que as ligam.
+	for y in [0.02, 0.28]:
+		box(b, Vector3(0, float(y), 0), Vector3(0.11, 0.02, 0.11), madeira)
+	for k in 3:
+		var a := TAU * float(k) / 3.0
+		box(b, Vector3(cos(a) * 0.085, 0.15, sin(a) * 0.085), Vector3(0.012, 0.13, 0.012), madeira)
+	# O vidro: as duas bulas em ampulheta.
+	ell(b, Vector3(0, 0.2, 0), Vector3(0.075, 0.085, 0.075), vidro)
+	ell(b, Vector3(0, 0.1, 0), Vector3(0.075, 0.085, 0.075), vidro)
+	# A areia lilás no fundo e a que desce pelo gargalo.
+	ell(b, Vector3(0, 0.055, 0), Vector3(0.06, 0.035, 0.06), areia)
+	tube(b, PackedVector3Array([Vector3(0, 0.15, 0), Vector3(0, 0.1, 0)]), 0.008, areia, 5)
+	return _node(b)
+
+
+## O cantil de metal: a pista final da fase. Ele flutua no ar, a 1,6 m do
+## chão, levemente curvado, com a marca a ferro e um bilhete amarrado numa
+## ponta. A geometria começa em y = 1,5 (não no chão).
+static func cantil_metal() -> Node3D:
+	var b := MeshBuf.new()
+	var prata := Color(0.784, 0.784, 0.831)
+	var escurecido := Color(0.55, 0.55, 0.6)
+	var ferro := Color(0.25, 0.22, 0.22)
+	var papel := Color(0.93, 0.9, 0.78)
+	# A chapa: sete trechos em arco leve, boiando no ar.
+	for k in 7:
+		var f := float(k) / 6.0
+		var x := -1.02 + f * 2.04
+		var y := 1.5 + sin(f * PI) * 0.06
+		var ang := cos(f * PI) * 0.08
+		box(b, Vector3(x, y, 0), Vector3(0.18, 0.012, 0.09),
+			prata if k % 2 == 0 else escurecido, Basis(Vector3.BACK, ang))
+	# A marca a ferro, batida no meio da chapa.
+	box(b, Vector3(0.1, 1.578, 0.0), Vector3(0.16, 0.006, 0.05), ferro, Basis(Vector3.BACK, 0.05))
+	# O bilhete amarrado numa ponta: um quadradinho de papel creme.
+	box(b, Vector3(-1.28, 1.42, 0.03), Vector3(0.09, 0.12, 0.004), papel, Basis(Vector3.RIGHT, 0.35))
+	tube(b, PackedVector3Array([Vector3(-1.05, 1.5, 0.0), Vector3(-1.22, 1.46, 0.03)]),
+		0.008, Color(0.6, 0.55, 0.45), 4)
+	return _node(b)
+
+
+## A marca da entrada da picada: a estaca com o espelho oval amarrado no topo.
+static func marca_espelho() -> Node3D:
+	var b := MeshBuf.new()
+	var madeira := Color(0.4, 0.3, 0.19)
+	var prata := Color(0.784, 0.784, 0.831)
+	var corda := Color(0.8, 0.74, 0.55)
+	var incl := Basis(Vector3.BACK, 0.12)
+	# A estaca fininha, inclinada.
+	box(b, Vector3(0.03, 0.55, 0), Vector3(0.035, 0.55, 0.035), madeira, incl)
+	# O espelho oval amarrado no topo.
+	ell(b, Vector3(0.08, 1.02, 0.0), Vector3(0.1, 0.13, 0.012), prata, incl * Basis(Vector3.UP, 0.4))
+	# A corda que o prende.
+	tube(b, _arc(Vector3(0.07, 0.9, 0), 0.05, 0.0, TAU, 10), 0.008, corda, 4)
+	return _node(b)
+
+
+## O rastro de cristal: três lascas violeta cravadas no chão, em linha.
+static func rastro_cristal() -> Node3D:
+	var b := MeshBuf.new()
+	var violeta := Color(0.478, 0.31, 0.659)
+	# As lascas, uma atrás da outra, cada uma com seu desvio.
+	for k in 3:
+		var x := -0.4 + float(k) * 0.4
+		var a := 0.2 + float(k) * 0.25
+		var dir := Vector3(sin(a), cos(a), 0.0).normalized()
+		var gb := Basis(Vector3.BACK, -a)
+		var p := Vector3(x, 0.02, float(k % 2) * 0.06 - 0.03)
+		box(b, p + dir * 0.1, Vector3(0.035, 0.1, 0.03), violeta, gb)
+		box(b, p + dir * 0.21, Vector3(0.02, 0.045, 0.018), violeta.lightened(0.15), gb)
+	return _node(b)
+
+
+## Uma cópia do material de brilho, na cor pedida (o brilho é dourado por padrão).
+static func _brilho(cor: Color, forca: float = 3.0) -> StandardMaterial3D:
+	var m := glow_mat().duplicate() as StandardMaterial3D
+	m.albedo_color = cor
+	m.emission = cor
+	m.emission_energy_multiplier = forca
+	# A cor do vértice continua valendo, para as duas metades da peça ficarem
+	# diferentes (a clara e a escura).
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	return m
+
+
 ## A marca da entrada da picada, como a era a chama: a estaca com fita
 ## vermelha (a marca dos tropeiros) ou a pedra com a mão aberta (a marca do
 ## Peabiru). O nome vem de `data/fases.json` ("pistas" da fase).
 static func entrada(id: String) -> Node3D:
 	match id:
 		"marca_mao": return marca_mao()
+		"marca_espelho": return marca_espelho()
 		"fita": return fita()
 	return fita()
 
@@ -951,6 +1214,7 @@ static func entrada(id: String) -> Node3D:
 static func rastro(id: String, seed_value: int) -> Node3D:
 	match id:
 		"pedra_caminho": return pedra_caminho(seed_value)
+		"rastro_cristal": return rastro_cristal()
 		"marca_facao": return marca_facao(seed_value)
 	return marca_facao(seed_value)
 

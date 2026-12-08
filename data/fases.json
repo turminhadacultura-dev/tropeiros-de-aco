@@ -236,11 +236,27 @@
   "titulo": "Furnas do Espelho",
   "epoca": "Dimensão alternativa (reflexo invertido)",
   "ano": 1884,
+  "frase_salto": "O ar trocou de peso e o tempo virou do avesso... agora a água sobe e a pedra flutua. Vem, Joaquim!",
   "desafio": "Orientação com gravidade mudando",
   "proxima": 5,
-  "pronta": false,
+  "pronta": true,
+  "resgate": false,
+  "pistas": {
+   "entrada": "marca_espelho",
+   "entrada_nome": "um espelho pequeno amarrado numa estaca",
+   "entrada_curta": "o espelho na estaca",
+   "entrada_chave": "espelho",
+   "rastro": "rastro_cristal",
+   "rastro_nome": "as lascas de cristal cravadas no chão",
+   "rastro_curto": "as lascas de cristal"
+  },
+  "desafio_era": {
+   "tipo": "cascata",
+   "tocas": [1, 4, 6, 9]
+  },
   "chefao": "O Reflexo de Aço (cópia sombria de Chico)",
   "pista": "Cantil de metal amassado flutuando",
+  "pista_final": "cantil_metal",
   "fenda": false,
   "semente": 1884,
   "paleta": {
@@ -276,7 +292,12 @@
   },
   "props": [
    "cristais"
-  ]
+  ],
+  "gravidade": {
+   "periodo": 45,
+   "leve": 0.35,
+   "pesada": 1.5
+  }
  },
  {
   "id": 5,

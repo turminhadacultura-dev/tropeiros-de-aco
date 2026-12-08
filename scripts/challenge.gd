@@ -35,6 +35,12 @@ const NAMES := {
 	"raiz": "Raiz", "vestigio": "Vestígio",
 	"ruina_muro": "Muro de pedra", "ruina_circulo": "Círculo de pedras",
 	"ruina_laje": "Laje caída", "ruina_altar": "Altar de pedra",
+	# Fase 4 (as Furnas do Espelho): os cristais e as peças do reflexo.
+	"cristal": "Cristal", "cristal_azul": "Cristal azul",
+	"espelho_quebrado": "Espelho quebrado", "moldura_ouro": "Moldura de ouro",
+	"bussola_cravada": "Bússola cravada", "frasco_de_eco": "Frasco de eco",
+	"cantil_pequeno": "Cantil amassado", "chave_torta": "Chave torta",
+	"ampulheta": "Ampulheta", "cantil_metal": "Cantil de metal",
 }
 
 ## Dicas de onde olhar, mostradas na lista enquanto o alvo não foi achado.

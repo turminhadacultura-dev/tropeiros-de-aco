@@ -950,6 +950,130 @@ Fase 3 → **Guardião de Pedra** (`data/chefoes.json`, chaves `"1"`, `"2"`, `"3
 - **Fim dos worktrees** (decisão do usuário, 08/12/2026): todo o trabalho fica na pasta do
       OneDrive. O `C:\dev` (worktrees `etapa17` e `etapa18`) é apagado depois desta junção.
 
+## Etapa 19 (08/12/2026 — a Fase 4: Furnas do Espelho, sem o chefão)
+**Decisões do usuário** (08/12/2026): a mecânica da era é a **gravidade que oscila** (o ar fica
+**leve** e depois **pesado**, num ciclo de 45 s: leve → o pulo vai ~2 m e a cascata chega no alto;
+pesado → o pulo é curtinho e a cascata baixa); o **desafio da era é a cachoeira que sobe** (a
+água da parede forma o degrau do platô justamente quando o ar está leve); o **chefão da fase
+(O Reflexo de Aço) fica para a Etapa 19b**.
+- [x] **`data/fases.json`**: a Fase 4 ficou **pronta** (o salto 3 → 4 passou a existir), com a
+      frase do salto, o **vocabulário da pista da era** (a entrada é o espelho amarrado na estaca,
+      o rastro são as lascas de cristal cravadas no chão), o bloco **`gravidade`** (período 45 s,
+      leve 0,35, pesada 1,5), o `desafio_era` (tipo **"cascata"**, tocas 1, 4, 6 e 9), a
+      `pista_final` (**o cantil de metal amassado flutuando**) e `"resgate": false` (a fase não
+      tem o resgate do Joaquim: ele só é resgatado no fim da jornada, na Fase 10).
+- [x] **`scripts/gravidade.gd` (novo, `class_name Gravidade`)**: o ciclo em 4 fatias (leve,
+      descendo, pesada, subindo); põe o peso do ar no corpo do jogador (`Player.gravity_mult`),
+      mexe na altura da água das cascatas e avisa quando o ar vira (sinal `mudou`).
+      `forcar("leve"|"pesada")` para o autoteste e as capturas.
+- [x] **`scripts/cascata.gd` (novo, `class_name Cascata`)**: a parede de água que sobe e desce
+      (0,35 → 1,8 m, com a espuma em cima), o **paredão de pedra** (três blocos empilhados, para
+      não ser uma laje lisa) e o **platô** a 2,9 m com o cristal do eco. A coluna tem colisão (o
+      topo dela é o degrau) e o platô também.
+- [x] **`scripts/player.gd`**: `gravity_mult` (o peso do ar no corpo).
+- [x] **`scripts/main.gd`**: `_build_gravidade()`; o ramo "cascata" do `_build_era_desafio()`
+      (a cascata fica a 4,5 m da trilha, de frente para quem chega); `_cascata_da_toca()`; o foco
+      **"cascata"** ([E] "Ouvir o eco do cristal" — **só de cima do platô**); `_pegar_eco()`; a
+      linha do painel de objetivo; o indicador do ar no HUD; os **cristais espalhados na mata**
+      (`_build_cristais()`, prop "cristais", 22 deles); o fim da fase **sem resgate** (vira salto).
+- [x] **`scripts/props.gd`**: 12 peças novas (o cristal e o cristal azul, o espelho quebrado, a
+      moldura de ouro, a bússola cravada, o frasco de eco, o cantil amassado, a chave torta, a
+      ampulheta, o **cantil de metal flutuando**, a marca do espelho e o rastro de cristal) e os
+      nomes delas no `challenge.gd`.
+- [x] **`scripts/audio.gd`**: o sino de cristal do ar leve e o baque fundo do ar pesado.
+- [x] **`scripts/game_ui.gd`**: o indicador do ar no canto (com os segundos que faltam para virar).
+- [x] **`data/historia_fase4.json` (novo)**: os 10 acampamentos das Furnas (narrativa, desafio,
+      emblema, página educativa e diário), os 12 rumores, o bordo e o certificado.
+- [x] **Autoteste**: `_test_furnas` (também `--so=furnas --fase=4`), **28 checagens**: o arquivo
+      da fase (pronta, bloco da gravidade, pista da era, desafio, pista final, sem resgate), o
+      ciclo (leve 0,35 / pesada 1,5 no corpo do jogador), o **pulo** (2,02 m com o ar leve e
+      0,51 m com o ar pesado), as 4 cascatas (sobem e descem com o ciclo), o platô alto demais
+      para um pulo só, o eco (não ressoa de baixo, ressoa de cima, o [E] pega) e o fim do
+      desafio da era, os 22 cristais na mata e o cantil de metal flutuando (1,3 m).
+- [x] **Autoteste (notebook, 08/12/2026)**: rodado **numa cópia isolada da etapa** (um worktree
+      com o código da Etapa 19 e o cache `.godot` copiado), para o número não depender de outra
+      sessão mexendo na pasta ao mesmo tempo. Fase 1 (autoteste completo) — **1 FALHA: a da onça**
+      (o baseline do notebook; o número oficial é o da RTX 3060, **que não está de guarda desde
+      04:46** — o desktop precisa abrir o `TESTES-3060.bat`). Fase 4 (`--fase=4 --so=furnas`):
+      **28 OK, TUDO OK**. Fase 4 (autoteste completo, no mundo das Furnas): **6 falhas, todas de
+      ritmo** (vigia 2, salteador 1, onça 2, desmaio 1 — a mesma família do baseline da 3060;
+      nenhuma falha de conteúdo).
+- **Atenção (08/12/2026)**: outra sessão (a **trilha sonora**, "Etapa 19c") estava mexendo na
+  **mesma pasta** durante o fechamento. O trabalho dela ficou **fora** do índice desta etapa:
+  o `scripts/main.gd` foi pôdo no índice **sem** o código da música (só a Etapa 19), e
+  `scripts/perigos.gd`, `scripts/musica.gd` e a pasta `audio/` **não** foram commitados — são
+  da outra etapa, que o dono fecha no seu tempo.
+- [x] **Bench (notebook, RTX 3050, na cópia isolada, com a máquina livre)**: Fase 1
+      **148,8 FPS médio / 78,7 no 1% pior**; Fase 4 **101,0 médio / 44,8 no 1% pior** (a Fase 4
+      pesa mais: os 22 cristais e a paleta violeta, mas roda folgada). Repetir na RTX 3060
+      antes de comparar com o baseline do desktop.
+- [x] **Capturas**: `--furnas=cascata|cascata_alta|plato|cristal|cantil` (com `--dist`, `--alto`).
+      Conferidas: a cascata com a água baixa e com a água em cima (o foam e o degrau), o platô
+      com o cristal do eco, os cristais na mata e o cantil flutuando.
+- **A convenção dos acampamentos**: o gerador de mundo põe o **3º acampamento perto do rio**
+  (`gen_sites`: o esconderijo 3 fica rio acima, com a água por perto) — e é onde as fases 1 e 3
+  põem o **desafio dos bichos** (`find_animals`). A história da Fase 4 segue a mesma convenção
+  (bichos no 3º, marcos no 5º). O teste do autoteste agora acha a toca pelo **tipo** do
+  desafio, e conta as pegadas **como a fase pede** (`required_count`).
+- **Dois testes do autoteste foram generalizados** (a Fase 4 tem a história dos acampamentos
+  em outra ordem): o teste dos **5 pegadas na trilha** e o da **água perto do acampamento dos
+  bichos** agora acham a toca pelo **tipo** do desafio (`find_tracks`, `find_animals`), em vez de
+  fixar os acampamentos 2 e 3. E o `_test_final` ficou com dois caminhos: fase **com** resgate
+  (a escolta do Joaquim, como nas fases 1 a 3) e fase **sem** resgate (a Fase 4: o fim da fase
+  é o salto ou o certificado).
+- **Cuidado**: a colisão da cascata **não é a coluna inteira**, e sim uma laje fina de 0,25 m na
+  superfície da água (o degrau). Se fosse a coluna sólida, a água que sobe empurraria quem
+  estivesse de pé ao lado dela.
+- **Cuidado**: o `--furnas=plato` enquadra de frente (o `+Z` local do nó); usar `--furnas=plato`,
+  sem acento.
+- **Cuidado**: `_check_ending` agora pergunta à fase se ela tem resgate (`"resgate": false` →
+  salto) — as fases 1 a 3 não mudam (têm chefão).
+- **Correções depois da revisão do GDScript** (o revisor rodou na Etapa 19; o que
+  era bug foi corrigido, o resto ficou anotado aqui):
+  - **O eco do cristal ressoava de mais lugares**: a checagem comparava a **câmera**
+    (1,6 m acima dos pés) com o topo do platô, então dava para pegar o eco **de pé no
+    alto da coluna de água** (1,8 m), sem subir no platô — o desafio era contornável.
+    Agora `eco_ao_alcance()` recebe a posição dos **pés** e exige o platô
+    (`pes.y >= topo_y - 0,2`). O autoteste ganhou a checagem *"no alto da coluna de
+    água o eco ainda não ressoa"*.
+  - **A colisão do paredão** era uma laje lisa de 4,4 × 4,6 m, e o desenho são três
+    blocos com degrau: dava para andar 0,2 m dentro da pedra e o jogador batia numa
+    parede invisível nas laterais de cima. Agora há **um shape por bloco**, com a mesma
+    geometria do desenho.
+  - **O degrau da água é um `AnimatableBody3D`** (`sync_to_physics`): quem estiver em
+    cima é levado junto com a água, em vez de a laje empurrar o jogador para os lados.
+  - **O `ending_seen` não trava mais o fim da fase**: ele marca o fim da *jornada* (o
+    certificado), não o fim desta fase. Quem terminasse a Fase 4 sem chefão (fim no
+    certificado) não conseguiria terminá-la de novo — e a Etapa 19b encontraria o
+    salvamento envenenado.
+  - **O salvamento não vaza mais o desafio da era**: `vestigios`, `cruzamentos`,
+    `relogio` e `cascatas` são zerados no salto (antes os ecos da Fase 4 já valeriam
+    como cumpridos na Fase 5).
+  - **O rótulo do ar no canto** só é reescrito quando muda (o texto muda uma vez por
+    segundo, e cada escrita recriava a cor do tema do rótulo), e a água só recompõe a
+    malha quando o nível muda de verdade (o nível fica parado em 80% do ciclo).
+  - **O ciclo do ar só anda no jogo**: no diário, na narração e na pausa o ar não
+    muda (o degrau não some enquanto o jogador lê uma página).
+  - A `_pegar_eco()` (e a `_pegar_vestigio()`) conferem se o jogo continua em jogo
+    depois da pausa de 0,6 s, antes de completar a toca.
+  - **Ficou para depois** (não é bug): o `_test_furnas` é grande demais (vira quatro
+    funções na próxima etapa); as fatias do ciclo são strings soltas (viram `enum`);
+    as duas listas de cascatas (`main._cascatas` e `gravidade.cascatas`) guardam a mesma
+    coisa; e a entrada `cantil_metal` no `challenge.gd` não é usada como alvo de
+    desafio (só como pista final).
+- **Para a Etapa 19b**: o chefão da Fase 4 (O Reflexo de Aço) — a entrada `chefoes.json` ("4"),
+  a arena e a luta. **Sem chefão, a fase 4 termina no certificado** (a Fase 5 ainda não está
+  pronta); com o chefão, o fim da fase vira o salto, como nas fases 1 a 3.
+- **Decisões para o usuário revisar**: os textos do `historia_fase4.json` (10 acampamentos,
+  emblemas e páginas educativas — **rascunho**, com pontos `[Revisar: ...]` dentro dos
+  textos); a frase do salto da Fase 4; o equilíbrio (ciclo de 45 s, 0,35 e 1,5, platô a
+  2,9 m); e se a página educativa da fase 4 repete a lição das fases 1 e 3 (rastro, céu,
+  sons e marcas).
+- **O certificado "Tropeiro do Espelho"** (o `final_completion` da fase 4) é o que o jogador
+  vê se terminar a fase 4 **sem** chefão — como o "Tropeiro do Peabiru" foi o da fase 3
+  enquanto ela não tinha chefão. **Com o chefão da Etapa 19b, ele deixa de aparecer** (assim
+  como o do Peabiru).
+
 ## Conferência da pasta depois da junção (08/12/2026 — notebook)
 **O que estava errado**: o `main` da pasta do OneDrive tinha ficado na **Etapa 17b** (`fafce99`):
 a junção com os chefões existia só no ramo `etapa18` (commit `a02a15a`), que ninguém tinha
