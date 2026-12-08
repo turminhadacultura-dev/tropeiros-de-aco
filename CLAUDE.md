@@ -703,6 +703,80 @@ falhava em **1 teste**: *"a história da Fase 3 traz os 10 acampamentos dela"* �
   tem a fenda "Trilha das Pedras", atrás da imbuia oca), o **chefão** (Guardião de Pedra do
   Peabiru) e a **Fase 4** (Furnas do Espelho), que ainda não está pronta.
 
+## Etapa 17b (08/12/2026 — a fenda oculta e a Dimensão dos Puzzles: o Equilíbrio da Bruaca)
+**De onde veio**: o usuário deixou na área de trabalho a pasta `Desktop\tropeiros-etapa17`, que
+é a **base da Etapa 16b mais o mecanismo da fenda** (fenda.gd, dimensao.gd, enigma_bruaca.gd,
+fendas.json e a fiação no main.gd). Como essa base **não tem a Etapa 17** (Fase 3, Peabiru), o
+mecanismo foi **portado** para a pasta atual em vez de a pasta ser trocada: entraram os 3
+scripts novos e os 3 pontos de fação no `main.gd` (sem apagar nada da Etapa 17).
+- [x] **`scripts/fenda.gd` (novo, `class_name Fenda`)**: o rasgo no tempo. Fica escondida em
+      **1 de 3 lugares** possíveis (sorteado pela semente da fase, então é sempre o mesmo
+      entre partidas), e **só se vê de perto**: o tique-taque abafado (`som_tique_taque`, um
+      relógio que não está ali), as faíscas azuladas e os vaga-lumes voando de ré. O shader do
+      rasgo é um `QuadMesh` que vira para quem olha (só no eixo Y), com borda dourada e miolo
+      azul. `lugares()` escolhe os 3 esconderijos (longe da trilha, longe das tocas e dos
+      pousos, em terra seca e plana) e abre uma clareirinha em cada um (`world._stamp_clearing`).
+      `esconderijo(tipo)` monta a peça: se houver `.glb` em `art/modelos/objetos/`, vale; senão
+      o código (`_fogueira_apagada`, `_carroca_quebrada`, `_cocho_de_sal`).
+- [x] **`scripts/dimensao.gd` (novo, `class_name Dimensao`)**: a Dimensão dos Puzzles — o
+      espaço suspenso entre eras (bem no alto, em `ONDE = (0, 6000, 0)`, com a câmera e o céu
+      dela): engrenagens de latão flutuando, neblina dourada, fragmentos de mapas antigos e
+      poeira no ar. O **tempo da fase fica parado** lá dentro; a volta é no mesmo lugar e na
+      mesma hora.
+- [x] **`scripts/enigma_bruaca.gd` (novo, `class_name EnigmaBruaca`)**: o enigma da Fase 1, o
+      **Equilíbrio da Bruaca**. A cangalha num cavalete, uma bruaca de couro de cada lado, as
+      7 cargas no couro (sal, charque, ferramentas, panela, rapadura). O peso **não aparece**:
+      a cangalha pende para o lado mais pesado (5,5 cm por arroba de diferença) e é olhando
+      para ela que o jogador acerta. Toque numa carga para pegar, toque numa bruaca para pôr.
+      Resolvido = carga igual dos dois lados.
+- [x] **`data/fendas.json` (novo)**: a fenda de cada fase (3 esconderijos, enigma, título,
+      dica e cartão de curiosidade). **Só a Fase 1 tem "pronto": true** — a fenda de uma fase
+      só existe se o enigma dela estiver pronto (`Fenda.existe`).
+- [x] **`main.gd`**: o estado `FENDA` (o tempo da fase para), o `_build_fenda()` (as peças e
+      o rasgo), o `[E]` "Atravessar a fenda", o clarão dourado (`_clarao`), o
+      `_congelar_mundo()` (os bichos, os perigos, as tropas e o trem param), a entrada do
+      `State.FENDA` no `_input` (o clique vai para o enigma; o **Esc** volta), o **cartão de
+      curiosidade** no Bordo do diário e a **dica extra** nas Pistas, o `_fenda_resolvida` /
+      `_fendas_resolvidas` (a flag `fenda_<fase>` fica salva com o resto).
+- [x] **Autoteste**: `_test_fenda` (também `--so=fenda`) — 21 checagens: os 3 esconderijos em
+      terra seca e longe das tocas, a fenda em 1 deles só, a regra da bruaca (tudo de um lado
+      não resolve; a divisão igual resolve), o `[E]`, a câmera da Dimensão, o tempo parado, a
+      volta no mesmo lugar e na mesma hora, o cartão no Bordo, a dica nas Pistas e o salvamento.
+      **Teste isolado: 23 OK, 0 falhas.** Autoteste completo: **152 OK, 1 falha** — a mesma da
+      onça que já era o baseline (nenhuma regressão; antes eram 131 OK / 1 falha).
+      **A Fase 3: 130 OK, 0 falhas** — o teste da fenda avisa que a fase ainda não tem enigma
+      pronto, e nada acontece (a fenda da Fase 3 é a "Trilha das Pedras", da Etapa 17c).
+- [x] **Capturas conferidas**: `--fenda` (o rasgo à beira do cocho de sal, na mata), `--esconderijo=0`
+      (a fogueira apagada) e `--bruaca=meio` (a Dimensão: o cavalete, a cangalha pendida, as
+      duas bruacas e as cargas no couro, com o título e a instrução em cima).
+- [x] **Bench**: notebook RTX 3050, 1600×900 — **129,3 médio / 70,0 no 1% pior** (a Fase 1
+      estava em 127,6 / 56,0 na Etapa 17): dentro do barulho da máquina, **sem perda**.
+- **Cuidado**: a fenda só existe na fase se `Fenda.existe()` — ou seja, **dados com "pronto":
+      true E o enigma implementado** (`Dimensao.tem_enigma`). Hoje só a Fase 1 tem.
+- **Cuidado**: o `State.FENDA` congela o mundo (`_congelar_mundo`) e o `_process` sai
+  cedo — mas a **câmera do jogador** volta a ser a atual (`player.camera.make_current()`).
+- **Cuidado**: o `main.gd` da pasta da área de trabalho era da **Etapa 16b** (sem a Etapa 17):
+      ele **não** substitui o `main.gd` atual. Só os 3 scripts e o `fendas.json` vieram de lá;
+      a fiação foi reescrita para a base atual (`_era_cumprida` no lugar de `_travessia_feita`,
+      `_entradas` no lugar de `_fitas`).
+- **Cuidado (bug corrigido no port)**: a fenda resolvida **tem de ser conferida depois das
+      flags**, e não na hora de montar o mundo: `_build_fenda()` roda **antes** de
+      `_load_progress()`, então a checagem foi posta lá dentro (o rasgo é fechado ao
+      recarregar). Sem isso, o jogador voltava ao jogo e a fenda estava aberta de novo.
+- **Cuidado (bug corrigido no port)**: o `Esc` durante a animação da solução saía da Dimensão
+      **sem fechar a fenda** (a flag já estava posta, mas o rasgo ficava). Agora `_sair_fenda`
+      fecha a fenda se ela já foi resolvida, mesmo saindo sem resolver.
+- **Cuidado (bug corrigido no port)**: apertar `[E]` duas vezes durante o clarão abria
+      **duas Dimensões**. A trava `_fenda_movendo` cobre a entrada e a saída.
+- **Cuidado (bug pré-existente corrigido)**: o caso `"relogio"` do `_interact()` **não tinha
+      `return`** — o `[E]` do relógio de bolso caía no código do acampamento logo abaixo.
+- **Cuidado**: os enigmas das outras 4 fases ainda não existem — a `fendas.json` já traz os
+      dados ("trilha_pedras", "pedras_correnteza", "sombras_pedra", "relogio_congelado"), com
+      `"pronto": false`, e `Dimensao.tem_enigma` só conhece a "bruaca".
+- **Para a próxima etapa (17c)**: o **chefão** (Guardião de Pedra do Peabiru), a **Fase 4**
+      (Furnas do Espelho), que ainda não está pronta, e os **4 enigmas que faltam** (a fenda da
+      Fase 3 é a "Trilha das Pedras", atrás da imbuia oca).
+
 ## Problema "a tela pisca e trava ao virar o mouse" (notebook, 04/12/2026)
 - Não reproduzido: bench normal 59/44 FPS; `--bench --giro` (gira a câmera como o mouse) 54/38, pior
   quadro 30 ms, sem travadas; nenhum reset do driver no log do sistema.
