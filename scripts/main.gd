@@ -83,7 +83,9 @@ var _fanfare: AudioStreamWAV
 var _voice := true
 var _tts_voice := ""
 var _sparkle_hint_shown := false
-var _fitas: Array[Node3D] = []
+## As marcas da entrada de cada picada (a fita vermelha dos tropeiros ou a
+## pedra da mão do Peabiru) e as falsas que o bando espalha para enganar.
+var _entradas: Array[Node3D] = []
 var montaria: Montaria
 var _npc_sounds := {}
 var _reward_index := -1
@@ -123,6 +125,12 @@ var _relogio_pegado := false
 var _travessia_tween: Tween
 ## De qual cruzamento o foco está olhando.
 var _focus_cruz := -1
+## Os vestigios dos antigos (o desafio da era da Fase 3): as pedras lavradas
+## que o bando do Corvo deixou marcadas com um pedaco do lenco rasgado.
+## Cada um: {"toca", "node", "feito"}.
+var _vestigios: Array[Dictionary] = []
+## O vestigio que esta em foco.
+var _focus_vestigio: Dictionary = {}
 ## O texto do próximo trem, guardado por quadro (o HUD e o aviso do
 ## cruzamento precisam dele; não vale refazer a conta duas vezes por quadro).
 var _proximo_trem_cache := ""
@@ -441,7 +449,7 @@ func _generate() -> void:
 func _gerar_mundo(fase_id: int) -> bool:
 	var t0 := Time.get_ticks_msec()
 	_load_obras()
-	_load_story()
+	_load_story(fase_id)
 	# A fase: `data/fases.json` é a fonte da verdade do mundo, da paleta e do clima.
 	_fase = Fase.new(fase_id)
 	# A tela de carregamento diz que era está nascendo.
@@ -494,8 +502,13 @@ func _gerar_mundo(fase_id: int) -> bool:
 	_build_pousos()
 	_build_challenges()
 	_build_clues()
+	_build_pista_final()
 	_build_paisagem()
 	_build_ferrovia()
+	# O desafio da era da fase (a travessia da linha na Fase 2, os vestígios
+	# dos antigos na Fase 3). Fica fora da ferrovia de propósito: a Fase 3
+	# não tem trilho, e era o trilho que segurava a chamada.
+	_build_era_desafio()
 	await _step("Arreando as tropas...")
 	_build_caravans()
 	_build_enchente()
@@ -526,12 +539,23 @@ func _load_obras() -> void:
 		stage.append(0)
 
 
-func _load_story() -> void:
+func _load_story(fase_id: int = 1) -> void:
 	var f := FileAccess.open("res://data/historia.json", FileAccess.READ)
 	if f:
 		var parsed: Variant = JSON.parse_string(f.get_as_text())
 		if parsed is Dictionary:
 			historia = parsed as Dictionary
+			camps = historia.get("acampamentos", []) as Array
+	# A fase pode ter a historia dela: os 10 desafios, os textos e o diario
+	# dela (data/historia_faseN.json). O que ela nao trouxer continua valendo a
+	# historia base (a carta do Joaquim, o resgate, o fim da jornada).
+	var ef := FileAccess.open("res://data/historia_fase%d.json" % fase_id, FileAccess.READ)
+	if ef:
+		var parsed2: Variant = JSON.parse_string(ef.get_as_text())
+		if parsed2 is Dictionary:
+			var d := parsed2 as Dictionary
+			for k in d:
+				historia[k] = d[k]
 			camps = historia.get("acampamentos", []) as Array
 	if camps.size() != obras.size():
 		push_warning("historia.json tem %d acampamentos e obras.json tem %d obras" % [camps.size(), obras.size()])
@@ -611,6 +635,8 @@ func _make_materials() -> void:
 	terrain.shader = load("res://shaders/terrain.gdshader")
 	terrain.set_shader_parameter("noise_tex", _noise_tex)
 	terrain.set_shader_parameter("water_level", world.water_level)
+	# A trilha de grama pisada (o Peabiru, a Fase 3).
+	terrain.set_shader_parameter("trilha_grama", 1.0 if _fase_carregada() and _fase.trilha_grama() else 0.0)
 	_mats["terrain"] = terrain
 
 	var water := ShaderMaterial.new()
@@ -1686,6 +1712,66 @@ func _build_paisagem() -> void:
 	_ponte_no_vau()
 	_gruta_no_barranco()
 	_placa_de_setas()
+	_build_ruinas()
+
+
+## As ruínas do Peabiru (Fase 3): muros de pedra, círculos de pedras, lajes
+## caídas e altares, espalhados pela mata fechada ao lado da trilha — e a
+## imbuia oca, o tronco vazio de uma das clareiras.
+func _build_ruinas() -> void:
+	if not _fase_carregada() or not _fase.tem_prop("ruinas"):
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _semente + 311
+	var tipos := ["ruina_muro", "ruina_circulo", "ruina_laje", "ruina_altar"]
+	var feitos := 0
+	var tentativa := 0
+	while feitos < 16 and tentativa < 240:
+		tentativa += 1
+		var t := rng.randf_range(0.04, 0.96)
+		var idx := _trail_index_at(t * world.trail_length())
+		var dir := world.trail_direction(idx)
+		var lado := rng.randf_range(7.0, 17.0) * (1.0 if rng.randf() < 0.5 else -1.0)
+		var p := world.trail[idx] + Vector3(-dir.z, 0.0, dir.x) * lado + dir * rng.randf_range(-7.0, 7.0)
+		p.y = world.height_at(p.x, p.z)
+		if p.y < world.water_level + 0.5:
+			continue
+		var n := Props.make(tipos[feitos % tipos.size()])
+		n.name = "Ruina%02d" % feitos
+		add_child(n)
+		n.global_position = p
+		n.rotation.y = rng.randf() * TAU
+		feitos += 1
+	# A imbuia oca: o tronco vazio de uma das clareiras (o esconderijo de uma
+	# das fendas, quando as fendas chegarem). Longe da barraca, para não
+	# ficar em cima do acampamento, e em chão plano (um tronco de pé não
+	# fica de pé na encosta).
+	if sites.size() > 3:
+		var im := Props.make("imbuia")
+		im.name = "Imbuia"
+		add_child(im)
+		im.global_position = _lugar_plano(sites[3].global_position, 9.0)
+
+
+## Um ponto a `raio` de `base` em chão plano: prova em volta do ponto e fica
+## com o mais plano. Serve para as peças que precisam ficar de pé (a imbuia
+## e a araucária do lenço).
+func _lugar_plano(base: Vector3, raio: float) -> Vector3:
+	var melhor := base + Vector3(raio, 0.0, 0.0)
+	var melhor_plano := INF
+	for k in 12:
+		var a := TAU * float(k) / 12.0 + 0.3
+		var cand := base + Vector3(cos(a), 0.0, sin(a)) * raio
+		var y := world.height_at(cand.x, cand.z)
+		# O quanto o chão varia embaixo da peça.
+		var varia := 0.0
+		for d in [Vector3(1.4, 0, 0), Vector3(-1.4, 0, 0), Vector3(0, 0, 1.4), Vector3(0, 0, -1.4)]:
+			varia += absf(world.height_at(cand.x + d.x, cand.z + d.z) - y)
+		if varia < melhor_plano:
+			melhor_plano = varia
+			melhor = cand
+	melhor.y = world.height_at(melhor.x, melhor.z)
+	return melhor
 
 
 ## A correnteza do riacho num ponto x (mesma conta do Enchente).
@@ -1798,10 +1884,10 @@ func _build_ferrovia() -> void:
 	for r in ranchos:
 		var sp := ferrovia.s_perto(r.global_position)
 		r.set_quadro(trem.quadro(float(sp["s"])))
-	_build_era_desafio()
 
 
-## O desafio da era da Fase 2 (Etapa 16b): a travessia da linha.
+## O desafio da era da fase: a travessia da linha (Fase 2, Etapa 16b) ou os
+## vestígios dos antigos (Fase 3, o Peabiru).
 ##
 ## O cruzamento fica no ponto da linha onde o caminho da toca entra na mata:
 ## o tabuado atirado sobre os trilhos, a cruzinha de madeira e o sino. O
@@ -1837,6 +1923,21 @@ func _build_era_desafio() -> void:
 			# O +X local da peca e a direcao de quem atravessa.
 			node.rotation.y = atan2(-dir.z, dir.x)
 			_cruzamentos.append({"toca": idx, "node": node, "dir": dir, "feito": false})
+		return
+	if tipo == "achar_objetos":
+		# Os vestigios dos antigos: perto de cada toca do desafio da era.
+		var quantos := int(era.get("quantos", 3))
+		for i in era.get("tocas", []) as Array:
+			var idx := int(i)
+			if idx < 0 or idx >= sites.size():
+				continue
+			for k in quantos:
+				var v := Props.make("vestigio")
+				v.name = "Vestigio%02d_%d" % [idx + 1, k + 1]
+				add_child(v)
+				v.global_position = _lugar_vestigio(idx, k)
+				v.rotation.y = float(k) * 1.9 + float(idx) * 0.6
+				_vestigios.append({"toca": idx, "node": v, "feito": false})
 
 
 ## A toca tem o desafio da travessia? (e a travessia já foi feita?)
@@ -1849,11 +1950,46 @@ func _cruzamento_da_toca(i: int) -> int:
 
 ## A travessia desta toca já foi feita? (as tocas sem o desafio da era: sim,
 ## de uma vez — senão a página delas nunca sairia.)
-func _travessia_feita(i: int) -> bool:
-	var k := _cruzamento_da_toca(i)
-	if k < 0:
+## Onde fica um vestigio: em volta da toca do desafio da era, na clareira.
+func _lugar_vestigio(idx: int, k: int) -> Vector3:
+	var c := sites[idx].global_position
+	var a := float(k) * 2.1 + float(idx) * 0.7
+	var r := 3.4 + float(k) * 1.7
+	var p := c + Vector3(cos(a) * r, 0.0, sin(a) * r)
+	p.y = world.height_at(p.x, p.z)
+	return p
+
+
+## Os vestigios desta toca (a lista deles; vazia se a toca nao tem o desafio).
+func _vestigios_da_toca(i: int) -> Array:
+	var out: Array = []
+	for v in _vestigios:
+		if int(v["toca"]) == i:
+			out.append(v)
+	return out
+
+
+## O desafio da era desta toca foi cumprido? (a travessia da Fase 2 ou os
+## vestigios da Fase 3; as tocas sem desafio: sim, de uma vez - senao a
+## pagina delas nunca sairia.)
+func _era_cumprida(i: int) -> bool:
+	var era := _fase.desafio_era(_fase.id_atual)
+	var tipo := str(era.get("tipo", ""))
+	if tipo == "travessia":
+		var k := _cruzamento_da_toca(i)
+		if k < 0:
+			return true
+		return bool(_cruzamentos[k]["feito"])
+	if tipo == "achar_objetos":
+		var vs := _vestigios_da_toca(i)
+		if vs.is_empty():
+			return true
+		for v in vs:
+			if not bool(v["feito"]):
+				return false
 		return true
-	return bool(_cruzamentos[k]["feito"])
+	return true
+
 
 ## A travessia da linha: o jogador atravessa o tabuado do cruzamento. O trem é
 ## fatal — se ele passar no meio, o jogador desmaia e a travessia não vale.
@@ -1919,6 +2055,27 @@ func _pegar_relogio() -> void:
 ##
 ## O texto é calculado uma vez por quadro (o HUD e o aviso do cruzamento
 ## precisam dele): um `s_perto` sem palpite varre a linha inteira.
+## O vestigio dos antigos: a pedra lavrada com o pedaco do lenco rasgado.
+## Pegar todos os de uma toca cumpre o desafio da era dela.
+func _pegar_vestigio() -> void:
+	if _focus_vestigio.is_empty():
+		return
+	var v := _focus_vestigio
+	v["feito"] = true
+	var n := v["node"] as Node3D
+	if n != null and is_instance_valid(n):
+		n.visible = false
+	_focus_vestigio = {}
+	_play(_chime)
+	ui.show_toast("Um vestígio dos antigos: a pedra lavrada, com o pedaço do lenço rasgado amarrado.", 3.5)
+	_save_progress()
+	# O desafio da era desta toca pode ter acabado com o vestigio.
+	var i := int(v["toca"])
+	if i >= 0 and i < stage.size() and stage[i] == 1 and challenges[i].is_done() and _era_cumprida(i):
+		await get_tree().create_timer(0.6).timeout
+		_complete(i)
+
+
 func _proximo_trem_texto() -> String:
 	if _proximo_trem_quadro == Engine.get_process_frames():
 		return _proximo_trem_cache
@@ -2055,14 +2212,43 @@ func _trail_index_at(cum: float) -> int:
 	return lo
 
 
-func _place_fita(pos: Vector3, into: Vector3) -> Node3D:
-	var fita := Props.fita()
-	add_child(fita)
-	fita.global_position = pos
+## O vocabulário da pista da era em que o jogo está: como a era chama a marca
+## da entrada da picada e o rastro que leva ao esconderijo. Vem de
+## `data/fases.json` ("pistas" da fase).
+func _vocab() -> Dictionary:
+	if not _fase_carregada():
+		return Fase.PISTAS_PADRAO
+	return _fase.pistas(_fase.id_atual)
+
+
+## A pista final da era: o objeto que o Joaquim deixou e que aponta o fim do
+## caminho. Na Fase 3 (Peabiru) é o lenço rasgado num galho de araucária,
+## amarrado perto do último esconderijo.
+func _build_pista_final() -> void:
+	if not _fase_carregada() or sites.is_empty():
+		return
+	var id := str(_fase.atual().get("pista_final", ""))
+	if id == "":
+		return
+	var last := sites[sites.size() - 1]
+	var p := _lugar_plano(last.global_position, 7.0)
+	var n := Props.make(id)
+	n.name = "PistaFinal"
+	add_child(n)
+	n.global_position = p
+	n.rotation.y = 1.1
+
+
+## A marca da entrada da picada, como a era a chama: a estaca com fita
+## vermelha dos tropeiros ou a pedra com a mão aberta do Peabiru.
+func _place_entrada(pos: Vector3, into: Vector3) -> Node3D:
+	var marca := Props.entrada(str(_vocab().get("entrada", "fita")))
+	add_child(marca)
+	marca.global_position = pos
 	into.y = 0.0
-	fita.rotation.y = atan2(into.x, into.z)
-	_fitas.append(fita)
-	return fita
+	marca.rotation.y = atan2(into.x, into.z)
+	_entradas.append(marca)
+	return marca
 
 
 ## Lado da trilha (+1 = leste/nascente, -1 = oeste/poente) de um ponto fora dela.
@@ -2084,12 +2270,12 @@ func _build_clues() -> void:
 		if dd < best_d:
 			best_d = dd
 			_stream_cum = world.trail_cum[k]
-	# Fitas verdadeiras, na entrada de cada picada.
+	# As marcas verdadeiras, na entrada de cada picada.
 	var real_keys: Array[Vector2i] = []
 	for i in sites.size():
 		var g := world.site_gate[i]
 		_gate_cum.append(world.trail_cum[world.nearest_trail_index(g)])
-		_place_fita(g, sites[i].global_position - g)
+		_place_entrada(g, sites[i].global_position - g)
 		real_keys.append(_gate_key(i))
 	# Marcos de pedra numerados, do lado direito de quem segue viagem.
 	var n := 1
@@ -2148,7 +2334,7 @@ func _build_clues() -> void:
 		pos.y = world.height_at(pos.x, pos.z)
 		if pos.y < world.water_level + 0.15:
 			continue
-		_place_fita(pos, east * side)
+		_place_entrada(pos, east * side)
 		decoys.append(pos)
 		decoy_cum.append(cum)
 		# Rastro falso: duas ou três marcas mato adentro, que não levam a nada.
@@ -2185,7 +2371,7 @@ var marcas_por_pouso: Array[int] = []
 func _place_marca(p: Vector3, facing: Vector3, seed_value: int) -> void:
 	if not world.in_bounds(p.x, p.z, 20.0):
 		return
-	var m := Props.marca_facao(seed_value)
+	var m := Props.rastro(str(_vocab().get("rastro", "marca_facao")), seed_value)
 	add_child(m)
 	m.global_position = Vector3(p.x, world.height_at(p.x, p.z), p.z)
 	facing.y = 0.0
@@ -2227,7 +2413,10 @@ func _clue_parts(i: int) -> Dictionary:
 		trecho = "entre o marco %d e o marco %d" % [a, a + 1]
 	var vau := ""
 	if _stream_cum > 0.0:
-		vau = "antes do vau do Iapó" if _gate_cum[i] < _stream_cum else "depois do vau do Iapó"
+		# O nome do vau é o da era: o Iapó dos tropeiros ou o ribeiro do Peabiru.
+		var vv := _vocab()
+		vau = str(vv.get("vau_antes", "antes do vau do Iapó")) if _gate_cum[i] < _stream_cum \
+				else str(vv.get("vau_depois", "depois do vau do Iapó"))
 	var to := sites[i].global_position - world.site_gate[i]
 	var rumo := _rumo(atan2(to.x, -to.z))
 	return {
@@ -2294,7 +2483,8 @@ func _clue_long(i: int) -> String:
 			rumo = "sem olhar a bússola, que o Corvo anda de olho nela: %s" % _rumo_ceu(i)
 		"estrela":
 			rumo = "%s, como te ensinei" % _rumo_ceu(i)
-	return "A entrada do próximo esconderijo fica %s, do lado do %s: uma fita vermelha na beira da trilha. Dali, entre na mata %s, uns %d passos, seguindo as marcas de facão nos mourões." % [onde, p["lado"], rumo, p["passos"]]
+	var v := _vocab()
+	return "A entrada do próximo esconderijo fica %s, do lado do %s: %s. Dali, entre na mata %s, uns %d passos, seguindo %s." % [onde, p["lado"], str(v.get("entrada_nome", "")), rumo, p["passos"], str(v.get("rastro_nome", ""))]
 
 
 ## A pista no painel do HUD: uma linha só, com a origem entre parênteses e o
@@ -2314,7 +2504,8 @@ func _clue_lines(i: int) -> Array[String]:
 				rumo = "%s (sem olhar a bússola)" % _rumo_curto(i)
 			"estrela":
 				rumo = _rumo_curto(i)
-	return ["(%s) Procure a fita vermelha %s, do lado do %s; entre na mata %s, uns %d passos, e siga as marcas de facão." % [_fonte_pista(i), onde, p["lado"], rumo, p["passos"]]]
+	var v := _vocab()
+	return ["(%s) Procure %s %s, do lado do %s; entre na mata %s, uns %d passos, e siga %s." % [_fonte_pista(i), str(v.get("entrada_curta", "")), onde, p["lado"], rumo, p["passos"], str(v.get("rastro_curto", ""))]]
 
 
 ## De onde veio a pista (a fonte entre parênteses, como no diário).
@@ -2358,7 +2549,8 @@ func _update_search(delta: float, flood_block: bool) -> void:
 		_search_t += delta
 		if _search_t > 600.0 and not _search_hint_given:
 			_search_hint_given = true
-			ui.show_toast("Releia a pista do diário [Tab]: conte os marcos de pedra,\nache a fita do lado certo e siga as marcas de facão.\nOs tropeiros da trilha também sabem das coisas.", 8.0)
+			var v := _vocab()
+			ui.show_toast("Releia a pista do diário [Tab]: conte os marcos de pedra,\nache %s do lado certo e siga %s.\nOs tropeiros da trilha também sabem das coisas." % [str(v.get("entrada_curta", "")), str(v.get("rastro_curto", ""))], 8.0)
 	_flood_warn_t -= delta
 	if flood_block and _flood_warn_t <= 0.0 and enchente.player_dist() < 22.0:
 		_flood_warn_t = 12.0
@@ -2391,7 +2583,12 @@ func _rumor() -> String:
 	var fala := _fala_progresso()
 	if fala != "" and randf() < 0.35:
 		return fala
-	return RUMORES[randi() % RUMORES.size()]
+	# Os rumores da era: a fase traz os seus (data/historia_faseN.json); sem
+	# eles, valem os da era dos tropeiros.
+	var lista := historia.get("rumores", []) as Array
+	if lista.is_empty():
+		lista = RUMORES
+	return str(lista[randi() % lista.size()])
 
 
 ## O que os tropeiros comentam sobre o jogador: muda conforme ele acha as tocas.
@@ -2527,8 +2724,8 @@ func _on_target_found(ch: Challenge, t: Dictionary) -> void:
 	ui.show_toast(msg, 2.5)
 	_save_progress()
 	if ch.is_done() and stage[ch.index] == 1:
-		if not _travessia_feita(ch.index):
-			# Falta o desafio da era desta toca (a travessia da linha).
+		if not _era_cumprida(ch.index):
+			# Falta o desafio da era desta toca (a travessia ou os vestigios).
 			ui.show_toast("Falta o desafio da era desta toca — a página só sai depois.", 4.0)
 			return
 		await get_tree().create_timer(0.9).timeout
@@ -2687,11 +2884,11 @@ func _rest(need: String) -> void:
 		player.enabled = true
 
 
-## Fitas (verdadeiras e falsas) balançando ao vento.
+## As marcas de entrada (verdadeiras e falsas) balançando ao vento.
 func _update_clues() -> void:
 	var t := Time.get_ticks_msec() * 0.001
-	for k in _fitas.size():
-		var rib := _fitas[k].get_node_or_null("Fita") as Node3D
+	for k in _entradas.size():
+		var rib := _entradas[k].get_node_or_null("Fita") as Node3D
 		if rib:
 			rib.rotation = Vector3(sin(t * 2.3 + k) * 0.25, sin(t * 1.7 + k * 2.0) * 0.5, 0.0)
 
@@ -2714,10 +2911,15 @@ func _atualizar_bussola() -> void:
 	var unidade := maxf(destino_cum / LEGUAS_A_JAGUARIAIVA, 1.0)
 	var aqui := world.trail_cum[world.nearest_trail_index(player.global_position)]
 	var faltam := int(round(absf(destino_cum - aqui) / unidade))
+	# O nome do destino é o da era (a bússola dos tropeiros aponta para
+	# Jaguariaíva; a do Peabiru, para o litoral).
+	var nome := "Jaguariaíva"
+	if _fase_carregada():
+		nome = _fase.destino_da(_fase.id_atual)
 	if faltam <= 0:
-		ui.compass.destino = "Jaguariaíva — chegando"
+		ui.compass.destino = "%s — chegando" % nome
 	else:
-		ui.compass.destino = "Jaguariaíva — %d %s" % [faltam, "légua" if faltam == 1 else "léguas"]
+		ui.compass.destino = "%s — %d %s" % [nome, faltam, "légua" if faltam == 1 else "léguas"]
 
 
 func _update_objective() -> void:
@@ -2727,7 +2929,12 @@ func _update_objective() -> void:
 	if _escort and not _escort_done:
 		var goal := _escort_rancho()
 		var dist := int(goal.global_position.distance_to(player.global_position)) if goal else 0
-		ui.set_objective("", ["(Da toca do Corvo) Leve o Joaquim até o Pouso de Jaguariaíva, de volta pela estrada (~%d m)." % dist,
+		# O destino da escolta é o da era: o Pouso de Jaguariaíva para os
+		# tropeiros, o litoral para o Peabiru.
+		var onde := "o Pouso de Jaguariaíva"
+		if _fase_carregada():
+			onde = _fase.destino_da(_fase.id_atual)
+		ui.set_objective("", ["(Da toca do Corvo) Leve o Joaquim até %s, de volta pela estrada (~%d m)." % [onde, dist],
 			"Salteadores na beira da estrada: passe agachado [C]. Não deixe o Joaquim para trás."] as Array[String])
 		return
 	if _preso_na_cheia() and not (_current >= 0 and _current < sites.size() and stage[_current] == 1):
@@ -2753,11 +2960,19 @@ func _update_objective() -> void:
 		lines = ["☐  Organize as tocas na ordem da viagem (junto ao fogo)"] as Array[String]
 		if miss > 0:
 			lines = ["Faltam %d acampamentos antes" % miss] as Array[String]
-	# O desafio da era: a travessia da linha (Fase 2).
+	# O desafio da era: a travessia da linha (Fase 2) ou os vestigios (Fase 3).
 	var era := _fase.desafio_era(_fase.id_atual)
 	if str(era.get("tipo", "")) == "travessia" and _cruzamento_da_toca(i) >= 0:
-		var feito := _travessia_feita(i)
+		var feito := _era_cumprida(i)
 		lines.append(("✓" if feito else "☐") + "  Atravesse a linha no cruzamento, na janela entre dois trens")
+	elif str(era.get("tipo", "")) == "achar_objetos":
+		var vs := _vestigios_da_toca(i)
+		if not vs.is_empty():
+			var feitos := 0
+			for v in vs:
+				if bool(v["feito"]):
+					feitos += 1
+			lines.append(("✓" if feitos >= vs.size() else "☐") + "  Ache os vestígios que os antigos deixaram (%d de %d)" % [feitos, vs.size()])
 	ui.set_objective(str(spec.get("title", "Desafio")), lines)
 
 
@@ -2779,6 +2994,8 @@ func _prompt_text() -> String:
 			return "[E]  Atravessar a linha  (sem o relógio, você não sabe a hora)"
 		"relogio":
 			return "[E]  Pegar o relógio de bolso"
+		"vestigio":
+			return "[E]  Pegar o vestígio dos antigos"
 		"fire":
 			return "[E]  Descansar junto ao fogo até anoitecer" if _rest_need == "night" else "[E]  Descansar junto ao fogo até o Sol voltar"
 		"sort":
@@ -2990,6 +3207,10 @@ Para descer, aperte [E].", 6.0)
 			return
 		"relogio":
 			_pegar_relogio()
+		"vestigio":
+			await _pegar_vestigio()
+			return
+			return
 		"sort":
 			pass
 		_:
@@ -3108,9 +3329,12 @@ func _show_final() -> void:
 
 # ================================================================ o salto temporal
 
-## A fase para onde o primeiro salto leva (Fase 2 — Caminho dos Trilhos).
-## O certificado do Tropeiro de Aço fica para o fim do caminho (Fase 10).
-const FASE_SALTO := 2
+## Para onde o salto leva ao fim de cada fase: quem decide é o arquivo
+## (`data/fases.json`, o campo "proxima"): a Fase 1 vai para a 2 (Caminho dos
+## Trilhos), a Fase 2 para a 3 (Caminho de Peabiru). Uma fase que ainda não
+## está pronta (`"pronta": false`) não é destino de salto: a jornada acaba
+## nela, e o certificado do Tropeiro de Aço fica para o fim do caminho (Fase
+## 10).
 
 ## O mundo está nascendo por causa de um salto: o jogador entra direto na
 ## era nova, sem a tela de título.
@@ -3130,10 +3354,11 @@ var _transicao: Transicao
 func _iniciar_salto() -> void:
 	if _salto_rodando:
 		return
-	var destino := FASE_SALTO
-	if not _fase.existe(destino):
-		# A era de destino não existe no arquivo: o jogo continua onde está.
-		_set_state(State.PLAYING)
+	var destino := _fase.proxima_da(_fase.id_atual)
+	if destino <= 0 or not _fase.existe(destino) or not _fase.pronta(destino):
+		# Não há era seguinte com conteúdo pronto: a jornada termina aqui, e
+		# a última tela mostra o fim do caminho (o certificado da fase).
+		_show_final()
 		return
 	_salto_rodando = true
 	_set_flag("ending_seen", true)
@@ -3185,8 +3410,9 @@ func _trocar_fase() -> void:
 
 ## A cena nasce de novo, na era de destino: é a cena nova que acorda lá.
 func _recomecar_cena() -> void:
-	_salvar_para_salto(FASE_SALTO)
-	Fase.salto_para = FASE_SALTO
+	var destino := _fase.proxima_da(_fase.id_atual)
+	_salvar_para_salto(destino)
+	Fase.salto_para = destino
 	get_tree().reload_current_scene()
 
 
@@ -3390,6 +3616,19 @@ func _process(delta: float) -> void:
 				if cam.distance_to(p) < 2.8 and (p - cam).normalized().dot(fwd) > 0.55:
 					_focus_kind = "relogio"
 					break
+		# Os vestigios dos antigos (o desafio da era da Fase 3).
+		if _focus_kind == "" and not (montaria != null and montaria.ridden()):
+			for v in _vestigios:
+				if bool(v["feito"]):
+					continue
+				var n := v["node"] as Node3D
+				if not is_instance_valid(n):
+					continue
+				var p := n.global_position + Vector3(0, 0.16, 0)
+				if cam.distance_to(p) < 2.6 and (p - cam).normalized().dot(fwd) > 0.55:
+					_focus_kind = "vestigio"
+					_focus_vestigio = v
+					break
 		# O cruzamento: a travessia da linha (o desafio da era da Fase 2).
 		if _focus_kind == "" and not (montaria != null and montaria.ridden()):
 			for k in _cruzamentos.size():
@@ -3486,6 +3725,11 @@ func _save_progress() -> void:
 		if bool(cz["feito"]):
 			cruzadas.append(int(cz["toca"]))
 	cfg.set_value("progresso", "cruzamentos", cruzadas)
+	var pegados := []
+	for v in _vestigios:
+		if bool(v["feito"]):
+			pegados.append(int(v["toca"]))
+	cfg.set_value("progresso", "vestigios", pegados)
 	cfg.save(save_path)
 
 
@@ -3527,6 +3771,15 @@ func _load_progress() -> bool:
 		var k := _cruzamento_da_toca(int(i))
 		if k >= 0:
 			_cruzamentos[k]["feito"] = true
+	for v in _vestigios:
+		v["feito"] = false
+	for i in cfg.get_value("progresso", "vestigios", []) as Array:
+		for v in _vestigios:
+			if int(v["toca"]) == int(i):
+				v["feito"] = true
+				var n := v["node"] as Node3D
+				if n != null and is_instance_valid(n):
+					n.visible = false
 	if _preso_na_cheia():
 		enchente.force("cheio")
 		chuva.agora(1.0)
@@ -3574,6 +3827,7 @@ func _run_selftest() -> void:
 			"fauna": r = await _test_fauna()
 			"trem": r = await _test_trem()
 			"travessia": r = await _test_travessia()
+			"peabiru": r = _test_peabiru()
 		print("RESULTADO: " + ("TUDO OK" if r else "HÁ FALHAS"))
 		await _frames(30)
 		get_tree().quit(0 if r else 1)
@@ -3628,7 +3882,27 @@ func _run_selftest() -> void:
 			print("    sem foco em ", t["key"], " (", _focus_kind, ")")
 			ch0.mark_found(t, true)
 	all_ok = _check(looked, "olhou e pegou os %d objetos do desafio" % ch0.targets.size()) and all_ok
-	await get_tree().create_timer(1.3).timeout
+	# O desafio da era da toca (na Fase 3, os vestígios dos antigos): a página
+	# do diário só sai depois dele.
+	for v in _vestigios_da_toca(0):
+		if bool(v["feito"]):
+			continue
+		var vn := v["node"] as Node3D
+		if vn == null or not is_instance_valid(vn):
+			continue
+		var vp := vn.global_position + Vector3(0, 0.16, 0)
+		var vaway := s.global_position - vp
+		vaway.y = 0.0
+		var vpos := vp + vaway.normalized() * 1.7
+		vpos.y = world.height_at(vpos.x, vpos.z) + 0.05
+		player.global_position = vpos
+		player.velocity = Vector3.ZERO
+		_look_from(vpos, vp)
+		for f in 4:
+			await get_tree().process_frame
+		if _focus_kind == "vestigio":
+			await _interact()
+	await get_tree().create_timer(1.6).timeout
 	all_ok = _check(state == State.REWARD and stage[0] == 3 and collected[0], "medalha e página ao completar o desafio (sem obra)") and all_ok
 	all_ok = _check(plume0.emitting, "fumaça sobe do pouso depois de encontrado") and all_ok
 	_close_reward()
@@ -3754,9 +4028,9 @@ func _run_selftest() -> void:
 		if marcas_por_pouso[i] < 3:
 			clues_ok = false
 			print("    só %d marcas de facão no esconderijo %d" % [marcas_por_pouso[i], i + 1])
-		if sites[i].get_node_or_null("Coluna") == null or i >= _fitas.size():
+		if sites[i].get_node_or_null("Coluna") == null or i >= _entradas.size():
 			clues_ok = false
-	all_ok = _check(clues_ok, "cada esconderijo: fita na trilha, rastro sem picada aberta, 3+ marcas de facão") and all_ok
+	all_ok = _check(clues_ok, "cada esconderijo: marca de entrada na trilha, rastro sem picada aberta, 3+ marcas no rastro") and all_ok
 
 	# Tropas: andam pela trilha, mantêm a fila e param diante do jogador (de dia).
 	day.hour = 12.0
@@ -3899,6 +4173,58 @@ func _test_trem() -> bool:
 ## Etapa 16b: o desafio da era da Fase 2 — a travessia da linha. O cruzamento
 ## aparece onde o caminho da toca atravessa os trilhos; o relógio de bolso
 ## fica na mesa da estação e diz a hora do próximo trem.
+## A Fase 3 (o Peabiru): o mundo pré-colonial, a gramática da pista da era e
+## o salto encadeado. Roda com `--fase=3 --so=peabiru` (o mundo do Peabiru
+## precisa estar na cena); o teste do arquivo vale em qualquer fase.
+func _test_peabiru() -> bool:
+	var ok := true
+	# O arquivo decide o salto: 1 -> 2 -> 3 -> 4.
+	ok = _check(_fase.proxima_da(1) == 2 and _fase.proxima_da(2) == 3 and _fase.proxima_da(3) == 4,
+		"o salto encadeado: a Fase 1 vai para a 2, a 2 para a 3, a 3 para a 4") and ok
+	ok = _check(_fase.pronta(1) and _fase.pronta(2) and _fase.pronta(3) and not _fase.pronta(4),
+		"são destino de salto as fases 1, 2 e 3; a 4 ainda não está pronta") and ok
+	# A gramática da pista da era.
+	var v3 := _fase.pistas(3)
+	ok = _check(str(v3.get("entrada", "")) == "marca_mao" and str(v3.get("rastro", "")) == "pedra_caminho",
+		"o Peabiru marca a entrada com a pedra da mão e o rastro com o caminho de pedras") and ok
+	if _fase.id_atual != 3:
+		print("    (esta rodada não é no mundo do Peabiru: o teste do mundo pede --fase=3)")
+		return ok
+	# A história da fase: os 10 acampamentos do Peabiru.
+	ok = _check(camps.size() == 10 and str(_camp(0).get("title", "")) == "A Clareira do Peabiru",
+		"a história da Fase 3 traz os 10 acampamentos dela") and ok
+	# O desafio da era: os vestígios dos antigos (5 esconderijos x 3).
+	ok = _check(_vestigios.size() == 15, "os 15 vestígios dos antigos no mundo do Peabiru") and ok
+	var por_toca: Dictionary = {}
+	for v in _vestigios:
+		por_toca[int(v["toca"])] = int(por_toca.get(int(v["toca"]), 0)) + 1
+	var tocas_ok := por_toca.size() == 5
+	for k in por_toca:
+		if int(por_toca[k]) != 3:
+			tocas_ok = false
+	ok = _check(tocas_ok, "3 vestígios em cada uma das 5 tocas do desafio da era") and ok
+	# A pista fala a língua da era: a marca de mão e o caminho de pedras.
+	var chave := str(v3.get("entrada_chave", ""))
+	var rastro := str(v3.get("rastro_nome", ""))
+	var pista_ok := true
+	for i in sites.size():
+		var c := _clue_long(i)
+		if not c.contains(chave) or not c.contains(rastro):
+			pista_ok = false
+			print("    pista fora da língua da era no pouso ", i + 1, ": ", c)
+	ok = _check(pista_ok, "a pista de cada pouso fala da marca de mão e do caminho de pedras") and ok
+	# A entrada da picada é a pedra da mão, e não a fita vermelha.
+	var marcas_ok := _entradas.size() > 0
+	for m in _entradas:
+		if m == null or not is_instance_valid(m):
+			marcas_ok = false
+			continue
+		if m.get_child_count() > 0 and str(m.get_child(0).name) == "Fita":
+			marcas_ok = false   # ainda é a fita: o arquivo da fase não entrou
+	ok = _check(marcas_ok, "a entrada da picada é marcada pela pedra da mão") and ok
+	return ok
+
+
 func _test_travessia() -> bool:
 	var ok := true
 	var fv := Ferrovia.new()
@@ -4107,11 +4433,14 @@ func _test_clues() -> bool:
 			marcos_ok = false
 	ok = _check(marcos_ok, "%d marcos de pedra em ordem, na beira da trilha e no seco" % marcos.size()) and ok
 	var clue_ok := true
+	# A pista fala na língua da era: a palavra que o arquivo diz é a que tem
+	# de aparecer no texto (a fita vermelha dos tropeiros ou a pedra da mão).
+	var chave := str(_vocab().get("entrada_chave", "fita"))
 	for i in sites.size():
 		var a := _gate_key(i).x
 		var lo := cums[a - 1] if a >= 1 and a - 1 < cums.size() else 0.0
 		var hi := cums[a] if a < cums.size() else INF
-		if _gate_cum[i] < lo - 12.0 or _gate_cum[i] > hi + 12.0 or not _clue_long(i).contains("fita"):
+		if _gate_cum[i] < lo - 12.0 or _gate_cum[i] > hi + 12.0 or not _clue_long(i).contains(chave):
 			clue_ok = false
 			print("    pista errada no pouso ", i + 1, ": ", _clue_long(i))
 	ok = _check(clue_ok, "pista de cada pouso aponta o trecho certo entre os marcos") and ok
@@ -4249,7 +4578,10 @@ func _test_fauna() -> bool:
 	var ok := true
 	state = State.PLAYING
 	player.set_crouching(false)
-	var shore_ok := fauna.count("garca") >= 6
+	# O número de garças depende da margem que o mundo da fase tem (no
+	# Peabiru, com o vale mais fechado, são menos): o que o teste garante é
+	# que elas existem e que estão na beira d'água.
+	var shore_ok := fauna.count("garca") >= 5
 	for b in fauna.birds:
 		if b["kind"] == "garca" and b["state"] == "chao":
 			var gp: Vector3 = (b["n"] as Node3D).global_position
@@ -4402,36 +4734,48 @@ func _test_final() -> bool:
 	var s_cum := world.trail_cum[world.nearest_trail_index(world.site_access[sites.size() - 1])]
 	ok = _check(r_cum < s_cum, "o Pouso de Jaguariaíva fica ao sul da toca do Corvo (%.0f m antes, na estrada)" % (s_cum - r_cum)) and ok
 	_put_player(r.global_transform * Vector3(2.5, 0, -6.0))
+	# Onde a jornada vai depois desta fase: se a era seguinte tem conteúdo
+	# pronto, o salto acontece; se não tem, o caminho acaba aqui e a última
+	# tela é o certificado da fase.
+	var destino := _fase.proxima_da(_fase.id_atual)
+	var tem_salto := destino > 0 and _fase.existe(destino) and _fase.pronta(destino)
 	t_end = Time.get_ticks_msec() + 20000
 	while Time.get_ticks_msec() < t_end:
 		await get_tree().physics_frame
-		if state == State.SALTO:
+		if state == State.SALTO or state == State.ENDING:
 			break
-	ok = _check(state == State.SALTO and bool(_get_flag("ending_seen")) and _transicao != null and is_instance_valid(_transicao),
-		"com o Joaquim no Pouso de Jaguariaíva, o tempo pulsa e a tela do salto aparece") and ok
-	# O contador gira até travar no ano da era nova (Fase 2 — Caminho dos Trilhos).
-	var tr: Transicao = null
-	t_end = Time.get_ticks_msec() + 15000
-	while Time.get_ticks_msec() < t_end:
-		await get_tree().physics_frame
-		for c in ui.root.get_children():
-			if c is Transicao:
-				tr = c as Transicao
-		if tr != null and tr.ano_travado() == 1901:
-			break
-	ok = _check(tr != null and tr.ano_travado() == 1901 and tr.titulo.text == "Caminho dos Trilhos",
-		"o contador do salto trava no ano da era nova (1901 · Caminho dos Trilhos)") and ok
-	# O salto acaba e o jogador volta ao jogo (no autoteste a cena não recomeça).
-	t_end = Time.get_ticks_msec() + 15000
-	while Time.get_ticks_msec() < t_end:
-		await get_tree().physics_frame
-		if state == State.PLAYING:
-			break
-	ok = _check(state == State.PLAYING, "o salto acaba e o jogador volta ao jogo") and ok
+	if tem_salto:
+		ok = _check(state == State.SALTO and bool(_get_flag("ending_seen")) and _transicao != null and is_instance_valid(_transicao),
+			"com o Joaquim no Pouso de Jaguariaíva, o tempo pulsa e a tela do salto aparece") and ok
+		# O contador gira até travar no ano da era nova (a fase que vem).
+		var tr: Transicao = null
+		var ano_esperado := _fase.ano_da(destino)
+		var titulo_esperado := _fase.titulo_da(destino)
+		t_end = Time.get_ticks_msec() + 15000
+		while Time.get_ticks_msec() < t_end:
+			await get_tree().physics_frame
+			for c in ui.root.get_children():
+				if c is Transicao:
+					tr = c as Transicao
+			if tr != null and tr.ano_travado() == ano_esperado:
+				break
+		ok = _check(tr != null and tr.ano_travado() == ano_esperado and tr.titulo.text == titulo_esperado,
+			"o contador do salto trava no ano da era nova (%d · %s)" % [ano_esperado, titulo_esperado]) and ok
+		# O salto acaba e o jogador volta ao jogo (no autoteste a cena não recomeça).
+		t_end = Time.get_ticks_msec() + 15000
+		while Time.get_ticks_msec() < t_end:
+			await get_tree().physics_frame
+			if state == State.PLAYING:
+				break
+		ok = _check(state == State.PLAYING, "o salto acaba e o jogador volta ao jogo") and ok
+	else:
+		# Não há era seguinte com conteúdo: a jornada termina nesta fase.
+		ok = _check(state == State.ENDING and bool(_get_flag("ending_seen")),
+			"sem era seguinte pronta, o fim do caminho mostra o certificado da fase") and ok
 	# Desfaz.
 	_set_state(State.PLAYING)
 	_salto_rodando = false
-	_fase.definir(FASE_ATUAL)
+	_fase.definir(_fase.id_atual)
 	for c in ui.root.get_children():
 		if c is Transicao:
 			c.queue_free()
@@ -5183,6 +5527,40 @@ func _run_shot() -> void:
 			# (para conferir que a linha não invade o painel do objetivo).
 			_relogio_pegado = true
 			ui.relogio.text = "Próximo trem: %s" % _proximo_trem_texto()
+	if _args.has("peabiru"):
+		# As peças da Fase 3 (o Peabiru): [--peabiru=ruina|imbuia|entrada|rastro|vestigio|lenco]
+		# [--dist=m] [--ang=graus] escolhem o que enquadrar e de onde.
+		var what := str(_args["peabiru"])
+		var node: Node3D = null
+		var look_h := 0.4
+		match what:
+			"ruina":
+				node = get_node_or_null("Ruina00") as Node3D
+			"imbuia":
+				node = get_node_or_null("Imbuia") as Node3D
+				look_h = 1.0
+			"entrada":
+				if not _entradas.is_empty():
+					node = _entradas[0]
+					look_h = 0.7
+			"rastro":
+				if not marcas.is_empty():
+					node = marcas[0]
+					look_h = 0.1
+			"vestigio":
+				if not _vestigios.is_empty():
+					node = _vestigios[0]["node"] as Node3D
+					look_h = 0.2
+			"lenco":
+				node = get_node_or_null("PistaFinal") as Node3D
+				look_h = 2.5
+		if node != null:
+			var dist := float(_args.get("dist", "3.0"))
+			var ang := float(_args.get("ang", "0.7"))
+			var cp := node.global_position + Vector3(cos(ang), 0, sin(ang)) * dist
+			cp.y = world.height_at(cp.x, cp.z)
+			player.global_position = cp
+			_look_from(cp, node.global_position + Vector3(0, look_h, 0))
 	if _args.has("carta"):
 		_show_letter()
 		ui.story.visible = true
