@@ -4755,6 +4755,16 @@ func _test_fenda() -> bool:
 	ok = _check(state == State.FENDA and _dimensao != null, "o [E] leva o jogador para a Dimensão dos Puzzles") and ok
 	ok = _check(_dimensao != null and get_viewport().get_camera_3d() == _dimensao.camera, "na Dimensão, a câmera é a dela") and ok
 	ok = _check(not day.running, "do outro lado da fenda, o tempo da fase para") and ok
+	# O clique de verdade: o jogador toca na tela, e a carga vai para a mão.
+	await _frames(2)
+	var en0 := _dimensao.enigma as EnigmaBruaca
+	var cam0 := _dimensao.camera
+	var carga := en0.itens[3]["node"] as Node3D
+	var tela := cam0.unproject_position(carga.global_position + Vector3(0, 0.12, 0))
+	_dimensao.clicar(tela)
+	ok = _check(en0.selecionado == 3, "o clique do jogador numa carga a pega") and ok
+	_dimensao.clicar(tela)
+	ok = _check(en0.selecionado == -1, "o clique de novo na mesma carga solta a mão") and ok
 	await _sair_fenda(false, true)
 	ok = _check(state == State.PLAYING and _fenda != null and not _fenda_resolvida(_fase.id_atual), "voltar sem resolver: a fenda continua lá") and ok
 	ok = _check(player.global_position.distance_to(onde) < 0.5 and absf(day.hour - hora) < 0.01, "a volta é no mesmo lugar e na mesma hora") and ok
@@ -5038,7 +5048,11 @@ func _test_caminho() -> bool:
 	for f in 1500:
 		await get_tree().physics_frame
 	var lead_cum2 := world.trail_cum[world.nearest_trail_index(c.leader().global_position)]
-	ok = _check(not enchente.blocked() and enchente.barrier.collision_layer == 0 and (lead_cum2 - lead_cum) * dir0 > 3.0 and not esperas[0].visible, "água baixou: vau livre, tropa segue, roda se desfaz") and ok
+	# A roda do vau: na Fase 2 o rancho do Iapó se chama "Estação de Castro", e
+	# as rodas de espera não nascem — sem esta guarda, o `esperas[0]` estoura
+	# o array e aborta o resto do teste.
+	var roda_ok := esperas.is_empty() or not esperas[0].visible
+	ok = _check(not enchente.blocked() and enchente.barrier.collision_layer == 0 and (lead_cum2 - lead_cum) * dir0 > 3.0 and roda_ok, "água baixou: vau livre, tropa segue, roda se desfaz") and ok
 	var news_ok := true
 	for k in 10:
 		if _rumor() == "":

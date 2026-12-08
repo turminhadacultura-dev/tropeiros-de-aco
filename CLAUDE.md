@@ -686,6 +686,12 @@ falhava em **1 teste**: *"a história da Fase 3 traz os 10 acampamentos dela"* �
       **pré-existentes** (medido com o código antigo: 119 OK, 11 falhas) — a Fase 2 nunca foi
       testada de ponta a ponta e o vau do Iapó cai longe do pouso no mundo da fase. A mudança
       só resolveu uma delas (as garças).
+      **Atualizado em 08/12/2026**: Fase 2 — **154 OK, 17 falhas**. As 4 primeiras são as
+      pré-existentes do Iapó (na Fase 2 o rancho se chama "Estação de Castro", e o `main.gd`
+      procura "Iapó" pelo nome: as rodas de espera do vau não nascem). As outras 13 são o
+      baseline de ritmo (vigia, salteador, onça, desmaio) **e o Guardião** (que é da Fase 3 e
+      não se dá bem na Fase 2). **A correção do Iapó da Fase 2 fica para uma etapa própria** —
+      é um problema de conteúdo (a cheia do Iapó na era do ferro), não de código solto.
 - [x] **Bench** (notebook RTX 3050, 1600×900, ordem alternada): **Fase 3 — 129,9 / 122,9**
       (1% pior 56,8 / 53,6) contra **Fase 1 — 127,6 / 125,5** (1% pior 56,0 / 55,2): dentro do
       barulho da máquina (±2,5%), **sem perda**.
@@ -943,6 +949,40 @@ Fase 3 → **Guardião de Pedra** (`data/chefoes.json`, chaves `"1"`, `"2"`, `"3
       (a das moitas, que já falhava antes).
 - **Fim dos worktrees** (decisão do usuário, 08/12/2026): todo o trabalho fica na pasta do
       OneDrive. O `C:\dev` (worktrees `etapa17` e `etapa18`) é apagado depois desta junção.
+
+## Conferência da pasta depois da junção (08/12/2026 — notebook)
+**O que estava errado**: o `main` da pasta do OneDrive tinha ficado na **Etapa 17b** (`fafce99`):
+a junção com os chefões existia só no ramo `etapa18` (commit `a02a15a`), que ninguém tinha
+juntado ao `main` — e a pasta é a fonte única da verdade. O jogo **rodava sem os chefões** (não
+havia `scripts/combate.gd`, `scripts/chefe*.gd` nem `data/chefoes.json` na pasta).
+- **Corrigido**: `git merge --ff-only etapa18` (fast-forward, sem conflito — `a02a15a` já tinha
+  os dois lados) e `git worktree prune` (os worktrees `C:\dev\tropeiros-etapa17` e
+  `C:\dev\tropeiros-etapa18` não existem mais; as branches `etapa17` e `etapa18` ficaram).
+  O `main` está em `a02a15a`, com **4 commits à frente** do `origin` (que está na Etapa 17).
+- **Cuidado (novo)**: depois de um merge que traz **scripts novos com `class_name`** (o
+  `Combate`, o `Chefe`, etc.), o cache de classes do Godot (`res://.godot/`) fica velho e o
+  autoteste quebra com `Could not find type "Combate" in the current scope`. **Rode
+  `godot_console --headless --path . --import` antes de testar.** O `Jogar.bat` já faz isso;
+  o guarda de testes da RTX 3060 (`..\.claude\testes\trabalhador.ps1`) **não** — foi corrigido
+  para rodar o `--import` antes do autoteste.
+- **Autoteste (notebook, máquina livre)**: Fase 1 **212 OK, 1 FALHA** (a da onça, a do baseline);
+  Fase 3 (`--fase=3`) **169 OK, 0 falhas — TUDO OK**.
+- **As 7 falhas do Guardião são de ritmo, não de código**: com o autoteste completo rodando
+  **junto** de outras coisas, o `--so=guardiao` falha em 7 checagens (todas em cascata a partir
+  de "junto de um pilar, o golem vem"). Sozinho, ou com a máquina livre, passa. A IA do golem
+  roda em `_process` (não em `_physics_process`), e o teste espera por `physics_frame`: quando a
+  CPU está dividida, o golem não chega ao pilar dentro dos 15 s de relógio do teste. **Não rodar
+  dois autotestes ao mesmo tempo** — é o mesmo problema das 7 falhas do baseline.
+  **Causa mais comum**: outra sessão do Claude Code rodando teste na **mesma máquina** (o
+  usuário trabalha em duas sessões ao mesmo tempo). Checar com `tasklist | findstr Godot`
+  antes de conferir o número de falhas.
+- **Corrigido um crash que engolia o resto do teste** (`main.gd`, `_test_caminho`): o `esperas[0]`
+  estourava o array na Fase 2 (lá o rancho do Iapó se chama "Estação de Castro", e as rodas de
+  espera do vau não nascem) e **abortava a função**, sumindo com as checagens seguintes. Agora
+  há uma guarda (`esperas.is_empty()`). A Fase 2 subiu de **81 OK para 154 OK** — as 4 falhas
+  do Iapó continuam (é conteúdo, fica para uma etapa própria).
+- **Autoteste final** (notebook, com a correção): Fase 1 **212 OK, 1 FALHA** (a da onça, o
+  baseline). Bench: **125,9 médio / 55,8 no 1% pior** (faixa normal do notebook).
 
 ## Problema "a tela pisca e trava ao virar o mouse" (notebook, 04/12/2026)
 - Não reproduzido: bench normal 59/44 FPS; `--bench --giro` (gira a câmera como o mouse) 54/38, pior
