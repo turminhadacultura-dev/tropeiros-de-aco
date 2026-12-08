@@ -1074,6 +1074,53 @@ pesado → o pulo é curtinho e a cascata baixa); o **desafio da era é a cachoe
   enquanto ela não tinha chefão. **Com o chefão da Etapa 19b, ele deixa de aparecer** (assim
   como o do Peabiru).
 
+## Etapa 19c (08/12/2026 — a trilha sonora das fases 1 a 4)
+**Decisão do usuário** (08/12/2026): ligar a proposta de `..\Conteúdo\musicas\PROPOSTA-TRILHA-SONORA.md`
+nas fases 1 a 4 ("liga a proposta das fases 1 a 4 no jogo"). Antes o jogo não tocava música
+nenhuma: só o som sintetizado do `audio.gd`, que continua por cima.
+- [x] **`audio/musica/` (novo)**: 24 faixas em **OGG Vorbis** (69 MB; as MP3 originais dariam
+      ~87 MB), com nomes sem acento. O `LEIAME.md` da pasta diz de que MP3 veio cada uma. A
+      conversão foi feita fora do Godot (Python: `miniaudio` decodifica, `soundfile` grava o OGG
+      — **escrevendo em pedaços**: gravar o arquivo de uma vez derruba o libsndfile).
+- [x] **`scripts/musica.gd` (novo, `class_name Musica`)**: dois players com **fade cruzado** (2 s);
+      `pedir(momento, fase, abafar, delta)` a cada quadro; `GERAIS` (título, abertura, perigo,
+      fenda, final, vitória) e `POR_FASE` (exploração com 2 faixas alternando, pouso, noite,
+      chefe). Momento que a fase não tem cai na exploração. Um pedido comum só troca a música
+      depois de **3 s firme** (para não ficar pulando ao passar na beira de um pouso); chefe,
+      perigo, fenda, título, final e o silêncio do salto entram **na hora**; o perigo **segura
+      6 s** depois de passar. Volume −9 dB (abaixo do som do mundo); **baixa mais 7 dB** durante
+      narração, diário, recompensa, pausa e desafio ativo. `fanfarra("vitoria", 15)` na vitória
+      sobre o chefão. As faixas terminam em fade: no fim de uma, entra a outra da lista.
+- [x] **`main.gd`**: `musica` criada no `_ready` (desligada no autoteste, nas capturas e com
+      `--sem_musica`); `_momento_musica()` (a ordem é a prioridade: título/abertura, salto =
+      silêncio, fenda, final, carta, **chefe** (`_combate.estado` intro/luta), **perigo**, noite
+      (`day.night > 0.5`), pouso (a 22 m de um rancho/estação), exploração); `_atualizar_musica()`
+      no começo do `_process` (antes da saída da fenda).
+- [x] **`perigos.gd`**: `ameaca()` — vigia desconfiando (`detect > 0.35`), enxame atacando ou
+      onça na espreita/no bote.
+- [x] **Autoteste**: `_test_musica` (também `--so=musica`): as faixas de todos os momentos das
+      fases 1–4 existem, a fase sem pouso cai na exploração, o salto é silêncio, de noite toca a
+      da noite. Isolado no notebook: **TUDO OK**. Não toca som (a música fica desligada no teste).
+      **Autoteste completo (notebook, máquina livre, 08/12/2026): 217 OK, 1 FALHA** — a da onça,
+      o baseline do notebook (antes: 212 OK; +5 da música, nenhuma regressão). A RTX 3060 não
+      estava de guarda (batimento de 04:46): o número oficial fica para quando ela estiver.
+- **Os commits**: a Etapa 19 (Fase 4) já estava no índice, separada por outra sessão (o
+      `main.gd` no índice não tem a música). A 19c entra num commit próprio, depois dela.
+- [x] **Bench** (notebook, com outro Godot rodando na máquina — números de comparação, não de
+      referência): Fase 1, alternando sem/com música: **35,8 / 35,9 e 35,8 / 35,9** médio. Empate.
+- [x] **Conferido no log** (`Música: <momento> (fase N) -> <faixa>`): Fase 1 de noite → `f1_noite`;
+      Fase 2 de dia → `f2_exploracao_1`; Fase 4 de dia → `f4_exploracao_2`.
+- **Não conferido de ouvido** (o Claude não escuta): o volume da música contra o vento e os
+      bichos, o fade, e se alguma faixa tem voz cantada. **O usuário precisa jogar e ouvir.**
+- **Cuidado**: o salto faz `reload_current_scene()` — a música morre junto e a cena nova começa
+      a dela. Durante o salto o momento é "silencio" (o relógio acelerado e o apito ficam sozinhos).
+- **O que ficou de fora da proposta**: `Emboscada na Selva` (pasta `puzzle/`) — não há desafio
+      com tempo no jogo para ela; o `16-Bit Retro Mix` (estava com "?"); o som da `cachoeira-1`
+      nas cascatas da Fase 4 (seria som 3D no lugar, não música). A `f4_chefe` está ligada, mas só
+      toca quando a luta do Reflexo de Aço existir (Etapa 19b).
+- **Para o usuário decidir**: as lacunas da proposta (vinheta do salto, vinheta do desmaio,
+      faixa de ferro/vapor da Fase 2) e os dois conflitos (Duelo na Fronteira, Noite das Lanternas).
+
 ## Conferência da pasta depois da junção (08/12/2026 — notebook)
 **O que estava errado**: o `main` da pasta do OneDrive tinha ficado na **Etapa 17b** (`fafce99`):
 a junção com os chefões existia só no ramo `etapa18` (commit `a02a15a`), que ninguém tinha

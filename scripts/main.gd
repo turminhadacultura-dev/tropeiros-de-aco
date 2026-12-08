@@ -78,6 +78,8 @@ var _sfx: AudioStreamPlayer
 ## O som do salto temporal (o relógio e o apito): tem player próprio porque o
 ## do mundo pode estar tocando outra coisa quando o pulso dispara.
 var _sfx_salto: AudioStreamPlayer
+## A trilha sonora (Etapa 19c): `musica.gd` escolhe a faixa pelo momento do jogo.
+var musica: Musica
 var _chime: AudioStreamWAV
 var _fanfare: AudioStreamWAV
 ## Os sons do ciclo da gravidade (a Fase 4): o sino do ar leve e o baque do
@@ -305,6 +307,11 @@ func _ready() -> void:
 	_sfx_salto = AudioStreamPlayer.new()
 	_sfx_salto.volume_db = -4.0
 	add_child(_sfx_salto)
+	musica = Musica.new()
+	musica.name = "Musica"
+	# O autoteste e as capturas ficam sem música (não mudam o ritmo do teste).
+	musica.ligada = not _em_teste and not _args.has("shot") and not _args.has("sem_musica")
+	add_child(musica)
 	ui.start_pressed.connect(_start_game)
 	ui.folha_closed.connect(_start_game)
 	ui.restart_pressed.connect(_restart)
@@ -1513,6 +1520,45 @@ func _on_chefe_comecou() -> void:
 		perigos.process_mode = Node.PROCESS_MODE_DISABLED
 
 
+## Em que momento o jogo está, para a trilha sonora (Etapa 19c). A ordem é a
+## prioridade: o chefão e o perigo passam na frente da noite e do pouso.
+func _momento_musica() -> String:
+	match state:
+		State.TITLE:
+			return "abertura" if _folha_aberta else "titulo"
+		State.SALTO:
+			return "silencio"
+		State.FENDA:
+			return "fenda"
+		State.ENDING:
+			return "final"
+	if state == State.NARRATION and _story_kind == "carta":
+		return "abertura"
+	if _combate != null and _combate.estado in ["intro", "luta"]:
+		return "chefe"
+	if perigos != null and perigos.enabled and perigos.ameaca():
+		return "perigo"
+	if day.night > 0.5:
+		return "noite"
+	for r in ranchos:
+		if r.global_position.distance_to(player.global_position) < 22.0:
+			return "pouso"
+	return "exploracao"
+
+
+func _atualizar_musica(delta: float) -> void:
+	if musica == null or not musica.ligada:
+		return
+	# A música baixa enquanto o jogador lê ou faz um desafio.
+	var abafar := state in [State.NARRATION, State.REWARD, State.JOURNAL, State.VIEWER, State.SORT, State.PAUSED]
+	if not abafar:
+		for ch in challenges:
+			if ch.active:
+				abafar = true
+				break
+	musica.pedir(_momento_musica(), _fase.id_atual, abafar, delta)
+
+
 ## O chefe caiu: a 10ª página (a vitória) e, ao fechar, o salto.
 func _on_chefe_vencido() -> void:
 	if perigos != null:
@@ -1524,6 +1570,7 @@ func _on_chefe_vencido() -> void:
 	_reward_index = i
 	_save_progress()
 	_play(_fanfare)
+	musica.fanfarra("vitoria", 15.0)
 	var v := _combate.dados.get("vitoria", {}) as Dictionary
 	ui.show_reward("🐴", str(v.get("titulo", "Vitória")), str(v.get("texto", "")), {}, str(v.get("proximo", "")))
 	_set_state(State.REWARD)
@@ -4065,6 +4112,7 @@ func _process(delta: float) -> void:
 	if state == State.LOADING or player == null:
 		return
 	_medir_fps(delta)
+	_atualizar_musica(delta)
 	if state == State.FENDA:
 		return   # do outro lado da fenda, o tempo da fase está parado
 	var pp := player.global_position
@@ -4440,6 +4488,7 @@ func _run_selftest() -> void:
 			"furnas": r = await _test_furnas()
 			"guardiao": r = await _test_guardiao()
 			"fenda": r = await _test_fenda()
+			"musica": r = _test_musica()
 		print("RESULTADO: " + ("TUDO OK" if r else "HÁ FALHAS"))
 		await _frames(30)
 		get_tree().quit(0 if r else 1)
@@ -4732,6 +4781,7 @@ func _run_selftest() -> void:
 	all_ok = await _test_trem() and all_ok
 	all_ok = await _test_travessia() and all_ok
 	all_ok = await _test_fenda() and all_ok
+	all_ok = _test_musica() and all_ok
 
 	var trail_len := 0.0
 	for k in range(1, world.trail.size()):
@@ -4864,7 +4914,35 @@ func _test_peabiru() -> bool:
 
 ## A Fase 4 (as Furnas do Espelho): o ciclo da gravidade, a cascata que sobe e
 ## o eco do cristal. Roda com `--fase=4 --so=furnas`.
-
+## A trilha sonora (Etapa 19c): cada momento de cada fase pronta tem faixa, os
+## arquivos existem, e o jogo pede o momento certo. Não toca nada (no autoteste a
+## música fica desligada).
+func _test_musica() -> bool:
+	var ok := true
+	var m := Musica.new()
+	var faltam: Array[String] = []
+	for f in [1, 2, 3, 4]:
+		for mom in ["exploracao", "pouso", "noite", "chefe", "perigo", "fenda", "titulo", "abertura", "final", "vitoria"]:
+			var lista := m.faixas_de(mom, f)
+			if lista.is_empty():
+				faltam.append("%s/%d" % [mom, f])
+			for nome in lista:
+				if not ResourceLoader.exists(Musica.DIR + str(nome) + ".ogg"):
+					faltam.append(str(nome))
+	ok = _check(faltam.is_empty(), "música: as faixas das fases 1–4 existem %s" % str(faltam)) and ok
+	ok = _check(m.faixas_de("pouso", 3) == m.faixas_de("exploracao", 3), "música: fase sem música de pouso cai na exploração") and ok
+	ok = _check(m.faixas_de("silencio", 1).is_empty(), "música: o salto é em silêncio") and ok
+	m.free()
+	var st0 := state
+	state = State.SALTO
+	ok = _check(_momento_musica() == "silencio", "música: no salto, silêncio") and ok
+	state = State.PLAYING
+	var n0 := day.night
+	day.night = 0.9
+	ok = _check(_momento_musica() in ["noite", "pouso", "perigo", "chefe"], "música: de noite toca a da noite") and ok
+	day.night = n0
+	state = st0
+	return ok
 
 
 func _test_furnas() -> bool:
