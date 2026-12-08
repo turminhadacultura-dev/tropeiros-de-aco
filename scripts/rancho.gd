@@ -21,6 +21,8 @@ var _quadro: Label3D
 var porta_local := Vector3(0, 1.2, 7.2)
 ## Altura local do piso da plataforma (estação).
 var plataforma_topo := 0.0
+## Onde fica o relógio de bolso na mesa do mestre de estação (só na estação).
+var relogio_local := Vector3.ZERO
 
 
 func build(p_nome: String, seed_value: int, p_estacao: bool = false, trilho_y: float = 0.0) -> void:
@@ -335,6 +337,12 @@ func _estacao(b: MeshBuf, trilho_y: float) -> void:
 	_quadro.rotation.y = PI
 	_quadro.text = "HORÁRIO DOS TRENS"
 	add_child(_quadro)
+	# A mesa do mestre de estação: uma caixa de ferramentas na plataforma, onde
+	# fica o relógio de bolso (o desafio da era da Fase 2).
+	var mesa := Vector3(3.6, topo, -12.8)
+	_box(b, mesa + Vector3(0, 0.25, 0), Vector3(0.55, 0.25, 0.38), Color(0.36, 0.26, 0.16), Basis())
+	_box(b, mesa + Vector3(0, 0.51, 0), Vector3(0.58, 0.03, 0.41), Color(0.44, 0.33, 0.2), Basis())
+	relogio_local = mesa + Vector3(0, 0.55, 0)
 
 
 ## Uma água de telhado (chapa fina) entre dois pontos do plano YZ.

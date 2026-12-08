@@ -149,6 +149,8 @@ static func make(id: String) -> Node3D:
 		"marco_antigo": return marco()
 		"vaga_lume": return vaga_lume()
 		"nuvem": return nuvem()
+		"relogio": return relogio()
+		"cruzamento": return cruzamento()
 	if id.begins_with("pedra_empilhada"):
 		return pedras_empilhadas(id.hash())
 	return caixote()
@@ -298,6 +300,62 @@ static func pinhao() -> Node3D:
 	var n := _node(b)
 	n.scale = Vector3.ONE * 1.7
 	return n
+
+
+## O relógio de bolso do mestre da estação (Fase 2): latão polido, mostrador
+## branco com os ponteiros parados, a coroa de corda e a corrente.
+static func relogio() -> Node3D:
+	var b := MeshBuf.new()
+	var latao := Color(0.74, 0.57, 0.23)
+	var prata := Color(0.86, 0.86, 0.9)
+	# O corpo, deitado de lado: um disco de latão.
+	ell(b, Vector3(0, 0.016, 0), Vector3(0.058, 0.016, 0.058), latao)
+	# O aro e o mostrador.
+	tube(b, _arc(Vector3(0, 0.03, 0), 0.052, 0.0, TAU, 16), 0.006, latao.lightened(0.15), 4)
+	ell(b, Vector3(0, 0.031, 0), Vector3(0.047, 0.004, 0.047), Color(0.93, 0.9, 0.8))
+	# Os ponteiros: 14h24 (o horário da primeira partida).
+	box(b, Vector3(0.014, 0.036, -0.006), Vector3(0.018, 0.002, 0.003), Color(0.16, 0.14, 0.12), Basis(Vector3.UP, deg_to_rad(28)))
+	box(b, Vector3(-0.004, 0.037, 0.018), Vector3(0.003, 0.002, 0.026), Color(0.16, 0.14, 0.12), Basis(Vector3.UP, deg_to_rad(-18)))
+	ell(b, Vector3(0, 0.038, 0), Vector3(0.005, 0.003, 0.005), Color(0.2, 0.16, 0.1))
+	# A coroa de corda, de lado.
+	ell(b, Vector3(0.062, 0.016, 0), Vector3(0.01, 0.01, 0.014), prata, Basis(Vector3.FORWARD, deg_to_rad(90)))
+	# O argolinha e a corrente, caída no chão.
+	tube(b, _arc(Vector3(0, 0.012, 0.075), 0.019, 0.0, TAU, 12), 0.005, prata, 4)
+	for k in 4:
+		ell(b, Vector3(0.02 + k * 0.03, 0.007, 0.1 + k * 0.016), Vector3(0.014, 0.006, 0.01), prata.darkened(0.15), Basis(Vector3.UP, deg_to_rad(22 * k)))
+	return _node(b)
+
+
+## O cruzamento da linha (Fase 2): tabuado atirado sobre os trilhos, a
+## cruzinha branca de madeira e o sino do guarda. O +X local é a direção de
+## quem atravessa; o +Z local corre junto com a linha.
+static func cruzamento() -> Node3D:
+	var b := MeshBuf.new()
+	var tabua := Color(0.56, 0.43, 0.27)
+	var tabua_escura := Color(0.45, 0.33, 0.2)
+	var branco := Color(0.87, 0.85, 0.78)
+	var ferro := Color(0.24, 0.24, 0.25)
+	# Tabuado atravessado: as tábuas correm de um lado do trilho ao outro,
+	# acima do lastro (para o tabuado se ver de longe).
+	for k in 7:
+		var z := -0.78 + k * 0.26
+		box(b, Vector3(0, 0.21, z), Vector3(1.05, 0.03, 0.115), tabua if k % 2 == 0 else tabua_escura)
+	# Coxins de ferro segurando o tabuado nas cabeceiras.
+	for sx in [-1.0, 1.0]:
+		box(b, Vector3(sx * 0.52, 0.09, 0), Vector3(0.06, 0.09, 0.95), ferro)
+	# A cruzinha de madeira, de frente para quem vem no trem (as pranchas
+	# giradas em Z formam o X quando se olha ao longo da linha). O poste vai
+	# do chão até acima da cruzinha, senão ela fica solta no ar.
+	var madeira := Color(0.32, 0.25, 0.18)
+	box(b, Vector3(1.4, 1.0, -1.5), Vector3(0.055, 2.0, 0.055), madeira)
+	box(b, Vector3(1.4, 1.85, -1.5), Vector3(0.03, 0.6, 0.13), branco, Basis(Vector3.BACK, deg_to_rad(38)))
+	box(b, Vector3(1.4, 1.85, -1.5), Vector3(0.03, 0.6, 0.13), branco, Basis(Vector3.BACK, deg_to_rad(-38)))
+	# O sino do guarda, do outro lado da linha e do outro lado do tabuado
+	# (para não tapar a cruzinha de quem está chegando).
+	box(b, Vector3(-1.6, 0.71, 1.5), Vector3(0.05, 1.42, 0.05), madeira)
+	ell(b, Vector3(-1.6, 1.42, 1.5), Vector3(0.09, 0.1, 0.09), Color(0.55, 0.42, 0.18))
+	box(b, Vector3(-1.6, 1.56, 1.5), Vector3(0.02, 0.06, 0.02), ferro)
+	return _node(b)
 
 
 static func sapo() -> Node3D:

@@ -18,6 +18,9 @@ const EYE_CROUCH := 0.95
 const CROUCH := 2.0
 
 var enabled := false
+## Congelado: o corpo para de obedecer à física (a travessia da linha mexe na
+## posição do jogador por tween — sem isso, a gravidade briga com o tween).
+var frozen := false
 var mouse_sens := 0.0022
 var world: WorldGen
 var head: Node3D
@@ -144,6 +147,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if frozen:
+		# O tween manda na posição: a física não mexe (nem na gravidade).
+		velocity = Vector3.ZERO
+		return
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 

@@ -113,6 +113,20 @@ var trem: Locomotiva
 var ranchos: Array[Rancho] = []
 var enchente: Enchente
 var chuva: Chuva
+## O desafio da era da Fase 2 (a travessia da linha): os cruzamentos, um em
+## cada toca do desafio. Cada um: {"toca", "node", "dir", "feito"}.
+var _cruzamentos: Array[Dictionary] = []
+## O relógio de bolso do mestre da estação (sem ele, o jogador não sabe a hora).
+var _relogios: Array[Node3D] = []
+var _relogio_pegado := false
+## A travessia em curso (o movimento do jogador pelo tabuado).
+var _travessia_tween: Tween
+## De qual cruzamento o foco está olhando.
+var _focus_cruz := -1
+## O texto do próximo trem, guardado por quadro (o HUD e o aviso do
+## cruzamento precisam dele; não vale refazer a conta duas vezes por quadro).
+var _proximo_trem_cache := ""
+var _proximo_trem_quadro := -1
 ## A chuva do Iapó começa quando o jogador chega a esta distância (pela trilha) do pouso.
 const CHUVA_ANTES := 260.0
 var _dormir_em: Rancho
@@ -1443,6 +1457,12 @@ func _desmaio(motivo: String = "") -> void:
 	if _fainting:
 		return
 	_fainting = true
+	# Uma travessia em curso (o trem pegou o jogador no meio da linha) é
+	# cortada: o desmaio leva o jogador para a estação.
+	if _travessia_tween != null:
+		_travessia_tween.kill()
+		_travessia_tween = null
+	player.frozen = false   # a travessia cortada não deixa o jogador preso
 	player.enabled = false
 	var tw := create_tween()
 	tw.tween_property(ui.fade, "color:a", 1.0, 1.2)
@@ -1778,6 +1798,151 @@ func _build_ferrovia() -> void:
 	for r in ranchos:
 		var sp := ferrovia.s_perto(r.global_position)
 		r.set_quadro(trem.quadro(float(sp["s"])))
+	_build_era_desafio()
+
+
+## O desafio da era da Fase 2 (Etapa 16b): a travessia da linha.
+##
+## O cruzamento fica no ponto da linha onde o caminho da toca entra na mata:
+## o tabuado atirado sobre os trilhos, a cruzinha de madeira e o sino. O
+## relógio de bolso do mestre fica na mesa de cada estação — sem ele o jogador
+## não sabe a hora do próximo trem.
+func _build_era_desafio() -> void:
+	var era := _fase.desafio_era(_fase.id_atual)
+	var tipo := str(era.get("tipo", ""))
+	if tipo == "travessia":
+		# O relógio de bolso, na mesa do mestre de estação.
+		for r in ranchos:
+			if not r.estacao or r.relogio_local == Vector3.ZERO:
+				continue
+			var w := Props.make("relogio")
+			w.name = "Relogio"
+			r.add_child(w)
+			w.global_position = r.global_transform * r.relogio_local
+			_relogios.append(w)
+		for i in era.get("tocas", []) as Array:
+			var idx := int(i)
+			if idx < 0 or idx >= sites.size():
+				continue
+			var acesso := world.site_access[idx]
+			var toca := world.site_points[idx]
+			var dir := Vector3(toca.x - acesso.x, 0.0, toca.z - acesso.z)
+			if dir.length() < 1.0:
+				continue
+			dir = dir.normalized()
+			var node := Props.make("cruzamento")
+			node.name = "Cruzamento%02d" % (idx + 1)
+			add_child(node)
+			node.global_position = acesso
+			# O +X local da peca e a direcao de quem atravessa.
+			node.rotation.y = atan2(-dir.z, dir.x)
+			_cruzamentos.append({"toca": idx, "node": node, "dir": dir, "feito": false})
+
+
+## A toca tem o desafio da travessia? (e a travessia já foi feita?)
+func _cruzamento_da_toca(i: int) -> int:
+	for k in _cruzamentos.size():
+		if int(_cruzamentos[k]["toca"]) == i:
+			return k
+	return -1
+
+
+## A travessia desta toca já foi feita? (as tocas sem o desafio da era: sim,
+## de uma vez — senão a página delas nunca sairia.)
+func _travessia_feita(i: int) -> bool:
+	var k := _cruzamento_da_toca(i)
+	if k < 0:
+		return true
+	return bool(_cruzamentos[k]["feito"])
+
+## A travessia da linha: o jogador atravessa o tabuado do cruzamento. O trem é
+## fatal — se ele passar no meio, o jogador desmaia e a travessia não vale.
+func _atravessar(k: int) -> void:
+	if state != State.PLAYING or k < 0 or k >= _cruzamentos.size():
+		return
+	if _travessia_tween != null:
+		return   # já está atravessando (não começa uma segunda por cima)
+	var cz := _cruzamentos[k]
+	if bool(cz["feito"]):
+		return
+	var node := cz["node"] as Node3D
+	if node == null or not is_instance_valid(node):
+		return
+	var dir := cz["dir"] as Vector3
+	# De que lado o jogador está? A travessia vai para o outro.
+	var lado := 1.0
+	if (player.global_position - node.global_position).dot(dir) < 0.0:
+		lado = -1.0
+	var para := node.global_position + dir * (-lado * 2.2)
+	para.y = world.height_at(para.x, para.z)
+	player.velocity = Vector3.ZERO
+	player.enabled = false
+	player.frozen = true   # a física não briga com o tween da travessia
+	var tw := create_tween()
+	_travessia_tween = tw
+	tw.tween_property(player, "global_position", para, 1.5).set_trans(Tween.TRANS_SINE)
+	await get_tree().create_timer(1.5).timeout
+	if _travessia_tween != tw:
+		return   # o desmaio cortou a travessia no meio
+	_travessia_tween = null
+	player.enabled = true
+	player.frozen = false
+	player.velocity = Vector3.ZERO
+	cz["feito"] = true
+	_play(_chime)
+	ui.show_toast("Você atravessou a linha.", 2.5)
+	# O desafio da toca pode ter acabado com a travessia.
+	var i := int(cz["toca"])
+	if i >= 0 and i < stage.size() and stage[i] == 1 and challenges[i].is_done():
+		await get_tree().create_timer(0.6).timeout
+		_complete(i)
+
+
+## O relógio de bolso do mestre da estação: com ele, o jogador sabe a hora do
+## próximo trem (e o jogo passa a mostrar no canto da tela).
+func _pegar_relogio() -> void:
+	if _relogio_pegado:
+		return
+	_relogio_pegado = true
+	# Com um relógio no bolso, os das outras mesas somem (é o mesmo relógio do
+	# mestre da estação, que viaja com ele).
+	for w in _relogios:
+		if is_instance_valid(w):
+			w.visible = false
+	_play(_chime)
+	ui.show_toast("O relógio de bolso do mestre da estação.\nAgora você sabe a hora do próximo trem: %s." % _proximo_trem_texto(), 7.0)
+	_save_progress()
+
+
+## O próximo trem que passa onde o jogador está (o relógio de bolso serve
+## para isso): "14h50 (rumo a Sorocaba)".
+##
+## O texto é calculado uma vez por quadro (o HUD e o aviso do cruzamento
+## precisam dele): um `s_perto` sem palpite varre a linha inteira.
+func _proximo_trem_texto() -> String:
+	if _proximo_trem_quadro == Engine.get_process_frames():
+		return _proximo_trem_cache
+	_proximo_trem_quadro = Engine.get_process_frames()
+	_proximo_trem_cache = ""
+	if trem == null or ferrovia == null:
+		return _proximo_trem_cache
+	var perto := ferrovia.s_perto(player.global_position)
+	var s := float(perto["s"])
+	var agora := day.hour
+	var melhor := -1.0
+	var melhor_sentido := 0
+	for p in trem.passagens_em(s):
+		var h := float(p[0])
+		if h <= agora:
+			h += 24.0
+		if melhor < 0.0 or h < melhor:
+			melhor = h
+			melhor_sentido = int(p[1])
+	if melhor < 0.0:
+		return _proximo_trem_cache
+	var rumo := "rumo a Sorocaba" if melhor_sentido > 0 else "rumo a Viamão"
+	_proximo_trem_cache = "%s (%s)" % [Locomotiva.hora_texto(melhor), rumo]
+	return _proximo_trem_cache
 
 
 ## O trem passa: tira a mula da linha e, se pegar o jogador, ele desmaia.
@@ -2290,11 +2455,15 @@ func _arrive(i: int) -> void:
 	_save_progress()
 	var c := _camp(i)
 	var ch := _challenge_spec(i)
+	var instrucao := str(ch.get("instruction", ""))
+	# O desafio da era (a travessia da linha) entra no painel da história.
+	if _cruzamento_da_toca(i) >= 0:
+		instrucao += "\n\nDesafio da era: a linha de ferro separa esta toca do caminho. Pegue o relógio de bolso na estação e atravesse no cruzamento, na janela entre dois trens."
 	ui.show_story("Esconderijo %d de %d" % [i + 1, sites.size()], str(c.get("title", "")), str(c.get("narration", "")),
-		"Desafio: " + str(ch.get("title", "")), str(ch.get("instruction", "")), "Vamos lá   [E]")
+		"Desafio: " + str(ch.get("title", "")), instrucao, "Vamos lá   [E]")
 	_story_kind = "camp"
 	_set_state(State.NARRATION)
-	_say(str(c.get("narration", "")) + " " + str(ch.get("instruction", "")))
+	_say(str(c.get("narration", "")) + " " + instrucao)
 
 
 ## A carta do Joaquim, no começo de um jogo novo: traz a pista do 1º pouso.
@@ -2358,6 +2527,10 @@ func _on_target_found(ch: Challenge, t: Dictionary) -> void:
 	ui.show_toast(msg, 2.5)
 	_save_progress()
 	if ch.is_done() and stage[ch.index] == 1:
+		if not _travessia_feita(ch.index):
+			# Falta o desafio da era desta toca (a travessia da linha).
+			ui.show_toast("Falta o desafio da era desta toca — a página só sai depois.", 4.0)
+			return
 		await get_tree().create_timer(0.9).timeout
 		_complete(ch.index)
 
@@ -2580,6 +2753,11 @@ func _update_objective() -> void:
 		lines = ["☐  Organize as tocas na ordem da viagem (junto ao fogo)"] as Array[String]
 		if miss > 0:
 			lines = ["Faltam %d acampamentos antes" % miss] as Array[String]
+	# O desafio da era: a travessia da linha (Fase 2).
+	var era := _fase.desafio_era(_fase.id_atual)
+	if str(era.get("tipo", "")) == "travessia" and _cruzamento_da_toca(i) >= 0:
+		var feito := _travessia_feita(i)
+		lines.append(("✓" if feito else "☐") + "  Atravesse a linha no cruzamento, na janela entre dois trens")
 	ui.set_objective(str(spec.get("title", "Desafio")), lines)
 
 
@@ -2595,6 +2773,12 @@ func _prompt_text() -> String:
 			if _preso_na_cheia() and _dormir_em == _rancho_iapo():
 				return "[E]  Dormir no pouso: de manhã a água deve baixar"
 			return "[E]  Dormir no pouso até o dia raiar"
+		"travessia":
+			if _relogio_pegado:
+				return "[E]  Atravessar a linha  (próximo trem %s)" % _proximo_trem_texto()
+			return "[E]  Atravessar a linha  (sem o relógio, você não sabe a hora)"
+		"relogio":
+			return "[E]  Pegar o relógio de bolso"
 		"fire":
 			return "[E]  Descansar junto ao fogo até anoitecer" if _rest_need == "night" else "[E]  Descansar junto ao fogo até o Sol voltar"
 		"sort":
@@ -2643,6 +2827,9 @@ func _set_state(s: State) -> void:
 	ui.sorter.visible = s == State.SORT
 	if s != State.TITLE:
 		ui.title.visible = false
+		# A folha de rota é da abertura: fora do título ela some (senão fica por
+		# cima do jogo e, sendo tela cheia, come os cliques que prendem o mouse).
+		ui.folha.visible = false
 	day.running = s != State.PAUSED and s != State.TITLE
 
 
@@ -2798,6 +2985,11 @@ Para descer, aperte [E].", 6.0)
 		"dormir":
 			await _dormir(_dormir_em)
 			return
+		"travessia":
+			await _atravessar(_focus_cruz)
+			return
+		"relogio":
+			_pegar_relogio()
 		"sort":
 			pass
 		_:
@@ -3121,6 +3313,10 @@ func _process(delta: float) -> void:
 	if _escort:
 		_update_escort(delta)
 	ui.clock.text = day.clock_text()
+	# O relógio de bolso: a hora do próximo trem onde o jogador está.
+	ui.relogio.text = ""
+	if _relogio_pegado and trem != null and state == State.PLAYING:
+		ui.relogio.text = "Próximo trem: %s" % _proximo_trem_texto()
 	ui.counter.text = "Páginas  %d / %d" % [collected.count(true), obras.size()]
 
 	# Bússola: o destino em léguas, e a tira de pontos cardeais do instrumento.
@@ -3145,6 +3341,7 @@ func _process(delta: float) -> void:
 	_focus_kind = ""
 	_focus_target = {}
 	_focus_ch = null
+	_focus_cruz = -1
 	var gz := {}
 	if state == State.PLAYING:
 		var cam := player.camera.global_position
@@ -3183,6 +3380,29 @@ func _process(delta: float) -> void:
 				if cam.distance_to(porta) < 5.0 and (porta - cam).normalized().dot(fwd) > 0.55:
 					_focus_kind = "dormir"
 					_dormir_em = r
+					break
+		# O relógio de bolso na mesa da estação (o desafio da era da Fase 2).
+		if _focus_kind == "" and not _relogio_pegado and not (montaria != null and montaria.ridden()):
+			for w in _relogios:
+				if not is_instance_valid(w):
+					continue
+				var p := w.global_position + Vector3(0, 0.12, 0)
+				if cam.distance_to(p) < 2.8 and (p - cam).normalized().dot(fwd) > 0.55:
+					_focus_kind = "relogio"
+					break
+		# O cruzamento: a travessia da linha (o desafio da era da Fase 2).
+		if _focus_kind == "" and not (montaria != null and montaria.ridden()):
+			for k in _cruzamentos.size():
+				var cz := _cruzamentos[k]
+				if bool(cz["feito"]):
+					continue
+				var n := cz["node"] as Node3D
+				if not is_instance_valid(n):
+					continue
+				var p := n.global_position + Vector3(0, 1.0, 0)
+				if cam.distance_to(p) < 5.0 and (p - cam).normalized().dot(fwd) > 0.5:
+					_focus_kind = "travessia"
+					_focus_cruz = k
 					break
 		if _focus_kind == "" and montaria != null:
 			if montaria.ridden():
@@ -3259,6 +3479,13 @@ func _save_progress() -> void:
 	if montaria != null:
 		var mp := montaria.mule.global_position
 		cfg.set_value("progresso", "mula", {"pos": mp, "rumo": montaria.mule.global_rotation.y, "montado": montaria.ridden()})
+	# O desafio da era: o relógio de bolso no bolso e as travessias ja feitas.
+	cfg.set_value("progresso", "relogio", _relogio_pegado)
+	var cruzadas := []
+	for cz in _cruzamentos:
+		if bool(cz["feito"]):
+			cruzadas.append(int(cz["toca"]))
+	cfg.set_value("progresso", "cruzamentos", cruzadas)
 	cfg.save(save_path)
 
 
@@ -3289,6 +3516,17 @@ func _load_progress() -> bool:
 	if bool(cfg.get_value("progresso", "lanterna", false)):
 		player.set_lantern(true)
 	_flags = cfg.get_value("progresso", "flags", {})
+	# O desafio da era: o relógio de bolso e as travessias ja feitas.
+	_relogio_pegado = bool(cfg.get_value("progresso", "relogio", false))
+	for w in _relogios:
+		if is_instance_valid(w):
+			w.visible = not _relogio_pegado
+	for cz in _cruzamentos:
+		cz["feito"] = false
+	for i in cfg.get_value("progresso", "cruzamentos", []) as Array:
+		var k := _cruzamento_da_toca(int(i))
+		if k >= 0:
+			_cruzamentos[k]["feito"] = true
 	if _preso_na_cheia():
 		enchente.force("cheio")
 		chuva.agora(1.0)
@@ -3335,6 +3573,7 @@ func _run_selftest() -> void:
 			"perigos": r = await _test_perigos()
 			"fauna": r = await _test_fauna()
 			"trem": r = await _test_trem()
+			"travessia": r = await _test_travessia()
 		print("RESULTADO: " + ("TUDO OK" if r else "HÁ FALHAS"))
 		await _frames(30)
 		get_tree().quit(0 if r else 1)
@@ -3581,6 +3820,7 @@ func _run_selftest() -> void:
 	all_ok = await _test_melhorias() and all_ok
 	all_ok = await _test_final() and all_ok
 	all_ok = await _test_trem() and all_ok
+	all_ok = await _test_travessia() and all_ok
 
 	var trail_len := 0.0
 	for k in range(1, world.trail.size()):
@@ -3652,6 +3892,112 @@ func _test_trem() -> bool:
 	day.apply()
 	player.global_position = pos0
 	player.velocity = Vector3.ZERO
+	await _frames(5)
+	return ok
+
+
+## Etapa 16b: o desafio da era da Fase 2 — a travessia da linha. O cruzamento
+## aparece onde o caminho da toca atravessa os trilhos; o relógio de bolso
+## fica na mesa da estação e diz a hora do próximo trem.
+func _test_travessia() -> bool:
+	var ok := true
+	var fv := Ferrovia.new()
+	add_child(fv)
+	fv.montar(world, Props.vc_mat())
+	var fr := _fire_resources()
+	var tr := Locomotiva.new()
+	add_child(tr)
+	tr.montar(fv, Props.vc_mat(), fr["plume_pm"], fr["plume_quad"])
+	# O jogo usa a linha e o trem (o relógio de bolso mostra a hora do trem).
+	var ferrovia_antes := ferrovia
+	var trem_antes := trem
+	var perigos0 := dangers_on
+	dangers_on = false   # o trem não pega o jogador no meio do teste
+	ferrovia = fv
+	trem = tr
+
+	# Um cruzamento de mentira, no meio da trilha: o alvo do teste.
+	var meio_k := world.trail.size() / 2
+	var acesso := world.trail[meio_k]
+	var lado := Vector3(-world.trail_direction(meio_k).z, 0.0, world.trail_direction(meio_k).x)
+	var cz := Props.make("cruzamento")
+	cz.name = "CruzamentoTeste"
+	add_child(cz)
+	cz.global_position = acesso
+	cz.rotation.y = atan2(-lado.z, lado.x)
+	var cruzamentos_antes := _cruzamentos.duplicate()
+	_cruzamentos = [{"toca": 0, "node": cz, "dir": lado, "feito": false}]
+
+	# O relógio de bolso: uma peça de mentira ao lado do cruzamento.
+	var rel := Props.make("relogio")
+	rel.name = "RelogioTeste"
+	add_child(rel)
+	rel.global_position = acesso + lado * 2.5
+	var relogios_antes := _relogios.duplicate()
+	_relogios = [rel]
+	var pegado_antes := _relogio_pegado
+	_relogio_pegado = false
+
+	# O jogador chega perto do cruzamento, olhando para ele.
+	state = State.PLAYING
+	var pos0 := player.global_position
+	player.global_position = acesso - lado * 4.0 + Vector3(0, 0.1, 0)
+	player.global_position.y = world.height_at(player.global_position.x, player.global_position.z) + 0.1
+	_look_from(player.global_position, cz.global_position + Vector3(0, 1.0, 0))
+	for f in 4:
+		await get_tree().process_frame
+	ok = _check(_focus_kind == "travessia", "olhar para o cruzamento mostra [E] Atravessar a linha") and ok
+	ok = _check(_prompt_text().contains("Atravessar a linha"), "o aviso da travessia fala em atravessar") and ok
+	ok = _check(_prompt_text().contains("sem o relógio"), "sem o relógio de bolso, o jogador não sabe a hora") and ok
+
+	# O relógio de bolso: no foco, o [E] pega e o jogo passa a mostrar o trem.
+	player.global_position = rel.global_position + Vector3(0, 0.3, 1.0)
+	_look_from(player.global_position, rel.global_position)
+	for f in 4:
+		await get_tree().process_frame
+	ok = _check(_focus_kind == "relogio", "olhar para o relógio de bolso mostra [E] Pegar") and ok
+	_pegar_relogio()
+	ok = _check(_relogio_pegado, "o relógio de bolso fica com o jogador") and ok
+	ok = _check(_proximo_trem_texto().contains("h"), "com o relógio, o jogo diz a hora do próximo trem") and ok
+
+	# De volta no cruzamento, o aviso passa a dizer a hora do próximo trem.
+	player.global_position = acesso - lado * 4.0
+	player.global_position.y = world.height_at(player.global_position.x, player.global_position.z)
+	_look_from(player.global_position, cz.global_position + Vector3(0, 1.0, 0))
+	for f in 4:
+		await get_tree().process_frame
+	ok = _check(_prompt_text().contains("próximo trem"), "depois do relógio, o aviso da travessia mostra o próximo trem") and ok
+
+	# A travessia: o jogador vai para o outro lado dos trilhos.
+	var antes := player.global_position
+	await _atravessar(0)
+	var depois := player.global_position
+	var passou := (depois - acesso).dot(lado) > (antes - acesso).dot(lado)
+	ok = _check(passou, "a travessia leva o jogador para o outro lado da linha") and ok
+	ok = _check(bool(_cruzamentos[0]["feito"]), "a travessia fica marcada (o desafio da toca conta)") and ok
+
+	# O save: o relógio de bolso e a travessia feita ficam gravados (sem
+	# isso, ao continuar o jogo o relógio some e a travessia volta a
+	# ficar pendente).
+	_save_progress()
+	var cfg := ConfigFile.new()
+	ok = _check(cfg.load(save_path) == OK, "o progresso do desafio da era é salvo") and ok
+	ok = _check(bool(cfg.get_value("progresso", "relogio", false)), "o relógio de bolso fica salvo") and ok
+	var cr := cfg.get_value("progresso", "cruzamentos", []) as Array
+	ok = _check(cr.size() == 1 and int(cr[0]) == 0, "a travessia fica salva") and ok
+
+	# Limpa tudo: o autoteste roda na Fase 1, onde não há trem nem estação.
+	_cruzamentos = cruzamentos_antes
+	_relogios = relogios_antes
+	_relogio_pegado = pegado_antes
+	ferrovia = ferrovia_antes
+	trem = trem_antes
+	dangers_on = perigos0
+	cz.queue_free()
+	rel.queue_free()
+	fv.queue_free()
+	tr.queue_free()
+	player.global_position = pos0
 	await _frames(5)
 	return ok
 
@@ -4813,6 +5159,30 @@ func _run_shot() -> void:
 		cp.y = world.height_at(cp.x, cp.z)
 		player.global_position = cp
 		_look_from(cp, r.global_transform * Vector3(0, 1.5, 4.0))
+	if _args.has("cruzamento"):
+		# O cruzamento da linha (o desafio da era): de um lado, olhando o tabuado.
+		var k := clampi(int(_args["cruzamento"]), 0, maxi(_cruzamentos.size() - 1, 0))
+		if not _cruzamentos.is_empty():
+			var cz := _cruzamentos[k]
+			var n := cz["node"] as Node3D
+			var dir := cz["dir"] as Vector3
+			var cp := n.global_position - dir * float(_args.get("dist", "4.5")) \
+					+ Vector3(-dir.z, 0.0, dir.x) * float(_args.get("lado", "3.0"))
+			cp.y = world.height_at(cp.x, cp.z)
+			player.global_position = cp
+			_look_from(cp, n.global_position + Vector3(0, 0.55, 0))
+	if _args.has("relogio"):
+		# O relógio de bolso na mesa do mestre de estação.
+		if not _relogios.is_empty():
+			var w := _relogios[0]
+			# A câmera fica perto do relógio, na altura da mesa.
+			var cp := w.global_position + Vector3(0.42, 0.3, 0.52)
+			player.global_position = cp
+			_look_from(cp, w.global_position + Vector3(0, 0.02, 0))
+			# Com o relógio no bolso, o HUD mostra a hora do próximo trem
+			# (para conferir que a linha não invade o painel do objetivo).
+			_relogio_pegado = true
+			ui.relogio.text = "Próximo trem: %s" % _proximo_trem_texto()
 	if _args.has("carta"):
 		_show_letter()
 		ui.story.visible = true

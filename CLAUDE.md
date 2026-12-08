@@ -15,7 +15,7 @@ O Godot vem do winget (`winget install GodotEngine.GodotEngine`). O console fica
 
 ## Git (desde 06/12/2026)
 
-Esta pasta é um repositório git próprio (remoto: `github.com/turminhadacultura-dev/caminho-das-tropas.git`).
+Esta pasta é um repositório git próprio (remoto: `github.com/turminhadacultura-dev/tropeiros-de-aco.git`).
 
 - **Uma etapa = um commit + uma tag.** As cópias de pasta em `..\backups\` são arquivo morto:
   o histórico agora são as tags `etapa0` … `etapa10b` (13 etapas reconstruídas a partir dos
@@ -287,13 +287,13 @@ mostrava só cartões de texto. Sobravam código morto e uma mensagem errada.
       (a página aberta). As duas conferidas.
 - [x] autoteste: as mesmas **7 falhas do baseline** (vigia 2, salteador 1, onça 3, desmaio 1),
       nenhuma nova. Bench 62.0 médio / 47.8 no 1% pior (faixa normal do notebook).
-- **Os textos do diário e a página do HTML** (`..\Caminho das Tropas - Documento do Jogo.md`)
+- **Os textos do diário e a página do HTML** (`..\Conteúdo\Caminho das Tropas - Documento do Jogo.md`)
       ainda podem falar de "achar a pintura na toca" — vale conferir e ajustar, para a história
       do jogo e o texto do diário contarem a mesma coisa.
 
 ## Etapa 12 (06-07/12/2026 — re-branding: Tropeiros de Aço)
 O jogo agora se chama **Tropeiros de Aço: O Caminho das Tropas**. A marca e o texto novo
-estão em `..\roteiro_tropeiros_de_aço.md`, que manda no que o jogador lê.
+estão em `..\Conteúdo\roteiro_tropeiros_de_aço.md`, que manda no que o jogador lê.
 - [x] **Marca no código**: `project.godot` (nome e descrição), `export_presets.cfg` (produto,
       empresa, descrição e caminho do EXE), `gerar_exe.py` (`TropeirosDeAco.exe` /
       `TropeirosDeAcoBasico.exe`), `LEIAME.md`, `mobile/sincronizar.py` (nome do APK) e o
@@ -560,6 +560,77 @@ a Fase 1 não mudou nada.
 - **Para a próxima etapa (16b)**: o **desafio do trem em 2 ou 3 tocas** (o relógio de bolso, o
   quadro de horários e a travessia na janela certa entre dois trens). O que já existe para ele:
   `trem.hora_de_passagem`, `trem.passagens_em`, `trem.vem_vindo(p)` e o quadro em cada estação.
+
+## Etapa 16b (07/12/2026 — o desafio da era da Fase 2: a travessia da linha)
+**Decisões do usuário** (07/12/2026): o desafio da era entra em **3 das 10 tocas**; a mecânica é
+a **travessia na janela certa** (o cruzamento com tabuado, o relógio de bolso e o quadro de
+horários); se o jogador errar o momento, **o trem o pega e ele desmaia** (perde 3 h de relógio e
+acorda na estação mais próxima); e o **relógio de bolso é um item que o jogador acha na estação**
+(não é o relógio do HUD). A "regra de ouro" (reaproveitar, não inventar) foi respeitada: a
+travessia reaproveita o trem fatal, o quadro de horários, o `[E]` e a lista de objetivos.
+- [x] **Os dados** (`data/fases.json`, Fase 2): `"desafio_era": {"tipo": "travessia", "tocas": [1, 5, 8]}`.
+      Os índices são do jogo (base 0). As 3 tocas foram escolhidas depois de medir o mundo:
+      a toca de índice 2 fica **em cima da ponte de ferro** (fora), e as escolhidas vêm **depois**
+      de uma estação (para o relógio estar ao alcance) e bem espalhadas na linha
+      (s = 453, 1461 e 2256 m de 2668). `fase.gd desafio_era(id)`.
+- [x] **`props.gd relogio()`**: o relógio de bolso do mestre de estação — latão polido, mostrador
+      branco com os ponteiros parados nas 14h24, coroa de corda, argolinha e corrente no chão.
+- [x] **`props.gd cruzamento()`**: o cruzamento da linha — tabuado de 7 tábuas **atirado sobre os
+      trilhos** (7 cm acima do lastro, para se ver de longe), coxins de ferro nas cabeceiras, a
+      **cruzinha de madeira branca** (as pranchas giram em Z: o X aparece para quem vem no trem,
+      como numa cruzinha de verdade) e o **sino do guarda** no seu poste. Os dois postes vão até
+      o chão e a cruzinha fica longe do sino: na primeira versão as peças flutuavam no ar.
+- [x] **`rancho.gd`**: a **mesa do mestre de estação** (caixa de ferramentas na plataforma) e
+      `relogio_local`, onde o relógio fica.
+- [x] **`main.gd`**: `_build_era_desafio()` (monta os cruzamentos no ponto da linha onde o caminho
+      da toca entra na mata, virados para o lado da toca, e põe o relógio em cada estação);
+      o foco novo **"travessia"** e **"relogio"** (com o `[E]`); `_atravessar()` (o jogador cruza o
+      tabuado em 1,5 s — **se o trem passar no meio, o desmaio corta a travessia** e ela não conta);
+      `_pegar_relogio()`; `_proximo_trem_texto()` (a hora do próximo trem **onde o jogador está**);
+      a linha de objetivo "☐ Atravesse a linha no cruzamento, na janela entre dois trens"; e a
+      **página da toca só sai depois da travessia**.
+- [x] **`game_ui.gd`**: a linha do HUD "Próximo trem: 14h50 (rumo a Sorocaba)" (só com o relógio
+      no bolso) e as capturas novas `--cruzamento=i` (com `--dist` e `--lado`, que desloca a câmera na
+      diagonal) e `--relogio`. Conferidas: o tabuado atirado sobre os trilhos, a cruzinha virada
+      para o trem, o sino no seu poste, a estação ao lado e o relógio na mesa do mestre.
+- [x] **Autoteste**: `_test_travessia` (também `--so=travessia`) monta uma linha e um trem de
+      mentira, confere o foco do cruzamento, o aviso (com e sem o relógio), o foco do relógio, o
+      "próximo trem", a travessia (o jogador muda de lado) e a marcação. **Teste isolado: 11 OK, 0 falhas**;
+      autoteste completo no notebook: **128 OK, 1 FALHA** (a da onça — a de linha de base quando a máquina
+      está carregada; antes eram 119 OK / 1 FALHA: +9 checagens e nenhuma regressão).
+      **Na RTX 3060 (o PC de teste): 122 OK, 7 FALHAS — as mesmas 7 do baseline** (vigia 2,
+      salteador 1, onça 3, desmaio 1): nenhuma nova. Os 9 testes da travessia passam lá também.
+- [x] **Bench**: notebook RTX 3050, 1600×900 — **Fase 2: 189,4 (16b) contra 189,4 (Etapa 16)**;
+      **Fase 1: 161,1 contra 161,3**: empate, nenhuma perda. Duas rodadas alternadas (a atual primeiro e a
+      antiga primeiro), porque o barulho de uma rodada para a outra é de ±2,5% — maior do que
+      qualquer diferença entre as duas árvores.
+- [x] **Correções da revisão** (revistoor de GDScript, 07/12/2026): o **save** guarda o estado da era
+      (`relogio` e `cruzamentos` no `progresso` do `ConfigFile`, restaurados em `_load_progress()` — sem isso
+      o relógio sumia ao continuar o jogo e a travessia voltava a ficar pendente); o jogador fica
+      **`frozen`** durante a travessia (`player.gd`) para a física não brigar com o tween; o texto do próximo
+      trem é calculado **uma vez por quadro** (`_proximo_trem_cache`); o relógio só aparece nas fases que têm
+      o desafio da travessia; a linha do HUD ficou **ao lado do relógio do canto** (abaixo dele ficava o painel do
+      objetivo); e o foco do cruzamento não aparece **montado na mula** (o `[E]` atravessaria em vez de desmontar).
+- **Cuidado**: o cruzamento **não tem colisão** — o tabuado é visual; o jogador anda por cima dele
+      (a travessia do `[E]` é um movimento de 1,5 s, não uma física).
+- **Cuidado**: a travessia só conta se for feita **no cruzamento marcado**; quem atravessa os
+      trilhos por cima tem de voltar para o cruzamento (a linha de objetivo avisa).
+- **Cuidado**: `_travessia_feita(i)` devolve **verdadeiro** para as tocas **sem** cruzamento — é o
+  que deixa a página delas sair. (Na primeira versão devolvia falso e travava a entrega da página
+  de todas as tocas: o autoteste pegou em 4 testes.)
+- [x] **Fechada em 07/12/2026, separada da Fase 3.** Quando a etapa foi fechada, a pasta já
+      tinha o começo da Fase 3 (ruínas, vestígios, trilha de grama, `historia_faseN.json`)
+      misturado nos mesmos arquivos. O commit da 16b leva **só a 16b**: `challenge.gd` e
+      `terrain.gdshader` ficaram de fora, e `main.gd`, `props.gd`, `fase.gd` e `fases.json`
+      entraram sem as partes da Fase 3 (no commit, `_era_cumprida` ainda se chama
+      `_travessia_feita`). A versão do commit foi testada sozinha, numa cópia (HEAD + 16b), na
+      RTX 3060: **125 OK, 7 FALHAS — as do baseline**. A Fase 3 continua na pasta, sem commit.
+- [x] **A pasta do jogo mudou de nome** (07/12/2026): `PROJETO\caminho-das-tropas` →
+      `PROJETO\Tropeiros de Aço`; os documentos foram para `PROJETO\Conteúdo\`. O remoto é
+      `github.com/turminhadacultura-dev/tropeiros-de-aco`.
+- **Cuidado**: o **desmaio** durante a travessia é o do trem fatal (o jogador acorda na estação);
+      a `_travessia_tween` é morta no `_desmaio` para o jogador não voltar para o tabuado.
+- **Para a próxima etapa (17)**: as **fendas + a Dimensão dos Puzzles** (5 enigmas).
 
 ## Problema "a tela pisca e trava ao virar o mouse" (notebook, 04/12/2026)
 - Não reproduzido: bench normal 59/44 FPS; `--bench --giro` (gira a câmera como o mouse) 54/38, pior

@@ -350,6 +350,8 @@ godot_console --path . -- --fase=2 --shot=C:/temp/trem.png --trail=0.4 --trem --
 godot_console --path . -- --fase=2 --shot=C:/temp/ponte.png --ponte --hour=11     # Fase 2: a ponte de ferro sobre o vau
 godot_console --path . -- --fase=2 --shot=C:/temp/tunel.png --tunel=0 --hour=11   # Fase 2: a boca do túnel (0 = sul, 1 = norte)
 godot_console --path . -- --fase=2 --shot=C:/temp/quadro.png --quadro=1 --hour=11 # Fase 2: o quadro de horários da estação 2
+godot_console --path . -- --fase=2 --shot=C:/temp/cruzamento.png --cruzamento=0 --hour=11 --dist=5  # Fase 2: o cruzamento da linha (0, 1 ou 2); --lado desloca a câmera na diagonal
+godot_console --path . -- --fase=2 --shot=C:/temp/relogio.png --relogio --hour=11   # Fase 2: o relógio de bolso na mesa do mestre de estação
 # também curucaca, queroquero, ninho, jararaca, marimbondo, vigia, salteador, onca (--onca=dorme|espreita, --lantern, --n=i, --ang, --hud=vida, --perigo liga os perigos)
 godot_console --path . -- --bench --sem=fauna,perigos,obs   # desempenho sem os sistemas novos (para comparar)
 ```

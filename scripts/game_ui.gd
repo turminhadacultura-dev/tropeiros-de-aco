@@ -37,6 +37,8 @@ var hud: Control
 var compass: Compass
 var counter: Label
 var clock: Label
+## A hora do próximo trem (Fase 2, com o relógio de bolso).
+var relogio: Label
 var prompt: Label
 var toast: Label
 var viewer: Control
@@ -353,6 +355,13 @@ func _build_hud() -> void:
 	clock.offset_top = 28
 	clock.offset_right = 300
 	hud.add_child(clock)
+	# O relógio de bolso: a hora do próximo trem (Fase 2).
+	relogio = _label("", 16, Color(0.83, 0.74, 0.48), HORIZONTAL_ALIGNMENT_LEFT)
+	# Ao lado do relógio do canto (abaixo dele fica o painel do objetivo).
+	relogio.offset_left = 100
+	relogio.offset_top = 32
+	relogio.offset_right = 560
+	hud.add_child(relogio)
 	prompt = _label("", 26, INK)
 	prompt.anchor_left = 0.5
 	prompt.anchor_right = 0.5

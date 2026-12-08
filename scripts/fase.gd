@@ -74,6 +74,12 @@ func fase(id: int) -> Dictionary:
 	return {}
 
 
+## O desafio da era da fase (a mecânica própria da época que tempera os
+## desafios das tocas). Vazio quando a fase não tem: {"tipo", "tocas"}.
+func desafio_era(id: int) -> Dictionary:
+	return fase(id).get("desafio_era", {}) as Dictionary
+
+
 ## A fase que o jogo está mostrando agora.
 func atual() -> Dictionary:
 	if _atual_cache.is_empty():
