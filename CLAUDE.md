@@ -984,7 +984,7 @@ pesado → o pulo é curtinho e a cascata baixa); o **desafio da era é a cachoe
 - [x] **`scripts/game_ui.gd`**: o indicador do ar no canto (com os segundos que faltam para virar).
 - [x] **`data/historia_fase4.json` (novo)**: os 10 acampamentos das Furnas (narrativa, desafio,
       emblema, página educativa e diário), os 12 rumores, o bordo e o certificado.
-- [x] **Autoteste**: `_test_furnas` (também `--so=furnas --fase=4`), **28 checagens**: o arquivo
+- [x] **Autoteste**: `_test_furnas` (também `--so=furnas --fase=4`), **29 checagens**: o arquivo
       da fase (pronta, bloco da gravidade, pista da era, desafio, pista final, sem resgate), o
       ciclo (leve 0,35 / pesada 1,5 no corpo do jogador), o **pulo** (2,02 m com o ar leve e
       0,51 m com o ar pesado), as 4 cascatas (sobem e descem com o ciclo), o platô alto demais
@@ -995,7 +995,7 @@ pesado → o pulo é curtinho e a cascata baixa); o **desafio da era é a cachoe
       sessão mexendo na pasta ao mesmo tempo. Fase 1 (autoteste completo) — **1 FALHA: a da onça**
       (o baseline do notebook; o número oficial é o da RTX 3060, **que não está de guarda desde
       04:46** — o desktop precisa abrir o `TESTES-3060.bat`). Fase 4 (`--fase=4 --so=furnas`):
-      **28 OK, TUDO OK**. Fase 4 (autoteste completo, no mundo das Furnas): **6 falhas, todas de
+      **29 OK, TUDO OK**. Fase 4 (autoteste completo, no mundo das Furnas): **6 falhas, todas de
       ritmo** (vigia 2, salteador 1, onça 2, desmaio 1 — a mesma família do baseline da 3060;
       nenhuma falha de conteúdo).
 - **Atenção (08/12/2026)**: outra sessão (a **trilha sonora**, "Etapa 19c") estava mexendo na
