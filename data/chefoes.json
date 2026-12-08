@@ -226,5 +226,83 @@
 			"pedra": "A pedra! Saia do círculo vermelho antes que ela caia.",
 			"soco": "O pilar caiu em você! Fique junto dele, mas saia quando o Guardião erguer os punhos."
 		}
+	},
+	"4": {
+		"id": "reflexo",
+		"pronto": true,
+		"nome": "O Reflexo de Aço",
+		"titulo": "a cópia sombria do Chico",
+		"vida": 12,
+		"pontos": 3,
+		"dano_golpe": 1,
+		"dano_fita": 3,
+		"ponto_fraco_nome": "Rachaduras do peito:",
+		"intro": {
+			"titulo": "O Reflexo de Aço",
+			"texto": "Na clareira da última toca há um espelho encostado numa estaca, do tamanho de um homem. Mas o espelho não devolve o teu rosto: devolve o teu em aço polido, e o de aço chega primeiro. Ele se solta do espelho com o teu poncho, o teu chapéu de aba larga e o teu rebenque na mão, e os olhos dele são duas fendas de luz violeta.\n\n\"Tu andaste por um vale que é o teu, do avesso\", diz ele com a tua voz. \"Agora vai conhecer o teu do avesso também.\"",
+			"desafio": "Vencer o Reflexo de Aço",
+			"instrucao": "Golpeie com o rebenque [clique esquerdo] ou [Q]. O Reflexo copia tudo o que você faz: quando você pula, ele pula. As rachaduras do peito dele só abrem enquanto ele está no alto — e o rebenque só alcança o peito se VOCÊ também estiver no alto, o que só acontece quando o ar está leve. Pula quando o ar virar leve e acerte o peito dele no ar, três vezes. E não fique de frente para ele: ele corre em linha reta, e o estilhaço cai do céu."
+		},
+		"vitoria": {
+			"titulo": "O aço racha",
+			"texto": "A terceira rachadura abre com um estalo de vidro quebrado, e o Reflexo se abre como uma casca de noz: o aço escurece, o chapéu de aba larga cai de lado, e o rebenque dele fica no chão, sem dono. O espelho da estaca fica vazio — e no lugar do reflexo aparece o cantil de metal amassado, girando devagar no ar, como se sempre tivesse estado ali.",
+			"proximo": "O cantil gira no ar, e o tempo em volta dele começa a pulsar..."
+		},
+		"falas": {
+			"guarda": [
+				"Tu é o teu reflexo, piá. Volta pro caminho.",
+				"Do outro lado do espelho é o mesmo caminho.",
+				"Ainda não é hora de te ver."
+			],
+			"luta": [
+				"Tu andaste por um vale que é o teu, do avesso.",
+				"Saltamos juntos.",
+				"Meu peito é o teu peito.",
+				"O ar pesa. Espera."
+			],
+			"rachadura": [
+				"Rachou...",
+				"Mais uma...",
+				"O vidro quebra."
+			],
+			"baixo": [
+				"Do chão não me alcanças.",
+				"Pula, piá.",
+				"Tu precisavas estar no alto."
+			],
+			"flutua": [
+				"Sobe.",
+				"O chão não é o teu."
+			]
+		},
+		"ataques": {
+			"copia": {
+				"nome": "Cópia",
+				"aviso": 1.2,
+				"recarga": 4.5
+			},
+			"estilhaco": {
+				"nome": "Estilhaço",
+				"aviso": 1.4,
+				"recarga": 5.0
+			},
+			"flutuacao": {
+				"nome": "Flutuação",
+				"aviso": 1.5,
+				"recarga": 6.0
+			}
+		},
+		"objetivo": [
+			"☐  Vença o Reflexo de Aço: abra as {total} rachaduras do peito (faltam {faltam})",
+			"Ele copia o teu pulo: pula quando o ar estiver leve e acerte o peito dele no ar.",
+			"Golpe: clique esquerdo ou [Q]  ·  Fora da frente da investida  ·  Fora dos círculos"
+		],
+		"dicas": {
+			"golpe": "O rebenque bate no aço e tira pouco.\nO ponto fraco é o peito de espelho: acerte em cheio, quando os dois estiverem no alto.",
+			"ponto_fraco": "Uma rachadura abriu! O aço range.\nPula de novo e acerte o peito dele no ar.",
+			"copia": "A Cópia! Quando a faixa vermelha aparecer no chão, saia para o lado: ele corre em linha reta.",
+			"estilhaco": "Estilhaço! Sai dos círculos vermelhos antes dos cacos caírem.",
+			"flutuacao": "Flutuação! Ele sobe e desce em cima de você: sai do círculo."
+		}
 	}
 }

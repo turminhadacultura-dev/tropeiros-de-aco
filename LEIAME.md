@@ -364,6 +364,7 @@ godot_console --path . -- --shot=C:/temp/sapo.png --target=2,0       # alvo 0 do
 godot_console --path . -- --shot=C:/temp/chefe.png --chefe=tonto --ang=80 --dist=4   # o Zé Espora (guarda|luta|investida|laco|coice|tonto|vitoria|arena)
 godot_console --path . -- --fase=2 --shot=C:/temp/caldeira.png --chefe=arrancada --chave   # o Caldeira (arena|luta|arrancada|vapor|sucata|travado|vitoria)
 godot_console --path . -- --chefe_fase=3 --shot=C:/temp/guardiao.png --chefe=atordoado --dist=9 --alto=2.5   # o Guardião (arena|luta|tremor|raizes|pedra|soco|atordoado|vitoria)
+godot_console --path . -- --fase=4 --shot=C:/temp/reflexo.png --chefe=aberto --dist=4.5 --alto=1.2   # o Reflexo de Aço (arena|luta|copia|estilhaco|flutuacao|aberto|vitoria)
 godot_console --path . -- --shot=C:/temp/narr.png --site=2 --story=2 # também --reward=i, --sorter, --cert
 godot_console --path . -- --shot=C:/temp/fita.png --gate=3 --back=8   # da trilha, olhando a entrada
 godot_console --path . -- --shot=C:/temp/rastro.png --picada=1       # da fita, rastro adentro (marcas de facão)

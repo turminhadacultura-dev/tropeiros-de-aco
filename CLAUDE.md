@@ -1121,6 +1121,123 @@ nenhuma: só o som sintetizado do `audio.gd`, que continua por cima.
 - **Para o usuário decidir**: as lacunas da proposta (vinheta do salto, vinheta do desmaio,
       faixa de ferro/vapor da Fase 2) e os dois conflitos (Duelo na Fronteira, Noite das Lanternas).
 
+## Etapa 19b (08/12/2026 — o Reflexo de Aço, o chefão da Fase 4)
+**Decisões do usuário** (08/12/2026): o chefão das Furnas do Espelho é **O Reflexo de
+Aço** — a cópia sombria do Chico (o Documento do Jogo §7.2: "cópia sombria do jogador, com
+os movimentos do jogador"). **Como se vence — "O Espelho do Ar"**: o Reflexo copia os
+movimentos do jogador (quando você pula, ele pula); as **3 rachaduras do peito de espelho**
+só abrem enquanto ele está no alto, e o rebenque **só alcança o peito se você também
+estiver no alto** — o que só acontece quando **o ar está leve** (a gravidade que oscila
+na era: o pulo vai 2 m no ar leve e 0,5 m no ar pesado). Os 3 ataques: **Cópia** (investida
+em linha reta), **Estilhaço** (3 cacos de cristal) e **Flutuação** (a gravidade invertida o
+levanta e ele desce em cima de você).
+- [x] **`data/chefoes.json`**: a entrada `"4"` (`reflexo`) — vida 12, 3 pontos fracos
+      (rachaduras), dano do golpe 1 e da rachadura 3, a apresentação, a vitória, as falas,
+      os 3 ataques e as dicas. **Textos são rascunho do Claude**, para o usuário revisar.
+- [x] **`scripts/chefe_reflexo.gd` (novo, `class_name ChefeReflexo`)**: a figura de aço
+      (chapéu de aba larga, poncho de 6 lados, botas, os olhos em fendas violetas) com a
+      **chapa de espelho no peito** (a tampa abre enquanto ele está no alto) e as 3
+      rachaduras acesas. O **pulo espelhado**: o Reflexo vê o jogador subir e pula 0,18 s
+      depois, com o mesmo impulso e **a mesma gravidade do ar** (`player.gravity_mult`) — é
+      por isso que ele é cópia. Ataques: **cópia** (faixa vermelha no chão, a mira trava
+      aos 70% do aviso, atropela quem está na frente), **estilhaço** (3 círculos, o
+      primeiro em cima do jogador, os cacos caem um a um) e **flutuação** (sobe até 2,1 m,
+      arrasta-se até o jogador e desce em cima dele — no caminho, o peito fica aberto).
+      Uma rachadura por pulo: depois de aberto, a tampa fecha e ele recua (1,2 s).
+- [x] **`scripts/combate.gd`**: `"reflexo"` na lista de `existe()` e no `match` que escolhe
+      a classe do chefe.
+- [x] **`data/fases.json`**: o desafio da era da Fase 4 (a cascata que sobe) saiu da
+      **última toca**: `tocas` de `[1,4,6,9]` para `[1,4,6,8]`. A última toca é a arena do
+      chefão (como nas fases 1 a 3), e a cascata dela ficaria sem challenge.
+- [x] **`scripts/main.gd`**: a `_test_reflexo()` (também `--so=reflexo`), o dispatch e os
+      modos de captura `--chefe=copia|estilhaco|flutuacao|aberto` (com `--chefe_fase=4`).
+- [x] **Autoteste**: `_test_reflexo`, **16 checagens**: as 3 rachaduras; com os 9 desafios
+      ele sai do espelho (o 10º desafio); o golpe de longe erra e de perto bate no aço
+      (−1); **com o ar leve o jogador pula, o Reflexo copia o pulo e o golpe no alto abre
+      uma rachadura (−3)**; a tampa fecha depois (uma por pulo); **com o ar pesado o salto
+      é curto, o peito fica fechado e o golpe só bate no aço**; a Cópia atropela; o
+      Estilhaço pega quem fica no círculo; a Flutuação desce em cima; três rachaduras → a
+      vitória (fica no salvamento) → o salto.
+- [x] **Capturas**: `--fase=4 --chefe=arena|luta|copia|estilhaco|flutuacao|aberto|vitoria`.
+- [x] **Capturas conferidas**: a arena na última toca; a barra do chefe ("O REFLEXO DE AÇO · a cópia sombria do Chico",
+      as 3 rachaduras e as recargas dos 3 ataques); o peito de espelho aberto com as 3 rachaduras
+      acesas em violeta; a faixa vermelha da Cópia; os 3 círculos do Estilhaço; o Reflexo
+      flutuando sobre o círculo; e a vitória (o aço racha, a chapa do peito no chão). O HUD
+      mostra "Ar leve — o pulo vai alto", que é a janela do golpe no peito.
+- [x] **Autoteste (notebook, 08/12/2026)**: o do Reflexo sozinho — **TUDO OK** (16 checagens);
+      o da Fase 4 (`--fase=4 --so=furnas`) — **29 OK, TUDO OK**; o **completo da Fase 1** —
+      **233 OK, 1 FALHA** (a da onça, o baseline do notebook; antes eram 217 OK / 1 FALHA:
+      +16 do Reflexo, nenhuma regressão); o **completo no mundo da Fase 4** (`--fase=4`) —
+      **180 OK, 6 FALHAS**, e são as **mesmas 6 de ritmo** da Etapa 19 (vigia 2, salteador 1,
+      onça 2, desmaio 1): nenhuma falha de conteúdoo.
+- [x] **O número oficial**: a RTX 3060 **não estava de guarda** quando a 19b foi
+      fechada — mas o autoteste completo rodou lá depois (na rodada da correção do
+      salto, 08/12/2026): **234 OK, 7 FALHAS**, o **baseline** (vigia 2, salteador 1,
+      onça 3, desmaio 1). Nenhuma das 16 checagens do Reflexo falhou.
+- **Bench (notebook)**: a máquina estava **esquentando** (três rodadas seguidas do mesmo
+      código: 127,0 → 102,3 → 67,2 FPS médio) — o número do notebook não serve
+      para comparação agora. A mudança **não toca na Fase 1** (o Reflexo é da Fase 4),
+      então nem o mais nem o menos muda ali. **O oficial (3060, 08/12/2026)**: 115,3 FPS
+      médio, 1% pior 88,1, pior quadro 50,0.
+- **Cuidado (bug corrigido no teste)**: a cópia do pulo **não** pode reiniciar a contagem
+      a cada quadro em que o jogador está subindo (o `_espelho_t` era rearmado e o
+      Reflexo nunca saltava) — a contagem tem de rodar mesmo com o jogador já no chão.
+- **Cuidado (bug corrigido no teste)**: na flutuação, o bloco que **sobe** a altura rodava
+      antes do bloco que **desce** — a altura se cancelava e o Reflexo nunca pousava (e
+      nunca batia no jogador).
+- **Cuidado**: o peso do ar é lido pelo chefe **no jogador** (`player.gravity_mult`),
+      e não num nó próprio: assim o Reflexo cai e sobe como o jogador, mesmo numa fase
+      sem o ciclo (aí o peso é 1).
+- **Cuidado**: o **golpe no peito só acerta de baixo para cima** — quem está no chão não
+      alcança o peito do Reflexo (a regra do jogo, e o que faz o "ar leve" valer).
+- **O fim da fase**: a Fase 5 ainda não está pronta, então a vitória do Reflexo fecha a
+      jornada com o **certificado "Tropeiro do Espelho"** (o mesmo de antes). Quando a
+      Fase 5 existir, a vitória passa a ser o salto temporal — é a regra do `_iniciar_salto`.
+- **Para a próxima etapa**: a **Fase 5** (Corredeiras do Rio Iapó, a Balsa de Ferro).
+
+## Etapa 19d (08/12/2026 — a correção do salto temporal: o jogador entra pelo começo do caminho)
+**Onde esta correção mora**: no mesmo commit da **Etapa 19b** (o `main.gd` da pasta tem as
+duas coisas: o `chefe_reflexo.gd` é arquivo novo, e o `main.gd` ganhou o chefe e a
+correção). A tag do commit é `etapa19b`; esta seção é a parte "19d" dele.
+**O bug que o usuário viu**: depois de vencer o chefão e passar de fase, o jogador era
+**teleportado para o fim do caminho** da era nova, em vez de entrar pelo começo dele.
+- [x] **A causa**: cada fase tem o **seu mundo, com semente própria** — a posição salva só
+      vale na fase em que foi gravada. O `_salvar_para_salto()` gravava o salvamento da
+      fase de destino mas **não apagava a `posicao`/`rumo`** que ficou da fase anterior
+      (a arena do chefão, que fica no **fim** da trilha velha). A cena nova, ao nascer,
+      restaurava essa posição no `_load_progress()` — e o jogador acordava no fim do
+      caminho da era nova (que, no mundo novo, é um lugar qualquer perto do fim do vale).
+- [x] **A correção** (`scripts/main.gd`): o salvamento passa a guardar **de que fase é a
+      posição** (a chave `"posicao_fase"`, escrita tanto no `_save_progress()` quanto no
+      `_salvar_para_salto()` — no salto, ela fica com a fase que ficou para trás). O
+      `_load_progress()` só restaura a posição e o rumo quando essa fase é a que está
+      carregando; caso contrário o jogador fica onde a cena nova o colocou, que é o
+      **começo da trilha** (`_build_player()` põe o jogador em `world.trail[4]`).
+- [x] **O salvamento antigo** (o arquivo de quem já deu o salto com o código com o bug):
+      ele não tem a chave `"posicao_fase"`. Nele, o salto copiava a seção `"progresso"`
+      inteira para `"fase_anterior"` e deixava a posição da fase velha no lugar — então a
+      posição ainda é da fase anterior quando ela é **igual** à que ficou em
+      `"fase_anterior"`. O `_fase_da_posicao()` reconhece esse caso e descarta a posição
+      velha também (sem isso, quem já tinha dado o salto continuaria acordando no fim do
+      caminho, uma vez).
+- [x] **Autoteste**: a `_test_salto()` (rodada no fim do autoteste completo), **7
+      checagens**: a posição guardada é da fase em que foi gravada; o salvamento antigo
+      também é lido como posição da fase que ficou para trás; o salto grava o salvamento
+      da fase de destino; depois do salto a posição fica marcada como da fase antiga; o
+      jogador **entra pelo começo do caminho**; e o jogador **não acorda no fim dele**
+      (a arena do chefão).
+- [x] **O número oficial (RTX 3060, 08/12/2026)**: **234 OK, 7 FALHAS** — exatamente o
+      **baseline** (vigia 2, salteador 1, onça 3, desmaio 1): nenhuma regressão, e as 7
+      checagens novas do salto passaram. (O guarda estava de pé quando o pedido chegou:
+      a resposta veio com `pc=PC_QUARTO`.) **Bench na 3060**: **115,3 FPS médio**, 1% pior
+      88,1 e pior quadro 50,0 — a mudança não toca no laço de desenho. (O "RESULTADO
+      ausente" do bench é o guarda esperando a palavra do autoteste: o bench não a
+      imprime.)
+- **Cuidado**: o `main.gd` desta pasta tem **a Etapa 19b junto** (o Reflexo de Aço, que
+      ficou sem commit) — o commit da 19b e o da correção estão no mesmo arquivo.
+- **Cuidado**: `_salvar_para_salto()` não roda no autoteste (`_em_teste`), então o teste
+      precisa **ligar e desligar** `_em_teste` em volta da chamada.
+
 ## Conferência da pasta depois da junção (08/12/2026 — notebook)
 **O que estava errado**: o `main` da pasta do OneDrive tinha ficado na **Etapa 17b** (`fafce99`):
 a junção com os chefões existia só no ramo `etapa18` (commit `a02a15a`), que ninguém tinha

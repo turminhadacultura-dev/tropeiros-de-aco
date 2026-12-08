@@ -4023,6 +4023,12 @@ func _salvar_para_salto(destino: int) -> void:
 	cfg.set_value("progresso", "coletadas", [])
 	cfg.set_value("progresso", "etapas", [])
 	cfg.set_value("progresso", "achados", {})
+	# A posição e o rumo que ficaram salvos são da fase que ficou para trás
+	# (a arena do chefão, no fim da trilha velha) e cada fase tem o seu
+	# mundo, com semente própria: restaurá-los aqui jogaria o jogador no
+	# fim do caminho da era nova. Marcando a fase dona da posição, a era
+	# nova sabe que ela não vale e o jogador entra no começo.
+	cfg.set_value("progresso", "posicao_fase", _fase.id_atual)
 	# O desafio da era é da fase que ficou para trás: os vestígios, os
 	# cruzamentos, o relógio e os ecos não podem vazar para a fase nova
 	# (senão as tocas dela já valeriam como cumpridas).
@@ -4335,6 +4341,9 @@ func _save_progress() -> void:
 	cfg.set_value("progresso", "hora", day.hour)
 	cfg.set_value("progresso", "posicao", player.global_position)
 	cfg.set_value("progresso", "rumo", player.rotation.y)
+	# De que fase é a posição guardada: cada fase tem o seu mundo, com
+	# semente própria, então a posição só vale na fase em que foi gravada.
+	cfg.set_value("progresso", "posicao_fase", _fase.id_atual)
 	cfg.set_value("progresso", "lanterna", player.lantern_on())
 	cfg.set_value("progresso", "flags", _flags)
 	cfg.set_value("progresso", "fase", _fase.id_atual)
@@ -4370,6 +4379,31 @@ func _save_progress() -> void:
 	cfg.save(save_path)
 
 
+## De que fase é a posição guardada no salvamento.
+##
+## Cada fase tem o seu mundo, com semente própria: a posição só vale na fase
+## em que foi gravada. Depois de um salto temporal ela é da fase que ficou
+## para trás (a arena do chefão, no fim da trilha velha) e, restaurada na era
+## nova, jogava o jogador no fim do caminho em vez do começo.
+##
+## O salvamento novo grava "posicao_fase" (a fase dona da posição). O
+## salvamento antigo não tem essa chave: nele, o salto temporal copiava a
+## seção "progresso" inteira para "fase_anterior" e deixava a posição da fase
+## velha no lugar. Nesse caso a posição ainda é da fase anterior quando ela é
+## igual à que ficou guardada em "fase_anterior" — aí ela não vale para a fase
+## nova e o jogador entra pelo começo do caminho.
+func _fase_da_posicao(cfg: ConfigFile) -> int:
+	if cfg.has_section_key("progresso", "posicao_fase"):
+		return int(cfg.get_value("progresso", "posicao_fase", _fase.id_atual))
+	var fase_ant := int(cfg.get_value("fase_anterior", "fase", -1))
+	if fase_ant < 0:
+		# Salvamento que nunca passou por um salto: a posição é da fase atual.
+		return _fase.id_atual
+	if cfg.get_value("fase_anterior", "posicao", null) == cfg.get_value("progresso", "posicao", null):
+		return -1
+	return _fase.id_atual
+
+
 func _load_progress() -> bool:
 	if _args.has("shot") or _args.has("selftest"):
 		return false
@@ -4392,8 +4426,14 @@ func _load_progress() -> bool:
 	ui.voice_check.set_pressed_no_signal(_voice)
 	day.hour = float(cfg.get_value("progresso", "hora", day.hour))
 	day.apply()
-	player.global_position = cfg.get_value("progresso", "posicao", player.global_position)
-	player.rotation.y = float(cfg.get_value("progresso", "rumo", player.rotation.y))
+	# A posição guardada só vale na fase em que foi gravada: depois de um
+	# salto temporal ela é da fase que ficou para trás (a arena do chefão, no
+	# fim da trilha velha) e cada fase tem o seu mundo, com semente própria.
+	# Sem isso o jogador acordaria no fim do caminho da era nova, em vez de
+	# entrar pelo começo dele.
+	if _fase_da_posicao(cfg) == _fase.id_atual:
+		player.global_position = cfg.get_value("progresso", "posicao", player.global_position)
+		player.rotation.y = float(cfg.get_value("progresso", "rumo", player.rotation.y))
 	if bool(cfg.get_value("progresso", "lanterna", false)):
 		player.set_lantern(true)
 	_flags = cfg.get_value("progresso", "flags", {})
@@ -4487,6 +4527,7 @@ func _run_selftest() -> void:
 			"peabiru": r = _test_peabiru()
 			"furnas": r = await _test_furnas()
 			"guardiao": r = await _test_guardiao()
+			"reflexo": r = await _test_reflexo()
 			"fenda": r = await _test_fenda()
 			"musica": r = _test_musica()
 		print("RESULTADO: " + ("TUDO OK" if r else "HÁ FALHAS"))
@@ -4777,11 +4818,13 @@ func _run_selftest() -> void:
 	all_ok = await _test_chefe() and all_ok
 	all_ok = await _test_caldeira() and all_ok
 	all_ok = await _test_guardiao() and all_ok
+	all_ok = await _test_reflexo() and all_ok
 	all_ok = await _test_final() and all_ok
 	all_ok = await _test_trem() and all_ok
 	all_ok = await _test_travessia() and all_ok
 	all_ok = await _test_fenda() and all_ok
 	all_ok = _test_musica() and all_ok
+	all_ok = _test_salto() and all_ok
 
 	var trail_len := 0.0
 	for k in range(1, world.trail.size()):
@@ -4942,6 +4985,49 @@ func _test_musica() -> bool:
 	ok = _check(_momento_musica() in ["noite", "pouso", "perigo", "chefe"], "música: de noite toca a da noite") and ok
 	day.night = n0
 	state = st0
+	return ok
+
+
+## O salto temporal: a posição guardada é da fase que ficou para trás (a
+## arena do chefão, no fim da trilha velha) e cada fase tem o seu mundo, com
+## semente própria. Na era nova o jogador tem de entrar pelo começo do
+## caminho, não pelo fim dele.
+func _test_salto() -> bool:
+	var ok := true
+	var inicio := world.trail[4]
+	var fim := world.trail[world.trail.size() - 1]
+	# O jogador no fim da trilha, como fica depois de vencer o chefão.
+	player.global_position = fim
+	_save_progress()
+	var cfg := ConfigFile.new()
+	ok = _check(cfg.load(save_path) == OK, "o progresso com a posição do fim da trilha foi salvo") and ok
+	ok = _check(_fase_da_posicao(cfg) == _fase.id_atual, "a posição guardada é da fase em que foi gravada") and ok
+	# O salvamento antigo (sem a chave "posicao_fase"): o salto de então
+	# deixava a posição da fase velha no lugar do arquivo.
+	var cfg_antigo := ConfigFile.new()
+	cfg_antigo.set_value("progresso", "posicao", fim)
+	cfg_antigo.set_value("fase_anterior", "fase", _fase.id_atual)
+	cfg_antigo.set_value("fase_anterior", "posicao", fim)
+	ok = _check(_fase_da_posicao(cfg_antigo) != _fase.id_atual, "o salvamento antigo também é lido como posição da fase que ficou para trás") and ok
+	# O salto: o salvamento da era que vem.
+	var destino := _fase.proxima_da(_fase.id_atual)
+	var era := _em_teste
+	_em_teste = false
+	_salvar_para_salto(destino)
+	_em_teste = era
+	var cfg_salto := ConfigFile.new()
+	cfg_salto.load(save_path)
+	ok = _check(int(cfg_salto.get_value("progresso", "fase", -1)) == destino, "o salto grava o salvamento da fase de destino") and ok
+	ok = _check(_fase_da_posicao(cfg_salto) == _fase.id_atual and _fase_da_posicao(cfg_salto) != destino, "depois do salto a posição fica marcada como da fase que ficou para trás") and ok
+	# A cena nova: o jogador nasce no começo do caminho da era nova.
+	player.global_position = inicio
+	var fase_era := _fase.id_atual
+	_fase.id_atual = destino
+	_load_progress()
+	ok = _check(player.global_position.distance_to(inicio) < 1.0, "depois do salto o jogador entra pelo começo do caminho") and ok
+	ok = _check(player.global_position.distance_to(fim) > 100.0, "depois do salto o jogador não acorda no fim do caminho (na arena do chefão)") and ok
+	_fase.id_atual = fase_era
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
 	return ok
 
 
@@ -6298,6 +6384,173 @@ func _test_guardiao() -> bool:
 	return ok
 
 
+## Etapa 19b: o Reflexo de Aço (Fase 4, as Furnas do Espelho). Fora da Fase 4,
+## a arena dele é montada só para o teste. O Reflexo **copia o pulo do
+## jogador**: com o ar leve (a gravidade da era), os dois sobem e o golpe
+## acerta o peito de espelho (uma rachadura); com o ar pesado, o salto é curto,
+## o peito fica alto demais e o golpe só bate no aço. A Cópia atropela quem
+## fica na frente; o Estilhaço e a Flutuação pegam quem fica no círculo.
+## Três rachaduras: o aço racha e o Reflexo cai (a vitória do 10º desafio).
+func _test_reflexo() -> bool:
+	var ok := true
+	var antigo := _combate
+	var c := _combate_de_teste(4)
+	var temp := c != antigo
+	var ch := c.chefe as ChefeReflexo
+	if ch == null:
+		return _check(false, "o chefe da Fase 4 é o Reflexo de Aço")
+	var saved_col := collected.duplicate()
+	var saved_stage := stage.duplicate()
+	var saved_flags := _flags.duplicate(true)
+	var saved_dangers := dangers_on
+	var saved_grav := player.gravity_mult
+	var li := sites.size() - 1
+	ok = _check(ch.rachaduras.size() == 3 and ch.pontos_restantes() == 3,
+		"o peito de espelho tem 3 rachaduras, todas acesas") and ok
+
+	# Com os 9 desafios, ele sai do espelho.
+	for k in collected.size():
+		collected[k] = k < li
+		stage[k] = 3 if k < li else 0
+	_set_state(State.PLAYING)
+	_put_player(c.centro + c.rumo * 6.0)
+	for f in 10:
+		await get_tree().process_frame
+	ok = _check(state == State.NARRATION and _story_kind == "chefe",
+		"com os 9 desafios, o Reflexo de Aço sai do espelho (o 10º desafio)") and ok
+	_close_story()
+	ok = _check(c.em_luta(), "a luta começa") and ok
+	ch.ia = false
+
+	# O golpe: de longe erra; de perto, no aço, tira pouco.
+	_put_player(ch.global_position + c.rumo * 6.0)
+	_look_from(player.global_position, ch.global_position + Vector3(0, 1.4, 0))
+	await _frames(2)
+	c._golpe_cd = 0.0
+	ok = _check(c.golpear() == "nada", "de longe, o golpe não alcança") and ok
+	_put_player(ch.global_position + c.rumo * 2.0)
+	_look_from(player.global_position, ch.global_position + Vector3(0, 1.4, 0))
+	await _frames(2)
+	c._golpe_cd = 0.0
+	var v0 := c.vida
+	ok = _check(c.golpear() == "golpe" and c.vida == v0 - 1,
+		"de perto, com ele no chão, o golpe bate no aço e tira pouco (−1)") and ok
+
+	# Com o ar leve, o jogador pula, o Reflexo copia o pulo e o golpe abre uma
+	# rachadura do peito.
+	player.gravity_mult = 0.35
+	ch.ia = true
+	_put_player(ch.global_position + c.rumo * 2.0)
+	_look_from(player.global_position, ch.global_position + Vector3(0, 1.4, 0))
+	await _frames(4)
+	player.velocity.y = Player.JUMP
+	var t_end := Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < t_end and not ch.no_ar():
+		await get_tree().physics_frame
+	ok = _check(ch.no_ar(), "o Reflexo copia o pulo do jogador: ele sobe junto") and ok
+	t_end = Time.get_ticks_msec() + 3000
+	while Time.get_ticks_msec() < t_end and not ch._jogador_alto(player.global_position):
+		await get_tree().physics_frame
+	c._golpe_cd = 0.0
+	v0 = c.vida
+	var r := c.golpear()
+	ok = _check(r == "fita" and ch.pontos_restantes() == 2 and c.vida == v0 - 3,
+		"com o ar leve, no alto, o golpe abre uma rachadura do peito (−3, sobram %d)" % ch.pontos_restantes()) and ok
+	ok = _check(ch._coberto, "depois da rachadura a tampa fecha (uma rachadura por pulo)") and ok
+
+	# Com o ar pesado, o salto é curto: o peito fica alto demais.
+	await _frames(90)
+	player.gravity_mult = 1.5
+	_put_player(ch.global_position + c.rumo * 2.0)
+	_look_from(player.global_position, ch.global_position + Vector3(0, 1.4, 0))
+	await _frames(4)
+	player.velocity.y = Player.JUMP
+	t_end = Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < t_end and ch._alt < 0.15:
+		await get_tree().physics_frame
+	ok = _check(ch._alt > 0.05 and not ch.no_ar(),
+		"com o ar pesado ele também salta, mas é um salto curto: o peito fica fechado") and ok
+	c._golpe_cd = 0.0
+	v0 = c.vida
+	r = c.golpear()
+	ok = _check(r == "golpe" and ch.pontos_restantes() == 2,
+		"com o ar pesado o golpe só bate no aço (a rachadura não abre)") and ok
+
+	# A Cópia: ele corre em linha reta e atropela quem está na frente.
+	await _frames(90)
+	ch.ia = false
+	vida = VIDA_MAX
+	_invuln = 0.0
+	_put_player(ch.global_position + c.rumo * 5.0)
+	await _frames(20)
+	ch.forcar("copia", player.global_position)
+	t_end = Time.get_ticks_msec() + 9000
+	while Time.get_ticks_msec() < t_end and ch.estado != "rondando":
+		await get_tree().physics_frame
+	ok = _check(vida == VIDA_MAX - 1, "a Cópia atropela quem fica na frente: −1 coração") and ok
+
+	# O Estilhaço: os cacos caem no círculo onde o jogador está.
+	await _frames(30)
+	vida = VIDA_MAX
+	_invuln = 0.0
+	_put_player(ch.global_position + c.rumo * 6.0)
+	await _frames(20)
+	ch.forcar("estilhaco", player.global_position)
+	t_end = Time.get_ticks_msec() + 9000
+	while Time.get_ticks_msec() < t_end and ch.estado != "rondando":
+		await get_tree().physics_frame
+	ok = _check(vida == VIDA_MAX - 1, "o estilhaço pega quem fica no círculo: −1 coração") and ok
+
+	# A Flutuação: ele sobe e desce em cima de quem está no círculo.
+	await _frames(30)
+	vida = VIDA_MAX
+	_invuln = 0.0
+	_put_player(ch.global_position + c.rumo * 6.0)
+	await _frames(20)
+	ch.forcar("flutuacao", player.global_position)
+	t_end = Time.get_ticks_msec() + 9000
+	while Time.get_ticks_msec() < t_end and ch.estado != "rondando":
+		await get_tree().physics_frame
+	ok = _check(vida == VIDA_MAX - 1, "a flutuação desce em cima de quem está no círculo: −1 coração") and ok
+
+	# A vitória: as outras duas rachaduras (no alto, com o ar leve).
+	player.gravity_mult = 0.35
+	for k in 2:
+		ch._coberto = false
+		ch.estado = "pulando"
+		ch._alt = 1.2
+		ch._vy = 0.0
+		_put_player(ch.global_position + c.rumo * 2.0)
+		player.global_position.y += 1.4
+		_look_from(player.global_position, ch.global_position + Vector3(0, 1.4, 0))
+		c._golpe_cd = 0.0
+		c.golpear()
+	ok = _check(c.estado == "vencido" and ch.pontos_restantes() == 0,
+		"três rachaduras: o aço racha inteiro e o Reflexo cai") and ok
+	t_end = Time.get_ticks_msec() + 9000
+	while Time.get_ticks_msec() < t_end and state != State.REWARD:
+		await get_tree().physics_frame
+	ok = _check(state == State.REWARD and collected[li] and bool(_get_flag("chefe_4")),
+		"vencer o Reflexo é a vitória do 10º desafio (fica no salvamento)") and ok
+	_close_reward()
+	ok = await _check_salto_do_chefe() and ok
+
+	_desfazer_combate_de_teste(c, antigo, temp)
+	if perigos != null:
+		perigos.process_mode = Node.PROCESS_MODE_INHERIT
+	collected = saved_col
+	stage = saved_stage
+	_flags = saved_flags
+	dangers_on = saved_dangers
+	player.gravity_mult = saved_grav
+	vida = VIDA_MAX
+	_invuln = 0.0
+	player.speed_mult = 1.0
+	ui.set_vida(vida, VIDA_MAX)
+	_set_state(State.PLAYING)
+	return ok
+
+
 func _test_final() -> bool:
 	var ok := true
 	var saved_col := collected.duplicate()
@@ -6982,6 +7235,7 @@ func _run_shot() -> void:
 		# Zé Espora (Fase 1): investida|laco|coice|tonto
 		# Caldeira (Fase 2): arrancada|vapor|sucata|travado   [--chave]
 		# Guardião (Fase 3): tremor|raizes|pedra|soco|atordoado
+		# Reflexo de Aço (Fase 4): copia|estilhaco|flutuacao|aberto
 		# [--chefe_fase=n: a arena do chefe da fase n, montada no mundo desta fase]
 		# [--dist=m] [--ang=graus] [--alto=m] [--espera=quadros]
 		if _args.has("chefe_fase"):
@@ -7035,6 +7289,27 @@ func _run_shot() -> void:
 				ch.forcar("tremor", Vector3.ZERO)
 			"raizes", "pedra":
 				ch.forcar(modo, ch.global_position + c.rumo.rotated(Vector3.UP, ang) * dist * 0.6)
+			"copia":
+				ch.forcar("copia", ch.global_position + c.rumo.rotated(Vector3.UP, ang * 0.3) * 10.0)
+			"estilhaco":
+				ch.forcar("estilhaco", ch.global_position + c.rumo.rotated(Vector3.UP, ang) * dist * 0.6)
+			"flutuacao":
+				# Ele flutuando sobre o círculo (a foto não espera a descida).
+				var rf2 := ch as ChefeReflexo
+				if rf2 != null:
+					rf2.estado = "flutuacao"
+					rf2._alt = 1.6
+					rf2._vy = 0.0
+					rf2._alvo = ch.global_position + c.rumo * 3.0
+					rf2._anel_flutua.visible = true
+					rf2._anel_flutua.global_position = Vector3(rf2._alvo.x, world.height_at(rf2._alvo.x, rf2._alvo.z) + 0.1, rf2._alvo.z)
+			"aberto":
+				# O peito de espelho aberto: as 3 rachaduras acesas.
+				var rf := ch as ChefeReflexo
+				if rf != null:
+					rf.estado = "pulando"
+					rf._alt = 1.6
+					rf._vy = 0.0
 			"soco":
 				ch.forcar("soco", (ch as ChefeGuardiao).pilares[0]["pos"])
 			"atordoado":
@@ -7067,6 +7342,14 @@ func _run_shot() -> void:
 				ch.set("_t", 30.0)
 			if modo == "soco":
 				ch.set("_t", 99.0)
+			if modo in ["aberto", "flutuacao"]:
+				# O Reflexo fica parado no ar (o peito aberto / a flutuação).
+				var rf3 := ch as ChefeReflexo
+				if rf3 != null:
+					rf3._alt = 1.6
+					rf3._vy = 0.0
+					if modo == "flutuacao":
+						rf3._alvo = ch.global_position + c.rumo * 3.0
 			await get_tree().process_frame
 	if _args.has("site"):
 		var s := sites[int(_args["site"])]
