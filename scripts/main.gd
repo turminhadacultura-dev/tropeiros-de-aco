@@ -176,6 +176,9 @@ var _escort := false
 var _escort_done := false
 ## O salto temporal está em curso (não dá para começar outro por cima).
 var _salto_rodando := false
+## O chefão da fase (Etapa 18): a arena na última toca. null se a fase não tem.
+var _combate: Combate
+var _chefe_prompt := ""
 var _escort_said := 0.0
 var _roda_final: Espera
 const ESCORT_GOAL := "Jaguaria"
@@ -427,8 +430,8 @@ func _generate() -> void:
 		ui.show_toast("%s · %d — o tempo virou outra vez." % [
 			_fase.titulo_da(_fase.id_atual), _fase.ano_da(_fase.id_atual)], 6.0)
 		return
-	if has_save and bool(_get_flag("escolta")) and bool(_get_flag("ending_seen")):
-		# O jogador já terminou a escolta antes: o salto recomeça logo.
+	if has_save and bool(_get_flag("ending_seen")) and (bool(_get_flag("escolta")) or _chefe_vencido()):
+		# O jogador já terminou a escolta (ou venceu o chefão) antes: o salto recomeça logo.
 		_iniciar_salto()
 		return
 	state = State.TITLE
@@ -463,6 +466,9 @@ func _gerar_mundo(fase_id: int) -> bool:
 		world.abrir_leito(Ferrovia.linha_de(world)["fora"])
 	world.gen_sites(obras.size())
 	world.gen_pousos(ESTACOES if _tem_trilho() else POUSOS)
+	# A arena do chefão abre a clareira na última toca: antes da mata nascer.
+	if Combate.existe(fase_id):
+		Combate.abrir_arena(world)
 	await _step("Moldando o terreno...")
 	_make_materials()
 	_aplicar_vegetacao()
@@ -501,6 +507,7 @@ func _gerar_mundo(fase_id: int) -> bool:
 	_build_enchente()
 	_build_fauna()
 	_build_corvo()
+	_build_combate(fase_id)
 	ambience = Ambience.new()
 	add_child(ambience)
 	var has_save := _load_progress()
@@ -1363,6 +1370,109 @@ func _finish_escort() -> void:
 	_iniciar_salto()
 
 
+# ================================================================ o chefão (Etapa 18)
+
+## A arena do chefão na última toca, se a fase tem chefão pronto. O chefão é
+## o 10º desafio: só sai para a luta depois dos 9 anteriores, e vencê-lo
+## dispara o salto para a fase seguinte.
+func _build_combate(fase_id: int) -> void:
+	if not Combate.existe(fase_id) or sites.is_empty():
+		return
+	_combate = Combate.new()
+	_combate.name = "Combate"
+	add_child(_combate)
+	_combate.setup(world, player, ui, fase_id, _npc_sounds)
+	_combate.liberado = _chefe_liberado
+	_combate.pode = func() -> bool: return state == State.PLAYING and not _fainting
+	_combate.ferir = _ferir_chefe
+	_combate.intro_pedida.connect(_on_chefe_intro)
+	_combate.comecou.connect(_on_chefe_comecou)
+	_combate.vencido.connect(_on_chefe_vencido)
+	# Quem guarda a última toca é o chefão: o vigia dela sai de cena, calado.
+	if perigos != null:
+		for v in perigos.vigias:
+			if int(v["site"]) == sites.size() - 1:
+				v["active"] = false
+				(v["n"] as Node3D).visible = false
+	if _chefe_vencido():
+		# Já vencido (jogo carregado): a arena fica vazia, só a mula sossegada.
+		_combate.estado = "vencido"
+		_combate.chefe.visible = false
+
+
+## A fase tem chefão, e ele está ligado (no autoteste ele fica desligado fora
+## do teste próprio: os outros testes esperam a última toca de antes).
+func _tem_chefe() -> bool:
+	return _combate != null and _combate.process_mode != Node.PROCESS_MODE_DISABLED
+
+
+## Os 9 desafios antes da última toca estão vencidos?
+func _chefe_liberado() -> bool:
+	for k in sites.size() - 1:
+		if not collected[k]:
+			return false
+	return true
+
+
+func _chefe_vencido() -> bool:
+	return _combate != null and bool(_get_flag("chefe_%d" % _combate.fase_id))
+
+
+## O chefe acertou o jogador: −1 coração e invulnerabilidade (Documento §7.1).
+func _ferir_chefe(n: int, causa: String) -> bool:
+	if state != State.PLAYING or _fainting or _invuln > 0.0:
+		return false
+	var antes := vida
+	var d := dangers_on
+	dangers_on = true   # o chefão fere mesmo com os perigos do mato desligados
+	_hurt(n, "chefe_" + causa)
+	dangers_on = d
+	if vida < antes:
+		_invuln = Combate.INVULN
+		return true
+	return false
+
+
+## O jogador entrou na arena com os 9 desafios vencidos: a apresentação do chefe.
+func _on_chefe_intro() -> void:
+	var i := sites.size() - 1
+	stage[i] = 1
+	_current = i
+	_update_plumes()
+	_save_progress()
+	var intro := _combate.dados.get("intro", {}) as Dictionary
+	ui.show_story("Esconderijo %d de %d" % [i + 1, sites.size()], str(intro.get("titulo", "")), str(intro.get("texto", "")),
+		"Desafio: " + str(intro.get("desafio", "")), str(intro.get("instrucao", "")), "Para a luta!   [E]")
+	_story_kind = "chefe"
+	_set_state(State.NARRATION)
+	_play(_fanfare)
+	_say(str(intro.get("texto", "")))
+
+
+## Na luta, os vigias do mato ficam parados (o combate é um jogo à parte).
+func _on_chefe_comecou() -> void:
+	if perigos != null:
+		perigos.calm_down()
+		perigos.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+## O chefe caiu: a 10ª página (a vitória) e, ao fechar, o salto.
+func _on_chefe_vencido() -> void:
+	if perigos != null:
+		perigos.process_mode = Node.PROCESS_MODE_INHERIT
+	var i := sites.size() - 1
+	_set_flag("chefe_%d" % _combate.fase_id, true)
+	stage[i] = 3
+	collected[i] = true
+	_reward_index = i
+	_save_progress()
+	_play(_fanfare)
+	var v := _combate.dados.get("vitoria", {}) as Dictionary
+	ui.show_reward("🐴", str(v.get("titulo", "Vitória")), str(v.get("texto", "")), {}, str(v.get("proximo", "")))
+	_set_state(State.REWARD)
+	_say(str(v.get("texto", "")))
+
+
 # ================================================================ o Corvo
 
 func _build_corvo() -> void:
@@ -1601,7 +1711,11 @@ func _update_dangers(delta: float) -> void:
 salteadores vigiam a beira da estrada. Ande agachado [C] perto deles, ou dê a volta.", 8.0)
 	for v in perigos.vigias:
 		var si := int(v["site"])
-		perigos.set_vigia_active(si, stage[si] == 0 or (_escort and not _escort_done and v.has("road")))
+		var ativo := stage[si] == 0 or (_escort and not _escort_done and v.has("road"))
+		# A última toca, quando tem chefão, é guardada por ele (Etapa 18): sem vigia.
+		if si == sites.size() - 1 and _tem_chefe():
+			ativo = false
+		perigos.set_vigia_active(si, ativo)
 	ui.set_detect(perigos.detect if state == State.PLAYING else 0.0)
 
 
@@ -2506,6 +2620,9 @@ func _close_story() -> void:
 	if kind == "resgate":
 		_start_escort(true)
 		return
+	if kind == "chefe":
+		_combate.comecar()
+		return
 	if _current >= 0 and challenges[_current].type == "sort_images" and _missing_before(_current) == 0:
 		_open_sorter()
 		return
@@ -2724,6 +2841,9 @@ func _update_objective() -> void:
 	if state == State.LOADING:
 		ui.set_objective("", [])
 		return
+	if _tem_chefe() and _combate.em_luta():
+		ui.set_objective(str(_combate.dados.get("nome", "Chefão")), _combate.objetivo())
+		return
 	if _escort and not _escort_done:
 		var goal := _escort_rancho()
 		var dist := int(goal.global_position.distance_to(player.global_position)) if goal else 0
@@ -2763,6 +2883,8 @@ func _update_objective() -> void:
 
 func _prompt_text() -> String:
 	match _focus_kind:
+		"chefe":
+			return _chefe_prompt
 		"target":
 			return _focus_ch.prompt_for(_focus_target)
 		"mule":
@@ -2800,7 +2922,7 @@ func _setup_input() -> void:
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"jump": [KEY_SPACE], "sprint": [KEY_SHIFT], "interact": [KEY_E],
 		"journal": [KEY_TAB, KEY_J], "lantern": [KEY_F], "pause": [KEY_ESCAPE],
-		"whistle": [KEY_R], "crouch": [KEY_C, KEY_CTRL],
+		"whistle": [KEY_R], "crouch": [KEY_C, KEY_CTRL], "golpe": [KEY_Q],
 	}
 	for action: String in map:
 		if InputMap.has_action(action):
@@ -2810,6 +2932,11 @@ func _setup_input() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = key
 			InputMap.action_add_event(action, ev)
+		if action == "golpe":
+			# O golpe do rebenque também sai no clique esquerdo (Etapa 18).
+			var mb := InputEventMouseButton.new()
+			mb.button_index = MOUSE_BUTTON_LEFT
+			InputMap.action_add_event(action, mb)
 
 
 func _set_state(s: State) -> void:
@@ -2930,6 +3057,8 @@ func _input(event: InputEvent) -> void:
 				player.set_lantern(not player.lantern_on())
 			elif event.is_action_pressed("whistle"):
 				_whistle_mule()
+			elif event.is_action_pressed("golpe") and _combate != null and _combate.em_luta():
+				_combate.golpear()
 			else:
 				return
 			get_viewport().set_input_as_handled()
@@ -2990,6 +3119,9 @@ Para descer, aperte [E].", 6.0)
 			return
 		"relogio":
 			_pegar_relogio()
+		"chefe":
+			_combate.interagir()
+			return
 		"sort":
 			pass
 		_:
@@ -3077,6 +3209,10 @@ func _bordo_lista() -> Array:
 ## Depois da última página, o final da jornada.
 func _check_ending() -> void:
 	if collected.count(false) == 0 and not bool(_get_flag("ending_seen")):
+		if _tem_chefe():
+			# Com chefão, vencê-lo (o 10º desafio) já dispara o salto.
+			_iniciar_salto()
+			return
 		if not bool(_get_flag("escolta")):
 			_start_resgate()
 			return
@@ -3332,6 +3468,8 @@ func _process(delta: float) -> void:
 	# Chegada a um acampamento: narração e começo do desafio.
 	if state == State.PLAYING and not _args.has("shot"):
 		for i in sites.size():
+			if _tem_chefe() and i == sites.size() - 1:
+				continue   # a última toca é a arena do chefão: quem cuida é o Combate
 			if stage[i] == 0 and Vector2(sites[i].global_position.x - pp.x, sites[i].global_position.z - pp.z).length() < ARRIVE_DIST:
 				_arrive(i)
 				return
@@ -3381,6 +3519,11 @@ func _process(delta: float) -> void:
 					_focus_kind = "dormir"
 					_dormir_em = r
 					break
+		# O [E] do chefão (a chave de desvio do Caldeira, Etapa 18).
+		if _focus_kind == "" and _tem_chefe():
+			_chefe_prompt = _combate.foco(cam, fwd)
+			if _chefe_prompt != "":
+				_focus_kind = "chefe"
 		# O relógio de bolso na mesa da estação (o desafio da era da Fase 2).
 		if _focus_kind == "" and not _relogio_pegado and not (montaria != null and montaria.ridden()):
 			for w in _relogios:
@@ -3556,6 +3699,8 @@ func _run_selftest() -> void:
 	_bilhetes_on = false
 	var all_ok := true
 	dangers_on = false   # perigos só no teste próprio (não atrapalham os outros)
+	if _combate != null:
+		_combate.process_mode = Node.PROCESS_MODE_DISABLED   # só no teste próprio (_test_chefe)
 	print("Autoteste:")
 	state = State.TITLE
 	_start_game()
@@ -3574,6 +3719,8 @@ func _run_selftest() -> void:
 			"fauna": r = await _test_fauna()
 			"trem": r = await _test_trem()
 			"travessia": r = await _test_travessia()
+			"chefe": r = await _test_chefe()
+			"caldeira": r = await _test_caldeira()
 		print("RESULTADO: " + ("TUDO OK" if r else "HÁ FALHAS"))
 		await _frames(30)
 		get_tree().quit(0 if r else 1)
@@ -3818,6 +3965,8 @@ func _run_selftest() -> void:
 	all_ok = await _test_fauna() and all_ok
 	all_ok = await _test_perigos() and all_ok
 	all_ok = await _test_melhorias() and all_ok
+	all_ok = await _test_chefe() and all_ok
+	all_ok = await _test_caldeira() and all_ok
 	all_ok = await _test_final() and all_ok
 	all_ok = await _test_trem() and all_ok
 	all_ok = await _test_travessia() and all_ok
@@ -4363,6 +4512,372 @@ func _test_fauna() -> bool:
 
 
 ## Final jogável: soltar o Joaquim e levá-lo ao Pouso de Jaguariaíva.
+## Etapa 18: o combate com o Zé Espora, na arena da última toca. Ele só sai
+## para a luta depois dos 9 desafios; o golpe tira vida; a investida no mourão
+## deixa a mula tonta e a fita à mostra; os 3 ataques ferem (o laço não pega
+## quem agacha); a invulnerabilidade; e a vitória dispara o salto.
+func _test_chefe() -> bool:
+	var ok := true
+	if _combate == null:
+		return _check(false, "a Fase 1 tem a arena do Zé Espora na última toca")
+	var c := _combate
+	var ch := c.chefe as ChefeZeEspora
+	if ch == null:
+		return _check(false, "o chefe da Fase 1 é o Zé Espora")
+	var saved_col := collected.duplicate()
+	var saved_stage := stage.duplicate()
+	var saved_flags := _flags.duplicate(true)
+	var saved_dangers := dangers_on
+	c.process_mode = Node.PROCESS_MODE_INHERIT
+	var li := sites.size() - 1
+	var toca := sites[li].global_position
+	var dt := Vector2(c.centro.x - toca.x, c.centro.z - toca.z).length()
+	ok = _check(dt > 8.0 and dt < Combate.RAIO, "a arena fica na última toca (centro a %.1f m da barraca)" % dt) and ok
+	var dentro := c.troncos.size() == 3
+	for t in c.troncos:
+		if Vector2(t.global_position.x - c.centro.x, t.global_position.z - c.centro.z).length() > Combate.RAIO - 3.0:
+			dentro = false
+	ok = _check(dentro, "3 mourões dentro da arena") and ok
+	ok = _check(world.sample(world.clearing, c.centro.x, c.centro.z) > 0.5, "a arena é uma clareira (a mata respeita)") and ok
+
+	# Com 8 desafios: o Zé só guarda a toca.
+	for k in collected.size():
+		collected[k] = k < li - 1
+		stage[k] = 3 if k < li - 1 else 0
+	_set_state(State.PLAYING)
+	_put_player(c.centro + c.rumo * 4.0)
+	for f in 10:
+		await get_tree().process_frame
+	ok = _check(c.estado == "guarda" and state == State.PLAYING and stage[li] == 0,
+		"com 8 desafios, o Zé Espora só guarda a última toca (não luta)") and ok
+	# Com os 9: ele sai para a luta.
+	collected[li - 1] = true
+	stage[li - 1] = 3
+	for f in 10:
+		await get_tree().process_frame
+	ok = _check(state == State.NARRATION and _story_kind == "chefe",
+		"com os 9 desafios vencidos, o Zé Espora sai para a luta (o 10º desafio)") and ok
+	_close_story()
+	ok = _check(c.em_luta() and c._barra.visible and state == State.PLAYING, "a luta começa, com a barra de vida do chefe") and ok
+	ch.ia = false
+	var lado := Vector3(-c.rumo.z, 0, c.rumo.x)
+
+	# O golpe: de longe não pega; de perto tira vida.
+	ch.global_position = c.centro
+	ch.rotation.y = atan2(-c.rumo.x, -c.rumo.z)
+	_put_player(c.centro + lado * 6.0)
+	_look_from(player.global_position, ch.global_position + Vector3.UP)
+	await _frames(2)
+	var v0 := c.vida
+	c._golpe_cd = 0.0
+	ok = _check(c.golpear() == "nada" and c.vida == v0, "golpe de longe não acerta") and ok
+	_put_player(ch.global_position + ch.global_basis.x * 1.6)
+	_look_from(player.global_position, ch.global_position + Vector3.UP)
+	await _frames(2)
+	c._golpe_cd = 0.0
+	var r := c.golpear()
+	ok = _check(r == "golpe" and c.vida == v0 - 1, "golpe de perto tira vida do chefe (%s, %d → %d)" % [r, v0, c.vida]) and ok
+
+	# A investida no mourão: a mula fica tonta.
+	var t0 := c.troncos[0].global_position
+	ch.global_position = c.centro - c.rumo * 2.0
+	_put_player(c.centro - lado * 7.0)
+	ch.forcar("investida", t0)
+	var t_end := Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < t_end and ch.estado != "tonto":
+		await get_tree().physics_frame
+	ok = _check(ch.estado == "tonto" and ch.vulneravel(), "a investida bate no mourão e a mula fica tonta") and ok
+	_put_player(ch.global_position + ch.global_basis.x * 1.5)
+	_look_from(player.global_position, ch.global_position + Vector3.UP)
+	await _frames(2)
+	c._golpe_cd = 0.0
+	var v1 := c.vida
+	r = c.golpear()
+	ok = _check(r == "fita" and ch.pontos_restantes() == 2 and c.vida == v1 - 3,
+		"com a mula tonta, o golpe rompe uma fita da sela (−3, sobram %d)" % ch.pontos_restantes()) and ok
+
+	# Os ataques ferem o jogador.
+	vida = VIDA_MAX
+	ui.set_vida(vida, VIDA_MAX)
+	_invuln = 0.0
+	ch.global_position = c.centro - lado * 6.0
+	_put_player(c.centro + lado * 1.0)
+	ch.forcar("investida", player.global_position)
+	t_end = Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < t_end and vida == VIDA_MAX:
+		await get_tree().physics_frame
+	ok = _check(vida == VIDA_MAX - 1, "a investida atropela o jogador: −1 coração") and ok
+	ok = _check(_invuln > 2.0, "depois do golpe, o jogador fica invulnerável (%.1f s)" % _invuln) and ok
+	c._on_acertou("coice", Vector3.ZERO)
+	ok = _check(vida == VIDA_MAX - 1, "invulnerável, um segundo golpe não tira coração") and ok
+	await _frames(30)
+	_invuln = 0.0
+	vida = VIDA_MAX
+	ch.estado = "rondando"
+	ch.global_position = c.centro - c.rumo * 3.0
+	_put_player(c.centro + c.rumo * 3.0)
+	await _frames(3)
+	ch.forcar("laco", player.global_position)
+	t_end = Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < t_end and vida == VIDA_MAX:
+		await get_tree().physics_frame
+	ok = _check(vida == VIDA_MAX - 1 and player.speed_mult < 1.0, "o laço pega quem fica de pé no círculo (e deixa lento)") and ok
+	await _frames(20)
+	_invuln = 0.0
+	vida = VIDA_MAX
+	ch.estado = "rondando"
+	_put_player(c.centro + c.rumo * 3.0)
+	player.set_crouching(true)
+	await _frames(3)
+	ch.forcar("laco", player.global_position)
+	t_end = Time.get_ticks_msec() + 2600
+	while Time.get_ticks_msec() < t_end:
+		await get_tree().physics_frame
+	ok = _check(vida == VIDA_MAX, "agachado [C], o laço passa por cima") and ok
+	player.set_crouching(false)
+	_invuln = 0.0
+	vida = VIDA_MAX
+	ch.estado = "rondando"
+	ch.global_position = c.centro
+	ch.rotation.y = atan2(-c.rumo.x, -c.rumo.z)
+	_put_player(c.centro - c.rumo * 2.2)
+	await _frames(3)
+	ch.forcar("coice", player.global_position)
+	t_end = Time.get_ticks_msec() + 2500
+	while Time.get_ticks_msec() < t_end and vida == VIDA_MAX:
+		await get_tree().physics_frame
+	ok = _check(vida == VIDA_MAX - 1, "o coice pega quem fica atrás da mula") and ok
+
+	# A vitória: as outras duas fitas.
+	_invuln = 0.0
+	vida = VIDA_MAX
+	ui.set_vida(vida, VIDA_MAX)
+	for k in 2:
+		ch.estado = "tonto"
+		ch._t = 3.0
+		_put_player(ch.global_position + ch.global_basis.x * 1.5)
+		_look_from(player.global_position, ch.global_position + Vector3.UP)
+		await _frames(2)
+		c._golpe_cd = 0.0
+		c.golpear()
+	ok = _check(c.estado == "vencido" and ch.pontos_restantes() == 0, "três fitas rompidas: a sela cai e o Zé Espora perde") and ok
+	t_end = Time.get_ticks_msec() + 8000
+	while Time.get_ticks_msec() < t_end and state != State.REWARD:
+		await get_tree().physics_frame
+	ok = _check(state == State.REWARD and collected[li] and bool(_get_flag("chefe_%d" % c.fase_id)),
+		"vencer o chefe é a vitória do 10º desafio (fica no salvamento)") and ok
+	_close_reward()
+	ok = _check(state == State.SALTO, "e a vitória dispara o salto para a fase seguinte") and ok
+	t_end = Time.get_ticks_msec() + 15000
+	while Time.get_ticks_msec() < t_end and state == State.SALTO:
+		await get_tree().physics_frame
+
+	# Arruma a casa para os outros testes.
+	c.process_mode = Node.PROCESS_MODE_DISABLED
+	if perigos != null:
+		perigos.process_mode = Node.PROCESS_MODE_INHERIT
+	collected = saved_col
+	stage = saved_stage
+	_flags = saved_flags
+	dangers_on = saved_dangers
+	vida = VIDA_MAX
+	_invuln = 0.0
+	player.speed_mult = 1.0
+	ui.set_vida(vida, VIDA_MAX)
+	_set_state(State.PLAYING)
+	return ok
+
+
+## Etapa 18: o Maquinista Caldeira (Fase 2). No autoteste normal (Fase 1), a
+## arena dele é montada só para o teste, no lugar da do Zé. A arrancada pega
+## quem fica no trilho; a chave de desvio só vale para quem sai da ponta A; no
+## ramal a máquina bate no para-choque e trava; o golpe fecha uma válvula; o
+## vapor e a sucata ferem; três válvulas → vitória → salto.
+func _test_caldeira() -> bool:
+	var ok := true
+	var antigo := _combate
+	var c: Combate = null
+	var temp := false
+	if _combate != null and str(_combate.dados.get("id", "")) == "caldeira":
+		c = _combate
+	else:
+		if antigo != null:
+			remove_child(antigo)   # a arena do Zé sai de cena durante o teste
+		c = Combate.new()
+		c.name = "CombateTeste"
+		add_child(c)
+		c.setup(world, player, ui, 2, _npc_sounds)
+		c.liberado = _chefe_liberado
+		c.pode = func() -> bool: return state == State.PLAYING and not _fainting
+		c.ferir = _ferir_chefe
+		c.intro_pedida.connect(_on_chefe_intro)
+		c.vencido.connect(_on_chefe_vencido)
+		_combate = c
+		temp = true
+	c.process_mode = Node.PROCESS_MODE_INHERIT
+	var ch := c.chefe as ChefeCaldeira
+	if ch == null:
+		return _check(false, "o chefe da Fase 2 é o Maquinista Caldeira")
+	var saved_col := collected.duplicate()
+	var saved_stage := stage.duplicate()
+	var saved_flags := _flags.duplicate(true)
+	var saved_dangers := dangers_on
+	var li := sites.size() - 1
+	var dentro := true
+	for p in [ch.ponta_a, ch.ponta_b, ch.fim_ramal, ch.alavanca_pos]:
+		if Vector2((p as Vector3).x - c.centro.x, (p as Vector3).z - c.centro.z).length() > Combate.RAIO + 1.5:
+			dentro = false
+	ok = _check(dentro, "o ramal, o desvio e a chave cabem na arena da última toca") and ok
+
+	# Com os 9 desafios, ele sai para a luta.
+	for k in collected.size():
+		collected[k] = k < li
+		stage[k] = 3 if k < li else 0
+	_set_state(State.PLAYING)
+	_put_player(c.centro + c.rumo * 5.0)
+	for f in 10:
+		await get_tree().process_frame
+	ok = _check(state == State.NARRATION and _story_kind == "chefe", "com os 9 desafios, o Maquinista Caldeira sai para a luta") and ok
+	_close_story()
+	ok = _check(c.em_luta() and ch.ponta == "A", "a luta começa com a máquina na ponta A do ramal") and ok
+	ch.ia = false
+
+	# A arrancada pega quem fica em cima do trilho.
+	vida = VIDA_MAX
+	_invuln = 0.0
+	_put_player(c.centro + ch.lado * 3.0)
+	ch.forcar("arrancada", Vector3.ZERO)
+	var t_end := Time.get_ticks_msec() + 7000
+	while Time.get_ticks_msec() < t_end and ch.estado != "rondando":
+		await get_tree().physics_frame
+	ok = _check(vida == VIDA_MAX - 1, "a arrancada atropela quem fica no trilho: −1 coração") and ok
+	ok = _check(ch.ponta == "B" and ch.estado == "rondando", "a máquina vai de uma ponta à outra da linha") and ok
+
+	# A chave de desvio, com o [E].
+	var junto := ch.alavanca_pos - c.rumo * 1.3
+	_put_player(junto)
+	_look_from(player.global_position, ch.alavanca_pos + Vector3(0, 0.8, 0))
+	for f in 4:
+		await get_tree().process_frame
+	ok = _check(_focus_kind == "chefe" and _prompt_text().contains("chave"), "perto da alavanca, o [E] puxa a chave de desvio") and ok
+	await _interact()
+	ok = _check(ch.chave, "a chave fica puxada (o disco vira vermelho)") and ok
+	# Da ponta B para a A, a chave não desvia.
+	_invuln = 0.0
+	ch.forcar("arrancada", Vector3.ZERO)
+	t_end = Time.get_ticks_msec() + 7000
+	while Time.get_ticks_msec() < t_end and ch.estado != "rondando":
+		await get_tree().physics_frame
+	ok = _check(ch.ponta == "A" and ch.estado == "rondando", "vindo da ponta B, a máquina passa reto pela chave") and ok
+	# Da ponta A, com a chave puxada: o ramal morto e o para-choque.
+	ch.forcar("arrancada", Vector3.ZERO)
+	t_end = Time.get_ticks_msec() + 7000
+	while Time.get_ticks_msec() < t_end and ch.estado != "travado":
+		await get_tree().physics_frame
+	var no_fim := Vector2(ch.global_position.x - ch.fim_ramal.x, ch.global_position.z - ch.fim_ramal.z).length()
+	ok = _check(ch.estado == "travado" and ch.vulneravel() and no_fim < ChefeCaldeira.MEIA + 1.5,
+		"saindo da ponta A com a chave puxada, ela entra no ramal e trava no para-choque") and ok
+
+	# O golpe na válvula.
+	var lado_loco := (ch.loco.global_basis.x * Vector3(1, 0, 1)).normalized()
+	_put_player(ch.global_position + lado_loco * 1.9)
+	_look_from(player.global_position, ch.global_position + Vector3(0, 1.5, 0))
+	await _frames(2)
+	c._golpe_cd = 0.0
+	var v0 := c.vida
+	var r := c.golpear()
+	ok = _check(r == "fita" and ch.pontos_restantes() == 2 and c.vida == v0 - 3,
+		"travada, o golpe fecha uma válvula (−3, sobram %d)" % ch.pontos_restantes()) and ok
+	ok = _check(ch.estado == "voltando" and not ch.chave, "a máquina dá ré para a ponta A e a chave volta ao normal") and ok
+	t_end = Time.get_ticks_msec() + 9000
+	while Time.get_ticks_msec() < t_end and ch.estado != "rondando":
+		await get_tree().physics_frame
+	ok = _check(ch.ponta == "A" and ch.estado == "rondando", "de volta à ponta A") and ok
+	lado_loco = (ch.loco.global_basis.x * Vector3(1, 0, 1)).normalized()
+	_put_player(ch.global_position - lado_loco * 1.9)
+	_look_from(player.global_position, ch.global_position + Vector3(0, 1.5, 0))
+	await _frames(2)
+	c._golpe_cd = 0.0
+	v0 = c.vida
+	r = c.golpear()
+	ok = _check(r == "golpe" and c.vida == v0 - 1, "fora do ramal, o golpe na chapa tira pouco (−1)") and ok
+
+	# O jato de vapor e a sucata.
+	await _frames(30)
+	vida = VIDA_MAX
+	_invuln = 0.0
+	_put_player(ch.global_position + lado_loco * 3.0)
+	ch.forcar("vapor", Vector3.ZERO)
+	t_end = Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < t_end and vida == VIDA_MAX:
+		await get_tree().physics_frame
+	ok = _check(vida == VIDA_MAX - 1, "o jato de vapor pega quem fica do lado da máquina") and ok
+	while Time.get_ticks_msec() < t_end + 1500 and ch.estado != "rondando":
+		await get_tree().physics_frame
+	vida = VIDA_MAX
+	_invuln = 0.0
+	_put_player(c.centro + c.rumo * 6.0)
+	await _frames(3)
+	ch.forcar("sucata", player.global_position)
+	t_end = Time.get_ticks_msec() + 4000
+	while Time.get_ticks_msec() < t_end and vida == VIDA_MAX:
+		await get_tree().physics_frame
+	ok = _check(vida == VIDA_MAX - 1, "a sucata cai em quem fica no círculo") and ok
+	while Time.get_ticks_msec() < t_end + 1500 and ch.estado != "rondando":
+		await get_tree().physics_frame
+	vida = VIDA_MAX
+	_invuln = 0.0
+	ch.forcar("sucata", player.global_position - c.rumo * 4.5)
+	t_end = Time.get_ticks_msec() + 3000
+	while Time.get_ticks_msec() < t_end:
+		await get_tree().physics_frame
+	ok = _check(vida == VIDA_MAX, "fora dos círculos, a sucata não pega") and ok
+
+	# A vitória: as outras duas válvulas.
+	for k in 2:
+		ch.estado = "travado"
+		ch._t = 3.0
+		lado_loco = (ch.loco.global_basis.x * Vector3(1, 0, 1)).normalized()
+		_put_player(ch.global_position + lado_loco * 1.9)
+		_look_from(player.global_position, ch.global_position + Vector3(0, 1.5, 0))
+		await _frames(2)
+		c._golpe_cd = 0.0
+		c.golpear()
+	ok = _check(c.estado == "vencido" and ch.pontos_restantes() == 0, "três válvulas fechadas: a caldeira apaga e o Caldeira perde") and ok
+	t_end = Time.get_ticks_msec() + 8000
+	while Time.get_ticks_msec() < t_end and state != State.REWARD:
+		await get_tree().physics_frame
+	ok = _check(state == State.REWARD and collected[li] and bool(_get_flag("chefe_2")),
+		"vencer o Caldeira é a vitória do 10º desafio (fica no salvamento)") and ok
+	_close_reward()
+	ok = _check(state == State.SALTO, "e a vitória dispara o salto") and ok
+	t_end = Time.get_ticks_msec() + 15000
+	while Time.get_ticks_msec() < t_end and state == State.SALTO:
+		await get_tree().physics_frame
+
+	# Arruma a casa.
+	if temp:
+		c.queue_free()
+		_combate = antigo
+		if antigo != null:
+			add_child(antigo)
+			antigo.process_mode = Node.PROCESS_MODE_DISABLED
+	else:
+		c.process_mode = Node.PROCESS_MODE_DISABLED
+	if perigos != null:
+		perigos.process_mode = Node.PROCESS_MODE_INHERIT
+	collected = saved_col
+	stage = saved_stage
+	_flags = saved_flags
+	dangers_on = saved_dangers
+	vida = VIDA_MAX
+	_invuln = 0.0
+	player.speed_mult = 1.0
+	ui.set_vida(vida, VIDA_MAX)
+	_set_state(State.PLAYING)
+	return ok
+
+
 func _test_final() -> bool:
 	var ok := true
 	var saved_col := collected.duplicate()
@@ -5020,6 +5535,72 @@ func _run_shot() -> void:
 		cp.y = world.height_at(cp.x, cp.z)
 		player.global_position = cp
 		_look_from(cp, xf * Vector3(-0.6, 0.6, 1.4))
+	if _args.has("chefe") and _combate != null:
+		# --chefe=guarda|luta|arena|vitoria e os ataques do chefe da fase:
+		# Zé Espora (Fase 1): investida|laco|coice|tonto
+		# Caldeira (Fase 2): arrancada|vapor|sucata|travado   [--chave]
+		# [--dist=m] [--ang=graus] [--alto=m] [--espera=quadros]
+		var c := _combate
+		var ch := c.chefe
+		var modo := str(_args["chefe"])
+		var eh_ze := ch is ChefeZeEspora
+		dangers_on = false
+		player.frozen = true   # a câmera fica onde foi posta (sem a gravidade)
+		if perigos != null:
+			perigos.process_mode = Node.PROCESS_MODE_DISABLED
+		ch.ia = false
+		ch.recolher()
+		if modo != "guarda":
+			c.estado = "luta"
+			c._barra.visible = modo != "arena"
+			c._rebenque.visible = modo != "arena"
+			ch.estado = "rondando"
+		var cal := ch as ChefeCaldeira
+		if cal != null:
+			if _args.has("chave"):
+				cal.chave = true
+				cal._mostrar_chave()
+			if modo in ["travado", "vitoria"]:
+				# A máquina no fim do ramal, batida no para-choque.
+				cal._caminho = cal._caminho_desvio()
+				cal._u = ChefeCaldeira._comprimento(cal._caminho) - ChefeCaldeira.MEIA - 0.3
+				cal._posicionar()
+		var ang := deg_to_rad(float(_args.get("ang", "35")))
+		var dist := float(_args.get("dist", "6.5" if eh_ze else "11"))
+		var cam := ch.global_position + c.rumo.rotated(Vector3.UP, ang) * dist
+		if modo == "arena":
+			cam = c.centro + c.rumo * 21.0
+		cam.y = world.height_at(cam.x, cam.z) + float(_args.get("alto", "12" if modo == "arena" else "0"))
+		player.global_position = cam
+		_look_from(cam, (c.centro if modo == "arena" else ch.global_position) + Vector3(0, 1.1, 0))
+		var ataques := c.dados.get("ataques", {}) as Dictionary
+		match modo:
+			"investida":
+				ch.forcar("investida", ch.global_position + c.rumo.rotated(Vector3.UP, ang * 0.3) * 10.0)
+			"laco":
+				ch.forcar("laco", ch.global_position + c.rumo.rotated(Vector3.UP, ang) * dist * 0.55)
+			"coice":
+				ch.forcar("coice", cam)
+			"sucata":
+				ch.forcar("sucata", ch.global_position + c.rumo.rotated(Vector3.UP, ang) * dist * 0.5)
+			"arrancada", "vapor":
+				ch.forcar(modo, cam)
+			"tonto":
+				ch.estado = "tonto"
+				ch.set("_t", 30.0)
+				(ch as ChefeZeEspora)._estrelas.visible = true
+			"travado":
+				ch.estado = "travado"
+				ch.set("_t", 30.0)
+				cal._vazamento.emitting = true
+			"vitoria":
+				ch.derrotar()
+		for f in int(_args.get("espera", "50")):
+			if ataques.has(modo):
+				ch.set("_t", 99.0)   # o aviso fica parado no ar, para a foto
+			if modo in ["tonto", "travado"]:
+				ch.set("_t", 30.0)
+			await get_tree().process_frame
 	if _args.has("site"):
 		var s := sites[int(_args["site"])]
 		if _args.has("reveal"):

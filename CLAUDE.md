@@ -632,6 +632,112 @@ travessia reaproveita o trem fatal, o quadro de horários, o `[E]` e a lista de 
       a `_travessia_tween` é morta no `_desmaio` para o jogador não voltar para o tabuado.
 - **Para a próxima etapa (17)**: as **fendas + a Dimensão dos Puzzles** (5 enigmas).
 
+## Etapa 18 (08/12/2026 — o combate: o Zé Espora, chefão da Fase 1)
+Feita **em paralelo** às fases (que o notebook faz), num worktree próprio: ramo `etapa18`, pasta
+`C:\dev\tropeiros-etapa18`, fora do OneDrive — como a Etapa 17. O combate vive em arquivos
+próprios; no `main.gd` só entram os ganchos.
+**Decisões do usuário** (07–08/12/2026): o golpe é o **clique esquerdo** ou o **[Q]** (o `F` já é a
+lanterna); o golpe **sempre tira vida** do chefe (o ponto fraco tira mais); os 3 ataques do Zé Espora
+são **investida, laço e coice**; vence-se atraindo a **investida para um mourão** (a mula fica tonta e a
+fita da sela fica à mostra; 3 fitas rompidas, a sela cai); a **arena fica na última toca**; o chefão
+**é o 10º desafio** — só sai para a luta depois dos **9 desafios** anteriores — e **vencê-lo dispara o
+salto** para a fase seguinte (nas fases com chefão, o resgate e a escolta do Joaquim não acontecem).
+- [x] **`data/chefoes.json` (novo)**: os chefões por fase (como o `fendas.json`, num arquivo próprio
+      para não disputar o `fases.json` com o notebook): nome, vida (12), fitas (3), dano do golpe (1) e
+      da fita (3), a apresentação, a vitória, as falas e, por ataque, o tempo de aviso e a recarga.
+      **Textos são rascunho do Claude**, para o usuário revisar.
+- [x] **`scripts/combate.gd` (novo, `class_name Combate`)**: o sistema genérico. `existe(fase)`,
+      `lugar(world)` (o centro da arena fica 12 m da barraca da última toca, rumo à trilha),
+      `abrir_arena(world)` (clareira de 18 m, antes de a mata nascer), os **3 mourões** (um à frente,
+      dois nos flancos, com colisão), a **barra do chefe** (nome, vida, as fitas da sela e a recarga de
+      cada ataque, que fica vermelha com "⚠" no aviso), o **rebenque** na mão (só na luta), o golpe
+      (`golpear()`: alcance 2,4 m no corpo da mula, à frente), os **corações piscando** durante a
+      invulnerabilidade (2,5 s), a lentidão do laço, as dicas na primeira vez de cada coisa e os sons
+      sintetizados (zunido, ferro, fita estourando, baque no mourão). Se o jogador foge (ou desmaia e é
+      levado ao pouso), a luta pausa e recomeça quando ele volta — sem perder as fitas já rompidas.
+- [x] **`scripts/chefe_ze_espora.gd` (novo, `class_name ChefeZeEspora`)**: a mula de sela com **chapas
+      de ferro rebitadas** (lados, peitoral, testeira), as **3 fitas vermelhas** da cilha, o Zé montado
+      (o `Tropeiro`, de poncho e chapéu pretos) e os ataques, cada um com aviso visível:
+      **investida** (a mula raspa o chão, faixa vermelha no chão, poeira; a mira segue o jogador até 70%
+      do aviso e trava — quem pula para o lado escapa; bater num mourão → **tonta** 3,6 s, estrelinhas,
+      cabeça baixa e as fitas acesas); **laço** (o laço gira sobre o chapéu e um círculo vermelho marca o
+      chão; quem fica dentro de pé é laçado e fica lento; agachado escapa); **coice** (só para quem está
+      atrás da mula: a garupa levanta antes). Derrotado: as chapas caem, o Zé cai e foge a pé, a mula fica.
+- [x] **`main.gd`** (ganchos): `_combate`; a arena é aberta em `_gerar_mundo` (antes da vegetação) e
+      montada em `_build_combate`; a ação `golpe` (Q + clique esquerdo) em `_setup_input`/`_input`; a
+      chegada à última toca é do Combate (`_tem_chefe()`); a história `"chefe"` começa a luta;
+      `_ferir_chefe` (−1 coração e invulnerabilidade, mesmo com os perigos do mato desligados); na luta os
+      vigias param (`perigos` desligado) e o painel de objetivo mostra o que fazer; a vitória
+      (`_on_chefe_vencido`) marca `chefe_N` no salvamento, entrega a 10ª página/medalha e, ao fechar,
+      `_check_ending` dispara o salto; um jogo carregado com o chefe vencido volta direto ao salto.
+- [x] **Autoteste**: `_test_chefe` (também `--so=chefe`), 19 checagens: a arena na última toca, os
+      mourões, a clareira; com 8 desafios ele só guarda; com 9 ele sai; o golpe de longe erra e de perto
+      tira vida; a investida no mourão deixa a mula tonta; com ela tonta o golpe rompe a fita; investida,
+      laço e coice ferem; a invulnerabilidade; agachado o laço passa; três fitas → vitória → salvamento
+      → salto. **Fora do teste próprio, o Combate fica desligado no autoteste** (os testes antigos levam
+      o jogador à última toca e esperam o fluxo de antes — resgate e escolta).
+      **RTX 3060: 144 OK, 7 FALHAS — as do baseline** (vigia 2, salteador 1, onça 3, desmaio 1).
+      Antes: 125 OK. +19 checagens, nenhuma regressão.
+- [x] **Bench** (RTX 3060, alternado): HEAD sem o combate 115,9 e 115,8 / com o combate 115,2 (médio);
+      1% pior 86,1 e 86,9 / 87,0. Empate.
+- [x] **Capturas** `--chefe=guarda|luta|investida|laco|coice|tonto|vitoria|arena` (com `--dist`,
+      `--ang`, `--alto`, `--espera`; o aviso do ataque fica parado no ar para a foto). Conferidas: a
+      clareira com os 3 mourões e a toca do Corvo atrás; a barra do chefe; a faixa da investida; o
+      círculo e o laço; o coice; a mula tonta; e a vitória (chapas no chão, a mula sossegada).
+- **Cuidado**: o `_update_dangers` reescreve o `player.speed_mult` a cada quadro (o veneno); a
+      lentidão do laço é reaplicada pelo Combate depois dele (é filho do `main`, roda depois).
+- **Cuidado**: no modo sem janela, vários quadros de física passam num quadro de tela: testes que
+      esperam o `_process` do Combate têm de esperar `process_frame`, não `physics_frame`.
+- **Cuidado**: o 10º desafio normal da última toca (`challenges[9]`) continua montado, mas não é
+      ativado nas fases com chefão.
+- **Para juntar no `main`**: o `main.gd` do notebook (Fase 3) mexe em outras partes; os ganchos daqui
+      estão em blocos pequenos (procure "Etapa 18" e `_combate`). Depois da junção, rodar `--so=chefe`.
+- **Decisões para o usuário revisar**: os textos do `chefoes.json`; o equilíbrio (vida 12, fita −3,
+      golpe −1: dá para vencer só no rebenque, com 12 golpes na mula — "tira vida sempre"); e se o
+      resgate e a escolta do Joaquim (que saíram das fases com chefão) devem voltar em algum lugar.
+
+### Etapa 18b (08/12/2026 — o Maquinista Caldeira, chefão da Fase 2)
+**Decisões do usuário** (08/12/2026): a arena é um **ramal na última toca** (uma linha reta de 28 m
+cruzando a clareira e, saindo dela na diagonal, um **desvio morto** de 9 m que acaba num
+**para-choque**, com a **chave de desvio** ao lado); os 3 ataques são **arrancada, vapor e sucata**;
+vence-se no **"desvio e válvula"**: com a chave puxada [E], a arrancada que sai da ponta A entra no
+ramal e bate no para-choque; travada (4,5 s), a máquina deixa as **3 válvulas** à mostra e o golpe
+fecha uma. O golpe na chapa também tira vida (−1), como no Zé. Mesmo esquema do Zé: 10º desafio,
+depois dos 9, e a vitória dispara o salto.
+- [x] **`scripts/chefe.gd` (novo, `class_name Chefe`)**: a base dos chefões — o que o Combate espera de
+      qualquer um (`build`, `recolher`, `comecar`, `forcar`, `alvo_do_golpe` → "ponto_fraco"/"corpo"/"",
+      `vulneravel`, `pontos_restantes`, `acertar_ponto_fraco`, `derrotar`, `foco`/`interagir` para um [E]
+      do chefe) e os sinais `acertou`, **`travou`** (era `bateu_tronco`) e `falou`. O `ChefeZeEspora`
+      passou a herdar dela (`fitas_restantes` → `pontos_restantes`, `romper_fita` → `acertar_ponto_fraco`).
+- [x] **`combate.gd` genérico**: escolhe a classe pelo `id` do JSON (os mourões só na arena do Zé); a
+      barra, o objetivo (`{total}`/`{faltam}`) e as **dicas** vêm do `chefoes.json` de cada chefe
+      (`ponto_fraco_nome`, `objetivo`, `dicas`, `ataques.<a>.lento`); `foco()`/`interagir()` repassam o
+      [E] ao chefe.
+- [x] **`scripts/chefe_caldeira.gd` (novo, `class_name ChefeCaldeira`)**: o ramal (lastro, dormentes e
+      trilhos seguindo o chão; para-choque listrado), a **alavanca** com o disco do sinal (branco normal,
+      vermelho puxada), a **locomotiva do trem da Fase 2** (`Locomotiva._loco`, escala 0,75) com chapas
+      laterais rebitadas, aríete, **3 válvulas de latão** (acendem em vermelho quando travada) e um
+      **estribo de trás** onde o Caldeira fica de pé; fumaça na chaminé, vapor. Ataques com aviso:
+      **arrancada** (apito, faixa vermelha no trilho mostrando o caminho — com a chave puxada, o ramal;
+      ~10 m/s até a outra ponta; atropela quem fica no trilho), **vapor** (chiado, retângulos vermelhos
+      dos dois lados; o jato pega quem está até 5,5 m do lado), **sucata** (3 círculos, peças de ferro
+      caem). Depois de uma válvula, a máquina dá ré até a ponta A e a chave volta ao normal. Derrotado:
+      vapor e fumaça param, o Caldeira pula do estribo e foge a pé.
+- [x] **`main.gd`**: o foco `"chefe"` (o [E] da alavanca, texto do chefe); o vigia da última toca sai
+      de cena quando há chefão (é o chefão quem guarda a toca) — antes ele ficava colado na máquina.
+- [x] **`chefoes.json`**: a entrada `"2"` (Caldeira) e os textos do Zé que estavam no código (dicas,
+      objetivo) foram para o JSON. **Textos são rascunho do Claude**, para o usuário revisar.
+- [x] **Autoteste**: `_test_caldeira` (também `--so=caldeira`), 19 checagens — no autoteste normal
+      (Fase 1) a arena do Caldeira é montada só para o teste; com `--fase=2` usa a de verdade (passa
+      nas duas). **RTX 3060: 163 OK, 7 FALHAS — as do baseline**. +19, nenhuma regressão.
+- [x] **Bench** (RTX 3060): Fase 1 115,9 e 115,0 / 1% pior 87,6 e 87,0 (empate com antes); Fase 2 145,0.
+- [x] **Capturas** `--fase=2 --chefe=arena|luta|arrancada|vapor|sucata|travado|vitoria [--chave]`.
+      Conferidas: o ramal com a chave e o para-choque; a faixa da arrancada entrando no desvio; os dois
+      lados do vapor; os círculos da sucata; as válvulas acesas no para-choque; a vitória (sem fumaça).
+- **Decisões para o usuário revisar**: os textos do Caldeira; o que o jogador acha na cabine (o
+      rascunho diz "um relógio de bolso quebrado" — ligar ao objeto da Fase 2?); o equilíbrio (igual ao
+      do Zé: vida 12, válvula −3, golpe −1).
+
 ## Problema "a tela pisca e trava ao virar o mouse" (notebook, 04/12/2026)
 - Não reproduzido: bench normal 59/44 FPS; `--bench --giro` (gira a câmera como o mouse) 54/38, pior
   quadro 30 ms, sem travadas; nenhum reset do driver no log do sistema.

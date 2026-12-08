@@ -318,6 +318,8 @@ O console do Godot fica em `%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine
 ```
 # Autoteste (anda, colide, descobre obra, salva) – sem janela
 godot_console --headless --path . -- --selftest
+godot_console --headless --path . -- --selftest --so=chefe   # só o teste do combate (Etapa 18)
+godot_console --headless --path . -- --selftest --so=caldeira [--fase=2]   # só o teste do Maquinista Caldeira (Etapa 18b)
 
 # Captura de tela de qualquer situação
 godot_console --path . -- --shot=C:/temp/foto.png --hour=18.5 --site=3 [--reveal] [--lantern]
@@ -328,6 +330,8 @@ godot_console --path . -- --shot=C:/temp/trilha.png --trail=0.5      # fração 
 godot_console --path . -- --shot=C:/temp/vau.png --stream            # travessia do riacho
 godot_console --path . -- --shot=C:/temp/tropa.png --hour=16.5 --tropa=0 --member=1 --dist=5
 godot_console --path . -- --shot=C:/temp/sapo.png --target=2,0       # alvo 0 do desafio 3
+godot_console --path . -- --shot=C:/temp/chefe.png --chefe=tonto --ang=80 --dist=4   # o Zé Espora (guarda|luta|investida|laco|coice|tonto|vitoria|arena)
+godot_console --path . -- --fase=2 --shot=C:/temp/caldeira.png --chefe=arrancada --chave   # o Caldeira (arena|luta|arrancada|vapor|sucata|travado|vitoria)
 godot_console --path . -- --shot=C:/temp/narr.png --site=2 --story=2 # também --reward=i, --sorter, --cert
 godot_console --path . -- --shot=C:/temp/fita.png --gate=3 --back=8   # da trilha, olhando a entrada
 godot_console --path . -- --shot=C:/temp/rastro.png --picada=1       # da fita, rastro adentro (marcas de facão)
