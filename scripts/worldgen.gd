@@ -394,15 +394,17 @@ var pouso_points := PackedVector3Array()   # centro do terreiro (onde fica o fog
 var pouso_facing := PackedVector3Array()   # do terreiro para a trilha
 var pouso_cum := PackedFloat32Array()      # posição ao longo da trilha
 var pouso_names: Array[String] = []
+var pouso_ford: Array[bool] = []
 
 
 func gen_pousos(specs: Array) -> void:
 	var fk := ford_index()
 	for spec in specs:
 		var d := spec as Dictionary
+		var is_ford := bool(d.get("ford", false))
 		var k := int(float(d.get("frac", 0.5)) * (trail.size() - 1))
-		if bool(d.get("ford", false)):
-			k = maxi(fk - 16, 0)   # margem sul, logo antes do vau (onde as tropas esperam a cheia)
+		if is_ford:
+			k = maxi(fk - 16, 0)   # margem sul, logo antes do vau
 		var best := Vector3.INF
 		var best_score := -INF
 		var best_k := k
@@ -436,7 +438,15 @@ func gen_pousos(specs: Array) -> void:
 		pouso_facing.append(face.normalized())
 		pouso_cum.append(trail_cum[best_k])
 		pouso_names.append(str(d.get("nome", "Pouso")))
+		pouso_ford.append(is_ford)
 		_stamp_clearing(best, 15.0)
+
+
+func ford_pouso_index() -> int:
+	for i in pouso_ford.size():
+		if pouso_ford[i]:
+			return i
+	return -1
 
 
 ## Rastro do esconderijo: da beira da trilha até ele, com uma curva no meio.

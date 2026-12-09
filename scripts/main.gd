@@ -1231,7 +1231,8 @@ func _build_caravans() -> void:
 		c.setup(world, player, t["comp"], float(t["ini"]), float(t["dir"]), 40 + i * 13, sounds)
 		c.set_fire(fire_res, crackle)
 		c.rumor = _rumor
-		c.ford_cum = world.trail_cum[world.ford_index()]
+		if _fase.id_atual == 1:
+			c.ford_cum = world.trail_cum[world.ford_index()]
 		for r in world.pouso_points.size():
 			c.ranchos.append({"cum": world.pouso_cum[r], "pos": world.pouso_points[r], "facing": world.pouso_facing[r]})
 		caravans.append(c)
@@ -1239,26 +1240,29 @@ func _build_caravans() -> void:
 
 ## Enchente do Iapó e os tropeiros que se juntam nas duas margens esperando.
 func _build_enchente() -> void:
+	chuva = Chuva.new()
+	chuva.name = "Chuva"
+	add_child(chuva)
+	chuva.setup(day, day.sky_mat)
+	if _fase.id_atual != 1:
+		return
 	enchente = Enchente.new()
 	enchente.name = "Enchente"
 	add_child(enchente)
 	enchente.setup(world, player, _mats["water"], _semente + 5)
 	enchente.changed.connect(_on_flood_changed)
-	chuva = Chuva.new()
-	chuva.name = "Chuva"
-	add_child(chuva)
-	chuva.setup(day, day.sky_mat)
 	var fire_res := _fire_resources()
 	var crackle := Ambience.make_crackle(11)
-	var fk := world.ford_index()
-	# Todos se juntam no terreiro de Santana do Iapó, logo antes do vau: uma
-	# roda grande ao lado da casa (as tropas que chegam pousam no meio) e outra
-	# menor do outro lado do galpão.
+	var ford_pouso := world.ford_pouso_index()
+	if ford_pouso < 0 or ford_pouso >= ranchos.size():
+		push_error("O mundo gerado não tem pouso marcado junto ao vau.")
+		return
+	var rancho_vau := ranchos[ford_pouso]
+	# Todos se juntam no pouso marcado para o vau: uma roda grande ao lado da
+	# casa (as tropas que chegam pousam no meio) e outra menor do outro lado.
 	var spots: Array[Transform3D] = []
-	for r in ranchos:
-		if r.nome.contains("Iapó"):
-			spots.append(r.global_transform * Transform3D(Basis(), Vector3(6.5, 0, 8.0)))
-			spots.append(r.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(-7.0, 0, 9.0)))
+	spots.append(rancho_vau.global_transform * Transform3D(Basis(), Vector3(6.5, 0, 8.0)))
+	spots.append(rancho_vau.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(-7.0, 0, 9.0)))
 	for i in spots.size():
 		var e := Espera.new()
 		e.name = "Espera%d" % (i + 1)
@@ -1300,11 +1304,13 @@ func _rancho_iapo() -> Rancho:
 ## A chuva do Iapó: começa um pouco antes do pouso de Santana e só para depois que o
 ## jogador dorme lá uma noite (aí o rio baixa).
 func _update_chuva() -> void:
-	if chuva == null or enchente == null:
+	if chuva == null:
 		return
 	# Uma fase de chuva (a dos Trilhos) chove o tempo todo: nao ha Iapo nela.
 	if _fase_chuva:
 		chuva.alvo = 1.0
+		return
+	if enchente == null:
 		return
 	if bool(_get_flag("iapo_dormiu")):
 		chuva.alvo = 0.0
@@ -1339,7 +1345,7 @@ func _dormir(r: Rancho) -> void:
 	_poison_t = 0.0
 	ui.set_vida(vida, VIDA_MAX)
 	var msg := "Você dormiu no %s. O dia está raiando." % r.nome
-	if r == _rancho_iapo() and bool(_get_flag("chuva_iapo")) and not bool(_get_flag("iapo_dormiu")):
+	if enchente != null and r == _rancho_iapo() and bool(_get_flag("chuva_iapo")) and not bool(_get_flag("iapo_dormiu")):
 		_set_flag("iapo_dormiu", true)
 		chuva.agora(0.0)
 		enchente.recede_now()
@@ -6578,11 +6584,13 @@ func _test_clues() -> bool:
 	return ok
 
 
-## Caminho de Viamão: ranchos de pouso, esconderijos sem nada visível de
-## longe, e a enchente do Iapó (bloqueia o vau, tropas esperam, gente junta).
+## Caminho de Viamão: ranchos de pouso, esconderijos e, na Fase 1, a espera
+## pela baixa do Iapó.
 func _test_caminho() -> bool:
 	var ok := true
 	var ranchos_ok := ranchos.size() == POUSOS.size()
+	if ranchos.size() != POUSOS.size():
+		print("    pousos gerados: %d/%d" % [ranchos.size(), POUSOS.size()])
 	for i in world.pouso_points.size():
 		var rp := world.pouso_points[i]
 		var tq := world.trail[world.nearest_trail_index(rp)]
@@ -6591,15 +6599,16 @@ func _test_caminho() -> bool:
 			ranchos_ok = false
 			print("    rancho fora do lugar: ", world.pouso_names[i], " trilha a %.1f m" % td)
 		for sp in world.site_points:
-			if sp.distance_to(rp) < 50.0:
+			var site_gap := sp.distance_to(rp)
+			if site_gap < 50.0:
 				ranchos_ok = false
+				print("    pouso perto demais do esconderijo: ", world.pouso_names[i], " a %.1f m" % site_gap)
 	ok = _check(ranchos_ok, "%d ranchos de pouso na beira do Caminho de Viamão" % ranchos.size()) and ok
-	var iapo := -1
-	for i in world.pouso_names.size():
-		if world.pouso_names[i].contains("Santana do Iapó"):
-			iapo = i
-	var fcum := world.trail_cum[world.ford_index()]
-	ok = _check(iapo >= 0 and fcum - world.pouso_cum[iapo] > 25.0 and fcum - world.pouso_cum[iapo] < 110.0, "Santana do Iapó fica na margem, antes do vau") and ok
+	var ford_pouso := world.ford_pouso_index()
+	var ford_pouso_ok := ford_pouso >= 0 and ford_pouso < ranchos.size()
+	if ford_pouso_ok:
+		ford_pouso_ok = world.pouso_cum[ford_pouso] < world.trail_cum[world.ford_index()]
+	ok = _check(ford_pouso_ok, "o pouso marcado para o vau fica antes da travessia") and ok
 	# Esconderijos ainda não achados: só brasa, sem chama, e não aparecem de longe.
 	var unlit := true
 	for i in range(1, sites.size()):
@@ -6608,7 +6617,24 @@ func _test_caminho() -> bool:
 			if sites[i].lit or fl == null or fl.emitting:
 				unlit = false
 	ok = _check(unlit and sites[0].lit, "esconderijo não achado: sem chama; achado: fogo aceso") and ok
-	# Enchente: força a cheia.
+	if _fase.id_atual == 1:
+		ok = await _test_iapo_flood() and ok
+	else:
+		ok = _check(enchente == null and esperas.is_empty(),
+			"espera pela baixa do vau desativada fora da Fase 1") and ok
+	var news_ok := true
+	for k in 10:
+		if _rumor() == "":
+			news_ok = false
+	ok = _check(news_ok, "tropeiros sempre trazem notícia") and ok
+	return ok
+
+
+func _test_iapo_flood() -> bool:
+	var ok := true
+	if enchente == null:
+		return _check(false, "enchente do Iapó montada na Fase 1")
+	var fcum := world.trail_cum[world.ford_index()]
 	enchente.force("cheio")
 	await get_tree().physics_frame
 	var esp_ok := esperas.size() >= 2
@@ -6616,12 +6642,7 @@ func _test_caminho() -> bool:
 		if not e.visible:
 			esp_ok = false
 	ok = _check(enchente.blocked() and enchente.barrier.collision_layer == 1 and enchente.water.visible, "cheia do Iapó: água alta e vau bloqueado") and ok
-	var iapo_cum := -1.0
-	for i in world.pouso_names.size():
-		if world.pouso_names[i].contains("Iapó"):
-			iapo_cum = world.pouso_cum[i]
 	var fcum0 := world.trail_cum[world.ford_index()]
-	ok = _check(iapo_cum > 0.0 and fcum0 - iapo_cum > 10.0 and fcum0 - iapo_cum < 55.0, "pouso de Santana do Iapó fica logo antes do vau (%.0f m)" % (fcum0 - iapo_cum)) and ok
 	var esp_near := true
 	for e in esperas:
 		if world.trail_cum[world.nearest_trail_index(e.global_position)] > fcum0:
@@ -6667,16 +6688,11 @@ func _test_caminho() -> bool:
 	for f in 1500:
 		await get_tree().physics_frame
 	var lead_cum2 := world.trail_cum[world.nearest_trail_index(c.leader().global_position)]
-	# A roda do vau: na Fase 2 o rancho do Iapó se chama "Estação de Castro", e
-	# as rodas de espera não nascem — sem esta guarda, o `esperas[0]` estoura
-	# o array e aborta o resto do teste.
-	var roda_ok := esperas.is_empty() or not esperas[0].visible
-	ok = _check(not enchente.blocked() and enchente.barrier.collision_layer == 0 and (lead_cum2 - lead_cum) * dir0 > 3.0 and roda_ok, "água baixou: vau livre, tropa segue, roda se desfaz") and ok
-	var news_ok := true
-	for k in 10:
-		if _rumor() == "":
-			news_ok = false
-	ok = _check(news_ok, "tropeiros sempre trazem notícia") and ok
+	var roda_ok := esperas.size() >= 2
+	for e in esperas:
+		if e.visible:
+			roda_ok = false
+	ok = _check(not enchente.blocked() and enchente.barrier.collision_layer == 0 and (lead_cum2 - lead_cum) * dir0 > 3.0 and roda_ok, "água baixou: vau livre, tropa segue, rodas se desfazem") and ok
 	return ok
 
 
@@ -8401,16 +8417,24 @@ func _test_perigos() -> bool:
 	# Onça-pintada: de noite segue por trás; encarada, desiste; de costas, dá o bote.
 	var on: Dictionary = perigos.oncas[0]
 	var onode: Node3D = on["n"]
+	var ohome: Vector3 = on["home"]
 	day.hour = 23.0
 	day.apply()
 	vida = VIDA_MAX
 	_invuln = 0.0
 	player.set_lantern(true)
-	var ohome: Vector3 = on["home"]
+	player.set_crouching(false)
+	# A IA da onça só age com o jogo em PLAYING, sem desmaio e com o jogador
+	# de pé; o teste espera o desmaio do vigia (do teste anterior) terminar.
+	var fg_timeout := Time.get_ticks_msec() + 15000
+	while _fainting and Time.get_ticks_msec() < fg_timeout:
+		await get_tree().process_frame
 	onode.global_position = ohome
 	on["state"] = "ronda"
 	on["calm"] = 0.0
-	_put_player(ohome + Vector3(14, 0, 0))
+	# Perto de uma fogueira a onça não caça ninguém: o jogador fica longe de
+	# todo fogo, a 14 m da toca, de costas.
+	_put_player(_ponto_sem_fogo(ohome, 14.0))
 	player.head.rotation.x = 0.0
 	var to_o := onode.global_position - player.global_position
 	player.rotation.y = atan2(to_o.x, to_o.z) # Fica de costas até a onça se aproximar.
@@ -8427,22 +8451,25 @@ func _test_perigos() -> bool:
 			if d_start - float(on["d"]) > 2.0:
 				break
 	var closer := stalk and float(on["d"]) < d_start
-	# Vira e encara.
+	# Vira e encara: a onça desiste depois de 1,2 s de olhar fixo. A espera é por
+	# tempo de verdade (a IA roda no _process), não por número de quadros.
 	to_o = onode.global_position - player.global_position
 	player.rotation.y = atan2(-to_o.x, -to_o.z)
-	for f in 300:
+	t_end = Time.get_ticks_msec() + 30000
+	while on["state"] != "foge" and Time.get_ticks_msec() < t_end:
 		await get_tree().process_frame
 		to_o = onode.global_position - player.global_position
 		player.rotation.y = atan2(-to_o.x, -to_o.z)
-		if on["state"] == "foge":
-			break
+	if not (stalk and closer and on["state"] == "foge" and vida == VIDA_MAX):
+		print("    onça: espreita=%s d=%.1f->%.1f estado=%s vida=%d" % [
+			str(stalk), d_start, float(on["d"]), str(on["state"]), vida])
 	ok = _check(stalk and closer and on["state"] == "foge" and vida == VIDA_MAX, "onça: de noite segue por trás e chega perto; encarada, foge") and ok
 	# De costas, sem olhar, leva o bote (2 corações).
 	on["calm"] = 0.0
 	on["state"] = "ronda"
 	onode.global_position = ohome
 	player.set_lantern(false)
-	_put_player(ohome + Vector3(-10, 0, 6))
+	_put_player(_ponto_sem_fogo(ohome, 11.0))
 	var bote := false
 	t_end = Time.get_ticks_msec() + 70000
 	while Time.get_ticks_msec() < t_end:
@@ -8457,12 +8484,24 @@ func _test_perigos() -> bool:
 	day.hour = 12.0
 	day.apply()
 	await _process_frames(30)
-	_put_player(onode.global_position + Vector3(8, 0, 0))
-	var day_timeout := Time.get_ticks_msec() + 40000
-	while on["state"] != "dorme" and on["state"] != "foge" \
-			and Time.get_ticks_msec() < day_timeout:
+	# De dia a onça larga a caça e volta para a toca. A toca fica onde ela está
+	# agora, para a volta ser curta e o teste não depender do tamanho da mata.
+	on["home"] = onode.global_position
+	on["calm"] = 0.0
+	_put_player(_ponto_sem_fogo(onode.global_position, 40.0))
+	var dorme_timeout := Time.get_ticks_msec() + 40000
+	while on["state"] != "dorme" and Time.get_ticks_msec() < dorme_timeout:
 		await get_tree().process_frame
-	ok = _check(on["state"] == "dorme" or on["state"] == "foge", "onça: de dia dorme e foge de gente (%s)" % on["state"]) and ok
+	var dormiu: bool = on["state"] == "dorme"
+	# Gente chega perto, de pé: a onça acorda e foge.
+	_put_player(onode.global_position + Vector3(6.0, 0, 0))
+	player.set_crouching(false)
+	var foge_timeout := Time.get_ticks_msec() + 30000
+	while on["state"] != "foge" and Time.get_ticks_msec() < foge_timeout:
+		await get_tree().process_frame
+	if not (dormiu and on["state"] == "foge"):
+		print("    onça de dia: dormiu=%s estado=%s" % [str(dormiu), str(on["state"])])
+	ok = _check(dormiu and on["state"] == "foge", "onça: de dia dorme e foge de gente (%s)" % on["state"]) and ok
 	# Desmaio: sem vida, acorda no rancho mais perto, com a vida cheia.
 	_invuln = 0.0
 	vida = 1
@@ -8691,6 +8730,30 @@ func _far_point(from: Vector3) -> Vector3:
 	var z := clampf(from.z + (700.0 if from.z < 0.0 else -700.0), -WorldGen.HALF_Z + 80.0, WorldGen.HALF_Z - 80.0)
 	var x := WorldGen.HALF_X - 30.0
 	return Vector3(x, world.height_at(x, z) + 0.2, z)
+
+
+## Um ponto perto de `base` que fica longe de todo fogo de acampamento. A
+## onça-pintada não caça ninguém a menos de 30 m de uma fogueira, então o teste
+## precisa de um lugar assim. Tenta o raio pedido e, se não houver, raio maior.
+func _ponto_sem_fogo(base: Vector3, raio: float) -> Vector3:
+	var melhor := base + Vector3(raio, 0, 0)
+	var melhor_dist := -1.0
+	for passo in 4:
+		var r := raio + float(passo) * 18.0
+		for k in 24:
+			var a := TAU * float(k) / 24.0
+			var p := base + Vector3(cos(a) * r, 0.0, sin(a) * r)
+			if world.height_at(p.x, p.z) < world.water_level + 0.2:
+				continue
+			var d := INF
+			for q in world.pouso_points:
+				d = minf(d, Vector2(q.x - p.x, q.z - p.z).length())
+			if d > 32.0:
+				return p
+			if d > melhor_dist:
+				melhor_dist = d
+				melhor = p
+	return melhor
 
 
 # ================================================================ capturas
@@ -9014,8 +9077,11 @@ func _run_shot() -> void:
 		ui.set_detect(0.6)
 		_flags["carta_lida"] = true
 	if _args.has("cheio"):
-		enchente.force("cheio")
-		_on_flood_changed("cheio")
+		if enchente == null:
+			push_error("--cheio está disponível apenas na Fase 1.")
+		else:
+			enchente.force("cheio")
+			_on_flood_changed("cheio")
 	if _args.has("rancho"):
 		# Da trilha, olhando o rancho i (--dist, --side para afastar/virar).
 		var r := ranchos[int(_args["rancho"])]

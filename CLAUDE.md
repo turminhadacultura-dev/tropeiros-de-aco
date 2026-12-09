@@ -47,8 +47,8 @@ Esta pasta é um repositório git próprio (remoto: `github.com/turminhadacultur
   3. A trilha é o **Caminho de Viamão** (Viamão → Sorocaba). Pousos de tropeiros ao longo dela
      são ranchos de sapé e barro (pau a pique). O pouso do vau do rio é **Santana do Iapó**.
   4. As tropas que dormem no caminho vão para esses pousos (não acampam em qualquer lugar).
-  5. Enchente do Iapó: ciclo aleatório; por alguns minutos o vau fica intransponível e
-     juntam-se mais tropeiros que o normal no pouso (como acontecia historicamente).
+  5. Só na Fase 1: enchente do Iapó em ciclo aleatório; por alguns minutos o vau fica
+     intransponível e juntam-se mais tropeiros que o normal no pouso (como acontecia historicamente).
   6. Os tropeiros encontrados no caminho sempre trazem notícias (boatos, às vezes pistas).
 
 ## Progresso
@@ -63,7 +63,7 @@ Ver a seção "Etapa 6" no fim deste arquivo (atualizada a cada passo concluído
 - [x] mais arbustos + anel de mato fechado em volta dos esconderijos (`vegetation.gd`)
 - [x] Caminho de Viamão: placas, 4 ranchos (`rancho.gd`, `POUSOS` em `main.gd`), roteiro novo (`data/historia.json`)
 - [x] tropas dormem nos ranchos (`caravan.gd _try_rancho`)
-- [x] enchente do Iapó (`enchente.gd`), tropas param antes do vau, rodas de tropeiros esperando (`npc/espera.gd`)
+- [x] enchente do Iapó na Fase 1 (`enchente.gd`), tropas param antes do vau, rodas de tropeiros esperando (`npc/espera.gd`)
 - [x] notícias sempre; ficam mais certeiras com o tempo de busca (`main.gd _rumor`, `_update_search`)
 - [x] autoteste TUDO OK
 - [x] bench depois das mudanças (68.5 médio / 52.5 no 1% pior: sem perda), capturas conferidas, LEIAME
@@ -1279,11 +1279,15 @@ havia `scripts/combate.gd`, `scripts/chefe*.gd` nem `data/chefoes.json` na pasta
   **Causa mais comum**: outra sessão do Claude Code rodando teste na **mesma máquina** (o
   usuário trabalha em duas sessões ao mesmo tempo). Checar com `tasklist | findstr Godot`
   antes de conferir o número de falhas.
-- **Corrigido um crash que engolia o resto do teste** (`main.gd`, `_test_caminho`): o `esperas[0]`
-  estourava o array na Fase 2 (lá o rancho do Iapó se chama "Estação de Castro", e as rodas de
-  espera do vau não nascem) e **abortava a função**, sumindo com as checagens seguintes. Agora
-  há uma guarda (`esperas.is_empty()`). A Fase 2 subiu de **81 OK para 154 OK** — as 4 falhas
-  do Iapó continuam (é conteúdo, fica para uma etapa própria).
+- **Histórico da correção do autoteste**: `esperas[0]` estourava o array na Fase 2 quando as
+  rodas de espera não eram criadas, abortando as checagens seguintes. Naquela rodada a Fase 2
+  subiu de **81 OK para 154 OK**, mas as falhas das rodas ainda ficaram pendentes.
+- **Correção em 09/12/2026:** a causa era procurar o pouso pelo texto "Iapó", embora na Fase 2
+  ele se chame "Estação de Castro". O pouso do vau agora é identificado pelos dados do mundo,
+  não pelo nome; as rodas são criadas nessa estação e o autoteste confere que aparecem e somem
+  ao baixar a água. A distância entre o pouso e o vau é adequada e **não é uma falha**; o
+  autoteste verifica o pouso marcado, sem limite de distância. A espera da cheia fica somente
+  na Fase 1; nas demais fases não são criados a Enchente nem os tropeiros de espera.
 - **Autoteste final** (notebook, com a correção): Fase 1 **212 OK, 1 FALHA** (a da onça, o
   baseline). Bench: **125,9 médio / 55,8 no 1% pior** (faixa normal do notebook).
 
@@ -1498,9 +1502,8 @@ ou seja, a fase nunca terminava. A lista do que foi achado e corrigido:
   6 falhas; Fase 6 — 291 OK, 8 falhas; Fase 7 — 286 OK, 13 falhas. Eram os testes de ritmo
   (vigia, salteador, onça, desmaio) e o **Guardião de Pedra** (o golem), que falha
   em bloco de 7 quando a máquina está ocupada.
-- **A falha do vau do Iapó** ("pouso de Santana do Iapó fica logo antes do vau")
-  é **antiga** — é a mesma que a Fase 2 tem desde sempre (o pouso cai longe do vau,
-  no mundo da Fase 2). Fica para uma etapa própria; não é da integração.
+- **A distância do pouso ao vau na Fase 2 não é uma pendência** (decisão do usuário,
+  09/12/2026). O problema real era a busca das rodas pelo nome da estação, já corrigida acima.
 - **Armadilha do log**: o `/tmp/full_fN.log` é **compartilhado com a outra sessão**
   (o outro PC da mesma pasta). Quando as duas rodam ao mesmo tempo, os dois Godot
   escrevem no mesmo arquivo e as corridas ficam **coladas** — o que faz aparecer
