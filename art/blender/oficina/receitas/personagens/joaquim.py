@@ -26,8 +26,8 @@ def bigode():
     c = partes["cabeca"]
     for _, s in LADOS:
         x = s * 0.075
-        y = _cara_y(x, 1.585) - 0.02
-        b = F.esfera("bigode", (x, y, 1.575), 1.0, barba, escala=(0.095, 0.035, 0.03), detalhe=2)
+        y = _cara_y(x, BOCA_Z + 0.03) - 0.02
+        b = F.esfera("bigode", (x, y, BOCA_Z + 0.022), 1.0, barba, escala=(0.095, 0.035, 0.03), detalhe=2)
         b.rotation_euler = (0, math.radians(-s * 18), math.radians(s * 8))
         F.bagunca(b, 0.004, semente=int(s + 2))
         c.append(b)
@@ -35,10 +35,10 @@ def bigode():
 
 def barba_branca():
     c = partes["cabeca"]
-    b = F.esfera("barba", (0, -0.19, 1.4), 1.0, barba, escala=(0.19, 0.1, 0.085), detalhe=3)
+    b = F.esfera("barba", (0, -0.2, 1.13), 1.0, barba, escala=(0.19, 0.1, 0.085), detalhe=3)
     F.bagunca(b, 0.01, semente=7)
     c.append(b)
-    p = F.esfera("barba_ponta", (0, -0.22, 1.33), 1.0, barba_sombra, escala=(0.09, 0.06, 0.06), detalhe=2)
+    p = F.esfera("barba_ponta", (0, -0.23, 1.06), 1.0, barba_sombra, escala=(0.09, 0.06, 0.06), detalhe=2)
     F.bagunca(p, 0.008, semente=8)
     c.append(p)
 
@@ -46,7 +46,7 @@ def barba_branca():
 def sobrancelhas():
     c = partes["cabeca"]
     for _, s in LADOS:
-        b = F.esfera("sobrancelha", (s * 0.15, -0.15, 1.83), 1.0, barba, escala=(0.07, 0.03, 0.022), detalhe=2)
+        b = F.esfera("sobrancelha", (s * OLHO_X, OLHO_Y - 0.06, OLHO_Z + 0.09), 1.0, barba, escala=(0.07, 0.03, 0.022), detalhe=2)
         b.rotation_euler = (0, math.radians(s * 14), 0)
         F.bagunca(b, 0.004, semente=int(s + 5))
         c.append(b)
@@ -54,23 +54,22 @@ def sobrancelhas():
 
 def curativo():
     c = partes["cabeca"]
-    x, z = 0.06, 1.79
-    y = _cara_y(x, 1.7) + 0.02
+    x, z = 0.0, OLHO_Z - 0.04       # entre os olhos (a testa fica debaixo da aba do chapéu)
+    y = _cara_y(x, z) + 0.02
     c.append(F.caixa("curativo_v", (x, y - 0.03, z), (0.03, 0.01, 0.1), pano, giro=(-50, 0, 40)))
     c.append(F.caixa("curativo_h", (x, y - 0.03, z), (0.03, 0.01, 0.1), pano, giro=(-50, 0, -40)))
 
 
 def bengala():
-    om = Vector((-0.25, 0, OMBRO))
-    d = Vector((-0.15, -0.05, -1.0)).normalized()
-    palma = om + d * 0.48 + Vector((0, -0.02, 0))
+    p = palma(-1.0)
     c = partes["braco_d"]
-    c.append(F.tubo("bengala", [palma + Vector((0, -0.02, 0.06)), palma + Vector((-0.02, -0.06, -0.35)), Vector((palma.x - 0.04, -0.1, 0.02))],
-                    [0.022, 0.02, 0.018], galho, lados=6))
-    c.append(F.tubo("castao", [palma + Vector((0, -0.02, 0.06)), palma + Vector((0, 0.04, 0.1)), palma + Vector((0, 0.08, 0.07))],
-                    [0.022, 0.022, 0.02], galho, lados=6))
+    c.append(F.tubo("bengala", [p + Vector((0, -0.02, 0.06)), p + Vector((-0.02, -0.06, -0.3)), Vector((p.x - 0.04, -0.1, 0.02))],
+                    [0.024, 0.022, 0.02], galho, lados=6))
+    c.append(F.tubo("castao", [p + Vector((0, -0.02, 0.06)), p + Vector((0, 0.04, 0.1)), p + Vector((0, 0.08, 0.07))],
+                    [0.024, 0.024, 0.022], galho, lados=6))
 
 
+PASSOS[:] = [p for p in PASSOS if p[1] is not cajado]   # o Joaquim anda de bengala
 PASSOS[0] = ("procurando o seu desenho (Joaquim)", desenho_joaquim)
 PASSOS[-1:-1] = [
     ("bigodão branco", bigode),

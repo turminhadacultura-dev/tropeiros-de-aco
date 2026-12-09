@@ -173,6 +173,18 @@ Ver `CONTINUAR-AQUI.md` (passos e decisões) e `art/modelos/LISTA.md` (peças, t
       (`_pecas` lido uma vez). Boca = faixas rente à cara (`_faixa`, várias linhas para seguir a curva e
       afastada ~1 cm, senão a pele cobre). Evitar boca de beiços saltados (lembrava outro sapo famoso).
       Capturas: `--tropa=0 --member=0 --dist=2.6` (tropeiro a pé), `--escolta` (Joaquim).
+  - **Refeito em 09/12/2026** pelo desenho novo do usuário (`personagens/tropeiro_folha.png`, as 8 vistas;
+    `tropeiro.png` é a vista de frente que a receita põe atrás do modelo): sapo **baixinho e troncudo**,
+    olhos dourados, boca fechada, chapéu com pena, camisa creme de manga dobrada, colete com alças
+    cruzadas, **poncho azul** aberto na frente e em ponta atrás (faixa vermelha/creme em zigue-zague =
+    triângulos alternados, materiais `faixa_*`, que o jogo não repinta), guaiaca com bolsinhas, faca e
+    laço, calça cáqui, botas, mochila com o pelego e **cajado na mão direita**. Juntas novas (as mesmas
+    na receita e no `npc/tropeiro.gd`): quadril 0,50 (x ±0,12), joelho 0,26, ombro 1,04 (x ±0,30),
+    pescoço 1,12; `SEAT_Y` 0,42 (o tronco do fogo não mudou), `STRIDE` 0,95. O **lampião passou para a
+    mão esquerda** (a direita segura o cajado). Os ponchos sorteados incluem dois azuis. `joaquim.py` e
+    `bando_corvo.py` usam as constantes da cabeça (`BOCA_Z`, `OLHO_*`, `ABA_Z`), `palma()` e
+    `no_tronco()`, e tiram o passo `cajado` (o Joaquim tem a bengala; o bando, o facão).
+    Prévia sem salvar: o Blender aberto com o add-on BlenderMCP (porta 9876) monta a receita na cena.
 
 - [x] **mula** (desenho `personagens/mula.webp`): receita `personagens/mula.py` (lofte de seções elípticas no
       tronco; direções do pescoço/cabeça = as do `mule.gd`: ND, HD, HUP — cuidado com o sinal, o HUP errado
@@ -1466,13 +1478,19 @@ ou seja, a fase nunca terminava. A lista do que foi achado e corrigido:
 
 
 ### A validação da Etapa 27 (o número que vale é o da RTX 3060)
-- **RTX 3060 (`PC_QUARTO`), 08/12/2026: 337 OK, 7 FALHAS** — exatamente o **baseline**
+- **Medição anterior à correção do baseline — RTX 3060 (`PC_QUARTO`), 08/12/2026:
+  337 OK, 7 FALHAS** — exatamente o baseline daquela rodada
   (vigia 2, salteador 1, onça 3, desmaio 1). Nenhuma das checagens novas falhou:
   as fendas, os enigmas (Sombras de Pedra, Relógio Congelado), o salto temporal e o
   teste da natação da Fase 5 passaram.
-- **Notebook, fase por fase** (o número depende da carga da máquina — o OneDrive
-  sincronizando o pedido da 3060 pesa): Fase 5 — 293 OK, 6 falhas; Fase 6 — 291 OK,
-  8 falhas; Fase 7 — 286 OK, 13 falhas. São sempre os mesmos testes de ritmo
+- **Correção do baseline (08/12/2026):** o autoteste isolado `--so=perigos` e o autoteste
+  completo na RTX 3060 agora terminam em **TUDO OK**. O teste aguarda quadros de
+  processamento da IA, evita colocar o jogador dentro do raio de chegada das tocas e
+  espera callbacks e tweens do vigia/desmaio concluírem antes das asserções.
+  O bench após a correção: **116,8 FPS médio, 88,0 no 1% pior, 43,9 pior quadro**.
+- **Medição anterior à correção, no notebook, fase por fase** (o número dependia da
+  carga da máquina — o OneDrive sincronizando o pedido da 3060 pesa): Fase 5 — 293 OK,
+  6 falhas; Fase 6 — 291 OK, 8 falhas; Fase 7 — 286 OK, 13 falhas. Eram os testes de ritmo
   (vigia, salteador, onça, desmaio) e o **Guardião de Pedra** (o golem), que falha
   em bloco de 7 quando a máquina está ocupada.
 - **A falha do vau do Iapó** ("pouso de Santana do Iapó fica logo antes do vau")
@@ -1544,3 +1562,29 @@ deixava o golem a 2,2000001 m: ele ficava **parado ao lado do pilar para sempre*
   a mesma máquina deu 329 OK / 15 falhas.
 - **Lição**: falha "em bloco" que não some rodando sozinho numa **outra fase** não é ritmo.
   Antes de culpar a carga da máquina, rodar o teste isolado em mais de um mundo (`--fase=N`).
+
+## Etapa 28 (09/12/2026 — o tropeiro novo, pelo desenho do usuário)
+**O que mudou**: o tropeiro foi refeito pelo desenho novo (`art/desenhos/personagens/tropeiro_folha.png`,
+as 8 vistas; detalhe do modelo na seção da Etapa 9, "Refeito em 09/12/2026"). Sapo **baixinho e
+troncudo**, poncho azul com faixa em zigue-zague, chapéu com pena, **cajado na mão direita** e o
+**lampião passado para a mão esquerda**.
+- **Arquivos**: `art/blender/oficina/receitas/personagens/tropeiro.py` (e `joaquim.py`, `bando_corvo.py`,
+  que usam as mesmas peças da cabeça), os `.blend` e os `.glb` dos três, e `scripts/npc/tropeiro.gd`
+  (juntas novas em constantes — `HIP_Y`, `KNEE_Y`, `SHOULDER_Y`, `NECK_Y`, `SEAT_Y`, `BUBBLE_*`,
+  `STRIDE` 0,95 — **as mesmas da receita**; mudou uma, mude a outra).
+- **Junto nesta etapa (trabalho da outra sessão, que estava sem commit no `main.gd`)**:
+  - `_tentar_concluir_toca()`: a toca conclui também quando o **desafio da era é o último** a ser
+    cumprido (antes só concluía ao achar o último alvo). Uma conclusão pendente por toca; pausar no
+    atraso não conclui, e retomar o jogo conclui.
+  - O gelo cumprido da Fase 9 vai para o salvamento (`_salvar_gelo`/`_carregar_gelo`, chave `"gelo"`).
+  - Os telhados da Fase 8 têm uma **escada física de sete degraus** até o telhado de entrada.
+  - A correção do baseline do `_test_perigos` (o vigia evita o raio de chegada das tocas; espera o
+    desmaio terminar por tempo, não por número de quadros).
+- **Validação (RTX 3060, `PC_QUARTO`, máquina livre, depois do `--import`)**: autoteste completo
+  **344 OK, TUDO OK**, sem erro de script. Bench: **116,9 FPS médio**, 1% pior 85,9, pior quadro
+  52,1 (4678 quadros) — igual às medições anteriores (116,8 / 117,3).
+- **Capturas conferidas**: tropeiro a pé (`--tropa=0 --member=0 --dist=2.6`), a tropa com o
+  tropeiro montado (`--member=1 --dist=5`), o pouso à noite com o tropeiro sentado junto ao fogo
+  (`--hour=21 --pouso=0`) e o Joaquim (`--escolta`).
+- **Para a próxima**: a revisão das Fases 6 e 7 pelo usuário; a Etapa 26 (final secreto) ainda sem
+  a revisão dele; a falha antiga do vau do Iapó no mundo da Fase 2.
