@@ -1,6 +1,7 @@
 # Tropeiros de Aço: O Caminho das Tropas — notas para o Claude Code
 
 Jogo em Godot 4.7.2 (GDScript), tudo gerado por código. O `LEIAME.md` descreve os arquivos.
+O `README.md` é a vitrine do repositório no GitHub (as fotos dele estão em `docs/img/`).
 A pasta fica no OneDrive e é aberta em dois PCs (notebook RTX 3050 e desktop RTX 3060).
 
 ## Rodar e testar (sempre depois de mudar código)
