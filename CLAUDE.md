@@ -1443,7 +1443,12 @@ substitui a variante do pacote inicial ("a pedra firme quando o rio baixa").
   que aparecia no caminho ("Invalid assignment of property or key 'stream' with value of
   type 'Nil'") foi corrigido: os sons do jogo (`_chime`, `_fanfare`) deixavam de ser
   criados, e a narração do epílogo chamava o reprodutor de som com som nulo.
-- Não commitado nem tagueado.
+- Não commitado nem tagueado. (Entrou depois no repositório, junto com a Etapa 27.)
+- **Decisão do usuário (09/12/2026):** o Novo Jogo+ **fica sem o Traje Tropeiro Temporal** —
+  a recompensa é a carta do Joaquim, como está. A galeria completa **fica no diário da fase
+  atual** (não há galeria das 10 fases na tela de título). Reconferido na RTX 3060
+  (`PC_QUARTO`): `--selftest --so=final_secreto` → **19 OK, TUDO OK**. Falta só o usuário
+  jogar o epílogo e aprovar os textos.
 
 ## Etapa 27 (08/12/2026 — a integração das Fases 5 a 10: os erros que impediam o jogo de terminar)
 **O que se descobriu aqui**: as Fases 5 a 10 foram montadas em bloco (dados, histórias,
