@@ -1255,6 +1255,9 @@ havia `scripts/combate.gd`, `scripts/chefe*.gd` nem `data/chefoes.json` na pasta
   para rodar o `--import` antes do autoteste.
 - **Autoteste (notebook, máquina livre)**: Fase 1 **212 OK, 1 FALHA** (a da onça, a do baseline);
   Fase 3 (`--fase=3`) **169 OK, 0 falhas — TUDO OK**.
+- **CORRIGIDO em 08/12/2026 — as 7 falhas do Guardião eram um bug, não ritmo** (ver a
+  seção "O golem travado ao lado do pilar", no fim do arquivo). O texto abaixo é o
+  diagnóstico antigo, que estava errado:
 - **As 7 falhas do Guardião são de ritmo, não de código**: com o autoteste completo rodando
   **junto** de outras coisas, o `--so=guardiao` falha em 7 checagens (todas em cascata a partir
   de "junto de um pilar, o golem vem"). Sozinho, ou com a máquina livre, passa. A IA do golem
@@ -1521,3 +1524,23 @@ correnteza corre para o lado mais baixo do vale.
 das quais 5 novas: a base não está espelhada, o canal é fundo nas 4, a margem
 é subida nas 4, as margens são terra, e o contorno pelo lado de destino não
 vale. **TUDO OK**.
+
+### O golem travado ao lado do pilar (08/12/2026, RTX 3060)
+**O bug**: as 7 falhas do Guardião de Pedra que apareciam "em bloco" (a partir de *"junto
+de um pilar, o golem vem e ergue os punhos"*) **não eram de ritmo da máquina**. O
+`_andar_para` do golem (`chefe_guardiao.gd`) só dava a chegada quando a distância era
+`<= parar`, mas o último passo era calculado para cair **em cima** de `parar` (2,2 m do
+pilar). Com coordenadas grandes (z ≈ −1181 na Fase 2), o arredondamento do `float`
+deixava o golem a 2,2000001 m: ele ficava **parado ao lado do pilar para sempre**, em
+`"indo_pilar"`, sem socar. No jogo de verdade, isso **travava a luta do chefão da Fase 3**
+(sem o pilar cair, as runas não aparecem), dependendo de onde a arena cai no mundo.
+- **Reproduzido de forma determinística**: `--fase=2 --so=guardiao` falhava sempre nas
+  mesmas 7; `--fase=1` e `--fase=3` passavam.
+- **Correção**: a chegada tem uma folga de 2 cm (`CHEGOU_FOLGA`). O `chefe_reflexo.gd`
+  tinha a mesma função copiada (lá só serve para seguir o jogador, mas recebeu a mesma folga).
+- **Validação (RTX 3060, máquina livre)**: Guardião isolado nas Fases 1, 2 e 3 — **22 OK
+  cada**; Reflexo (`--fase=4`) — **18 OK**; **autoteste completo — 337 OK, 7 FALHAS**,
+  exatamente o baseline (vigia 2, salteador 1, onça 3, desmaio 1). Antes da correção,
+  a mesma máquina deu 329 OK / 15 falhas.
+- **Lição**: falha "em bloco" que não some rodando sozinho numa **outra fase** não é ritmo.
+  Antes de culpar a carga da máquina, rodar o teste isolado em mais de um mundo (`--fase=N`).

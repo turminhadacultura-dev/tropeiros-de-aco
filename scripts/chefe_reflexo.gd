@@ -545,7 +545,9 @@ func _virar_para(p: Vector3) -> void:
 func _andar_para(alvo: Vector3, delta: float, parar: float) -> bool:
 	var d := alvo - global_position
 	d.y = 0.0
-	if d.length() <= parar:
+	# A folga de 2 cm: o último passo cai em cima de `parar`, e o arredondamento
+	# do float (coordenadas de mais de mil metros) pode deixá-lo um fio acima.
+	if d.length() <= parar + 0.02:
 		return true
 	var passo := minf(RONDA_VEL * delta, d.length() - parar)
 	var novo := global_position + d.normalized() * passo
