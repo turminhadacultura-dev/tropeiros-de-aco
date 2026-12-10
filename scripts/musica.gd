@@ -22,15 +22,37 @@ const GERAIS := {
 }
 
 ## Faixas por fase. Um momento que falta numa fase cai na exploração.
+##
+## Os nomes sao das **musicas**, e nao da fase: a mesma faixa serve a varias
+## fases sem ser copiada, e o APK nao cresce duas vezes.
+## A escolha de cada faixa esta na tabela de `audio/musica/LEIAME.md`.
 const POR_FASE := {
-	1: {"exploracao": ["f1_exploracao_1", "f1_exploracao_2"], "pouso": ["f1_pouso"],
-		"noite": ["f1_noite"], "chefe": ["f1_chefe"]},
-	2: {"exploracao": ["f2_exploracao_1", "f2_exploracao_2"], "pouso": ["f2_pouso"],
-		"noite": ["f2_noite"], "chefe": ["f2_chefe"]},
-	3: {"exploracao": ["f3_exploracao_1", "f3_exploracao_2"],
-		"noite": ["f3_noite"], "chefe": ["f3_chefe"]},
-	4: {"exploracao": ["f4_exploracao_1", "f4_exploracao_2"],
-		"noite": ["f4_noite"], "chefe": ["f4_chefe"]},
+	1: {"exploracao": ["trilha_exploracao_2", "estrada_estelar"], "pouso": ["taverna_tropeiro"],
+		"noite": ["noite_lanternas"], "chefe": ["duelo_fronteira"]},
+	2: {"exploracao": ["cidade_encantada", "heavy_metal"], "pouso": ["marcha_tropeiros"],
+		"noite": ["fronteira_sombria"], "chefe": ["furia_de_aco"]},
+	3: {"exploracao": ["ruinas_mata", "selva_misteriosa"],
+		"noite": ["selva_noturna"], "chefe": ["despertar_colosso"]},
+	4: {"exploracao": ["travessia_picos", "torres_cristal"],
+		"noite": ["camara_profunda"], "chefe": ["dark_ominous"]},
+	# Fase 5 (Corredeiras do Rio Iapó, 1935): o rio cheio, a correnteza.
+	5: {"exploracao": ["cume_estelar", "tema_principal"], "pouso": ["sanfona"],
+		"noite": ["camara_profunda_1"], "chefe": ["golpe_final"]},
+	# Fase 6 (Muros de Capão Alto, 1760): a fazenda, o muro, a madrugada.
+	6: {"exploracao": ["tuneis_esquecidos", "masmorra_subterranea"], "pouso": ["taverna_tropeiro"],
+		"noite": ["noite_lanternas"], "chefe": ["furia_de_aco"]},
+	# Fase 7 (Arenitos de Vila Velha, 1820): o vento cortante, o faroeste.
+	7: {"exploracao": ["vento_cortante", "trilha_exploracao"], "pouso": ["tema_abertura_1"],
+		"noite": ["selva_noturna"], "chefe": ["heavy_metal"]},
+	# Fase 8 (Noite na Vila Nova de Castro, 1899): a vila de noite, os telhados.
+	8: {"exploracao": ["mercado_feiticeiros", "extended_outro"], "pouso": ["tema_principal"],
+		"noite": ["cidade_encantada"], "chefe": ["duelo_fronteira"]},
+	# Fase 9 (Bosque da Geada Negra, 1953): o gelo, o bosque em cerração.
+	9: {"exploracao": ["camara_profunda_1", "tuneis_esquecidos"], "pouso": ["extended"],
+		"noite": ["camara_profunda"], "chefe": ["despertar_colosso"]},
+	# Fase 10 (Paredões do Cânion Guartelá, 1871): o clímax, todas as eras.
+	10: {"exploracao": ["cume_estelar", "extended_outro"], "pouso": ["marcha_tropeiros"],
+		"noite": ["tuneis_esquecidos"], "chefe": ["ultimo_confronto"]},
 }
 
 ## Momentos que entram na hora (os outros esperam o pedido ficar firme).
@@ -190,10 +212,3 @@ func _process(delta: float) -> void:
 			p.volume_db = -80.0
 		else:
 			p.volume_db = base + linear_to_db(_ganho[i])
-
-
-func tocando() -> String:
-	var p := _players[_ativo]
-	if not p.playing or _lista.is_empty():
-		return ""
-	return str(_lista[_faixa])

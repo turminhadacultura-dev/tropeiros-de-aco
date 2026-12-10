@@ -298,5 +298,15 @@ que mudou.
 **Turminha da Cultura** — conceito, roteiro, desenhos e modelos 3D.
 
 Feito com [Godot Engine](https://godotengine.org) 4.7.
-</content>
-</invoke>
+
+---
+
+## 🔒 Licença
+
+**Todos os direitos reservados** — este repositório está no GitHub para consulta e para
+mostrar o progresso, **não há licença de uso**. O código, os modelos 3D, os desenhos, as
+pinturas, os textos e a trilha sonora não podem ser copiados, modificados ou republicados
+sem autorização do autor.
+
+Jogar o jogo é livre. Para usar qualquer parte em outro trabalho, peça permissão — as
+instruções estão no [`LICENSE.md`](LICENSE.md).

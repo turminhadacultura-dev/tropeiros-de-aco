@@ -5676,7 +5676,7 @@ func _test_musica() -> bool:
 	var ok := true
 	var m := Musica.new()
 	var faltam: Array[String] = []
-	for f in [1, 2, 3, 4]:
+	for f in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]:
 		for mom in ["exploracao", "pouso", "noite", "chefe", "perigo", "fenda", "titulo", "abertura", "final", "vitoria"]:
 			var lista := m.faixas_de(mom, f)
 			if lista.is_empty():
@@ -5684,7 +5684,20 @@ func _test_musica() -> bool:
 			for nome in lista:
 				if not ResourceLoader.exists(Musica.DIR + str(nome) + ".ogg"):
 					faltam.append(str(nome))
-	ok = _check(faltam.is_empty(), "música: as faixas das fases 1–4 existem %s" % str(faltam)) and ok
+	ok = _check(faltam.is_empty(), "música: as faixas das fases 1–10 existem %s" % str(faltam)) and ok
+	# As chaves de cada fase: `faixas_de` cai na exploração quando o momento
+	# não existe, e aí o teste acima passaria mesmo com uma chave escrita
+	# errada ("notie" em vez de "noite"). Aqui se exige a chave certa.
+	# As fases 3 e 4 não têm "pouso" de propósito (caem na exploração).
+	var chaves_certas: Array[String] = []
+	for f in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]:
+		var tabela: Dictionary = Musica.POR_FASE.get(f, {})
+		for mom in ["exploracao", "noite", "chefe"]:
+			if not tabela.has(mom):
+				chaves_certas.append("%d/%s" % [f, mom])
+		if f != 3 and f != 4 and not tabela.has("pouso"):
+			chaves_certas.append("%d/pouso" % f)
+	ok = _check(chaves_certas.is_empty(), "música: as fases 1–10 têm as chaves certas %s" % str(chaves_certas)) and ok
 	ok = _check(m.faixas_de("pouso", 3) == m.faixas_de("exploracao", 3), "música: fase sem música de pouso cai na exploração") and ok
 	ok = _check(m.faixas_de("silencio", 1).is_empty(), "música: o salto é em silêncio") and ok
 	m.free()
