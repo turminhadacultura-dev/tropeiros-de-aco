@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/moncao.ogg-718d7156214707f7d0391890ac99221e.o
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

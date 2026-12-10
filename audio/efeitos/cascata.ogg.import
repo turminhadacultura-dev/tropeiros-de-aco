@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/cascata.ogg-d4ba8eacff5b43c3bbe137806ad9f680.
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

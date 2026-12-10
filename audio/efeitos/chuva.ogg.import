@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/chuva.ogg-9826f43a16055f0e831a20d1ddc91f3f.og
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

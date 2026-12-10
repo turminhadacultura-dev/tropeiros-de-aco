@@ -1243,7 +1243,8 @@ func _build_enchente() -> void:
 	chuva = Chuva.new()
 	chuva.name = "Chuva"
 	add_child(chuva)
-	chuva.setup(day, day.sky_mat)
+	# A Fase 5 (o Iapó em 1935) tem a chuva fina da monção; as outras, o temporal.
+	chuva.setup(day, day.sky_mat, "moncao" if _fase.id_atual == 5 else "chuva")
 	if _fase.id_atual != 1:
 		return
 	enchente = Enchente.new()
@@ -5220,6 +5221,7 @@ func _run_selftest() -> void:
 			"comandante_corvo": r = await _test_comandante_corvo()
 			"fenda": r = await _test_fenda()
 			"musica": r = _test_musica()
+			"efeitos": r = _test_efeitos()
 		print("RESULTADO: " + ("TUDO OK" if r else "HÁ FALHAS"))
 		await _frames(30)
 		get_tree().quit(0 if r else 1)
@@ -5529,6 +5531,7 @@ func _run_selftest() -> void:
 	all_ok = await _test_travessia() and all_ok
 	all_ok = await _test_fenda() and all_ok
 	all_ok = _test_musica() and all_ok
+	all_ok = _test_efeitos() and all_ok
 	all_ok = _test_salto() and all_ok
 
 	var trail_len := 0.0
@@ -5669,6 +5672,37 @@ func _test_peabiru() -> bool:
 
 ## A Fase 4 (as Furnas do Espelho): o ciclo da gravidade, a cascata que sobe e
 ## o eco do cristal. Roda com `--fase=4 --so=furnas`.
+## Os efeitos gravados (`audio/efeitos/`): os arquivos existem e repetem, a
+## chuva usa o da fase, e a água das corredeiras (Fase 5) e das cascatas
+## (Fase 4) toca no lugar — quando a fase carregada tem uma delas.
+func _test_efeitos() -> bool:
+	var ok := true
+	var faltam: Array[String] = []
+	for nome in ["correnteza", "cascata", "chuva", "moncao"]:
+		var s := Ambience.efeito(nome) as AudioStreamOggVorbis
+		if s == null or not s.loop:
+			faltam.append(nome)
+	ok = _check(faltam.is_empty(), "efeitos: os 4 sons de água existem e repetem %s" % str(faltam)) and ok
+	var som_chuva := chuva.get_node_or_null("Som") as AudioStreamPlayer if chuva != null else null
+	var esperado := Ambience.EFEITOS + ("moncao" if _fase.id_atual == 5 else "chuva") + ".ogg"
+	ok = _check(som_chuva != null and som_chuva.stream != null and som_chuva.stream.resource_path == esperado,
+		"efeitos: a chuva da Fase %d toca %s" % [_fase.id_atual, esperado.get_file()]) and ok
+	var mudas: Array[String] = []
+	for d in _corredeiras:
+		var n := d.get("node") as Node
+		var s3 := n.get_node_or_null("Som") as AudioStreamPlayer3D if n != null else null
+		if s3 == null or s3.stream == null or not s3.autoplay:
+			mudas.append(str(n.name) if n != null else "corredeira sem nó")
+	for d in _cascatas:
+		var n := d.get("node") as Node
+		var s3 := n.get_node_or_null("Som") as AudioStreamPlayer3D if n != null else null
+		if s3 == null or s3.stream == null or not s3.autoplay:
+			mudas.append(str(n.name) if n != null else "cascata sem nó")
+	ok = _check(mudas.is_empty(), "efeitos: a água das %d corredeiras e %d cascatas tem som %s" %
+		[_corredeiras.size(), _cascatas.size(), str(mudas)]) and ok
+	return ok
+
+
 ## A trilha sonora (Etapa 19c): cada momento de cada fase pronta tem faixa, os
 ## arquivos existem, e o jogo pede o momento certo. Não toca nada (no autoteste a
 ## música fica desligada).

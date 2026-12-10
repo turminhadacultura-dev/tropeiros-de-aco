@@ -1696,3 +1696,40 @@ fases 5 a 10 tocavam música nenhuma** (só o som sintetizado do `audio.gd`). E 
 - **Próxima**: ligar os efeitos sonoros no jogo, à medida que o usuário trouxer os arquivos
   (`audio/efeitos/`, a lista em `Conteúdo/EFEITOS-SONOROS-TROPEIROS-DE-ACO.md`).
 
+## Etapa 31 (09/12/2026 — os primeiros efeitos gravados: a água e a chuva)
+**O pedido do usuário**: ligar os sons. Os 4 sons de água do acervo (PacDV), convertidos na
+Etapa 30, estavam na pasta `audio/efeitos/` sem tocar: a corredeira da Fase 5 e a cascata da
+Fase 4 eram **mudas**, e a chuva era um chiado sintetizado.
+- **`scripts/audio.gd`**: `Ambience.efeito(nome)` — carrega `res://audio/efeitos/<nome>.ogg`,
+  ou devolve `null` se o arquivo não existe (quem chama cai no som sintetizado). É **o caminho
+  único** para ligar os efeitos que o usuário ainda vai trazer.
+- **`scripts/chuva.gd`**: o `setup()` ganhou o parâmetro `som` (padrão `"chuva"`); o
+  `AudioStreamPlayer` se chama `"Som"`. O `_som_de_chuva()` sintetizado fica de reserva.
+  **`main.gd`**: a Fase 5 usa `"moncao"` (a chuva fina da monção); as outras, `"chuva"`.
+- **`scripts/corredeira.gd`**: um `AudioStreamPlayer3D` `"Som"` no meio da superfície do canal
+  (`unit_size` 9, `max_distance` 60, −2 dB) — ouve-se o rio antes de vê-lo.
+- **`scripts/cascata.gd`**: um `AudioStreamPlayer3D` `"Som"` na coluna de água; o volume
+  acompanha o nível no `set_nivel()` (`SOM_BAIXA_DB` −10 → `SOM_ALTA_DB` −1): a cascata soa
+  mais forte quando sobe (o ar leve).
+- **`audio/efeitos/*.ogg.import`**: `loop=true` nos 4 (são sons contínuos). **Cuidado**: um
+  efeito pontual (tiro, passo) **não** leva loop.
+- **Autoteste**: `_test_efeitos()` (também `--so=efeitos`), 3 checagens — os 4 arquivos
+  existem e repetem, a chuva da fase toca o arquivo certo, e as corredeiras/cascatas da fase
+  têm som. Na Fase 1 a terceira checagem é vazia (não há nenhuma): **rodar com `--fase=4` e
+  `--fase=5`** — 4 cascatas e 4 corredeiras, **TUDO OK** nas duas (e nas Fases 1 e 2).
+- **O número (RTX 3060, `PC_QUARTO`, 09/12/2026, depois do `--import`)**: autoteste completo
+  **347 OK, TUDO OK** (344 + as 3 novas); `--so=correnteza --fase=5` e `--so=furnas --fase=4`
+  TUDO OK. Bench: **113,2 FPS médio**, 1% pior 83,6, pior quadro 50,2 (o bench é na Fase 1,
+  onde nada disso toca; a diferença para os 117,8 da Etapa 30 é variação de rodada).
+- **Falta o ouvido do usuário**: o volume da chuva gravada segue a fórmula do sintetizado
+  (`forca × 0,55`), e as gravações não foram ouvidas aqui — conferir no jogo se a chuva, o rio
+  e a cascata estão altos ou baixos demais, e se o laço do arquivo "estala" na emenda.
+- **Junto nesta etapa**: a `audio/musica/fenda.ogg` foi trocada (09/12, 23:56; 2,6 → 1,7 MB) pela
+  versão cortada do usuário. A pasta `audio/musicas cortes/` (os `.m4a` brutos do usuário) fica
+  **fora do git** e não entra no APK (o Godot não importa `.m4a`).
+- **Reconferido antes do commit (RTX 3060, 10/12/2026)**: autoteste completo **347 OK, TUDO OK**;
+  bench **115,0 FPS médio**, 1% pior 87,6, pior quadro 46,7. Espelho Android sincronizado e APK
+  gerado a pedido do usuário.
+- **Próxima**: os efeitos que o usuário baixar (`..\..\..\Conteúdo\_tools\audio\baixados\` →
+  `efeito_para_ogg.py`), ligados pelo mesmo `Ambience.efeito()`.
+

@@ -47,10 +47,17 @@ Já convertidos, do acervo do projeto (sons do **PacDV**, que pedem crédito):
 | `chuva.ogg` | `musicas/rain-6.mp3` | `chuva.gd` — as fases 2, 5 e 8 |
 | `moncao.ogg` | `musicas/rain_3.wav` | a Fase 5 (a chuva da monção) |
 
-**Nenhum deles está ligado ainda.** Os arquivos aqui ainda não são usados pelo jogo: falta
-ligar cada efeito no lugar do sintetizado (em `scripts/audio.gd`, `scripts/player.gd`,
-`scripts/perigos.gd`, `scripts/fauna.gd`, `scripts/combate.gd` e nos `scripts/chefe_*.gd`).
-Isso é uma etapa à parte, depois que os arquivos estiverem baixados.
+**Os 4 estão ligados (Etapa 31, 09/12/2026)**, com `loop=true` no `.import` de cada um:
+- `chuva.ogg` e `moncao.ogg` — `scripts/chuva.gd` toca o arquivo no lugar do chiado
+  sintetizado (a Fase 5 usa `moncao`, as outras `chuva`; sem o arquivo, volta o sintetizado).
+- `correnteza.ogg` — um `AudioStreamPlayer3D` no meio de cada canal (`scripts/corredeira.gd`).
+- `cascata.ogg` — um `AudioStreamPlayer3D` em cada cascata (`scripts/cascata.gd`); o volume
+  sobe com a água (−10 dB com o ar pesado, −1 dB com o ar leve).
+
+Todos passam por `Ambience.efeito("nome")` (`scripts/audio.gd`), que devolve `null` quando
+o arquivo não existe. **Para ligar um efeito novo**: o mesmo caminho — `Ambience.efeito(...)`
+no lugar do `make_*()` sintetizado, com o sintetizado de reserva. Som contínuo pede
+`loop=true` no `.import`. O teste é `--selftest --so=efeitos` (rodar com `--fase=4` e `--fase=5`).
 
 ## Crédito
 

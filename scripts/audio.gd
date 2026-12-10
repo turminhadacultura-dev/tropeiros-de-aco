@@ -5,6 +5,18 @@ extends Node
 ## geradas uma vez para os passos e o estalar da fogueira.
 
 const RATE := 22050.0
+## A pasta dos efeitos gravados (os que substituem o som sintetizado).
+const EFEITOS := "res://audio/efeitos/"
+
+
+## Um efeito gravado de `audio/efeitos/` (o nome sem o `.ogg`), ou `null`
+## se o arquivo não estiver lá — aí quem chamou usa o som sintetizado.
+## Os sons contínuos (água, chuva) vêm com `loop=true` no `.import`.
+static func efeito(nome: String) -> AudioStream:
+	var path := EFEITOS + nome + ".ogg"
+	if not ResourceLoader.exists(path):
+		return null
+	return load(path) as AudioStream
 
 var night := 0.0          # 0 = dia, 1 = noite (vem do ciclo do dia)
 var master := 1.0
