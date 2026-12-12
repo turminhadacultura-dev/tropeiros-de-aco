@@ -83,6 +83,7 @@ func _build(nivel: float, world: WorldGen) -> void:
 	# O barulho da água: ouve-se o rio antes de vê-lo, e mais forte dentro
 	# do canal. Fica no meio da superfície da água.
 	var som := AudioStreamPlayer3D.new()
+	som.bus = "Efeitos"
 	som.name = "Som"
 	som.stream = Ambience.efeito("correnteza")
 	som.position = Vector3(0, nivel - centro.y, 0)

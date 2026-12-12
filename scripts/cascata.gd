@@ -142,6 +142,7 @@ func setup(pos: Vector3, rumo: Vector3, cor_agua: Color, cor_pedra: Color) -> vo
 
 	# O barulho da água: mais alto quando a cascata sobe (ver `set_nivel`).
 	_som = AudioStreamPlayer3D.new()
+	_som.bus = "Efeitos"
 	_som.name = "Som"
 	_som.stream = Ambience.efeito("cascata")
 	_som.position = Vector3(0, 1.0, 1.5)

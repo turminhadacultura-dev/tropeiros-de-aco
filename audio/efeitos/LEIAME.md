@@ -54,6 +54,12 @@ Já convertidos, do acervo do projeto (sons do **PacDV**, que pedem crédito):
 - `cascata.ogg` — um `AudioStreamPlayer3D` em cada cascata (`scripts/cascata.gd`); o volume
   sobe com a água (−10 dB com o ar pesado, −1 dB com o ar leve).
 
+**Chamados reais de fauna** (convertidos em 10/12/2026): `garca.ogg`, `curucaca.ogg`,
+`quero_quero.ogg` e `esturro_onca.ogg`. A fauna das aves usa os arquivos posicionais
+quando presentes e mantém os chamados sintetizados como reserva. A onça substitui o
+esturro sintetizado pelo arquivo real quando presente. `passos_gelo.ogg` também está
+pronto; entra na lista de efeitos assim que a travessia de gelo tiver chamada própria.
+
 Todos passam por `Ambience.efeito("nome")` (`scripts/audio.gd`), que devolve `null` quando
 o arquivo não existe. **Para ligar um efeito novo**: o mesmo caminho — `Ambience.efeito(...)`
 no lugar do `make_*()` sintetizado, com o sintetizado de reserva. Som contínuo pede
@@ -64,5 +70,10 @@ no lugar do `make_*()` sintetizado, com o sintetizado de reserva. Som contínuo 
 | Arquivo | Fonte | Licença |
 |---|---|---|
 | `correnteza.ogg`, `cascata.ogg`, `chuva.ogg`, `moncao.ogg` | PacDV Sound Effects | pede crédito |
+| `garca.ogg` | Mundo de Cores — “Canto da Garça Maria Faceira” | verificar licença |
+| `curucaca.ogg` | Osvaldo Scalabrini — “Canto da Curicaca” | verificar licença |
+| `quero_quero.ogg` | Ave Natureza — “Quero-Quero vocalizando” | verificar licença |
+| `esturro_onca.ogg` | Mundo Animal — “Onça-pintada ruge na selva” | verificar licença |
+| `passos_gelo.ogg` | The Girl of the Super Sounds — “Sonido de hielo quebrándose” | verificar licença |
 
 _(preencher quando baixar os da web)_

@@ -49,6 +49,7 @@ func setup(p_day: DayCycle, p_sky: ShaderMaterial, som := "chuva") -> void:
 	_gotas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_gotas)
 	_som = AudioStreamPlayer.new()
+	_som.bus = "Efeitos"
 	_som.name = "Som"
 	_som.stream = Ambience.efeito(som)
 	if _som.stream == null:

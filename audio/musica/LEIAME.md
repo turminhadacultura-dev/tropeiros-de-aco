@@ -1,23 +1,33 @@
 # A trilha sonora do jogo
 
 As faixas que o jogo toca (`scripts/musica.gd`). São **OGG Vorbis** convertidas das MP3 de
-`..\..\..\Conteúdo\musicas\` (09/12/2026), em 44100 Hz estéreo. A escolha é a da proposta
-`Conteúdo/musicas/PROPOSTA-TRILHA-SONORA.md`, aprovada pelo usuário, com as fases 5 a 10
-preenchidas depois (a proposta só chegou até a fase 4).
+`..\..\..\Conteúdo\musicas\` (09/12/2026), em 44100 Hz estéreo. A música da jornada agora
+vem de um sorteio global sem relação com a fase ou o momento do dia. As faixas mudam em
+intervalos aleatórios de 35 a 115 segundos, com fade cruzado de dois segundos. A tela inicial,
+a fanfarra de vitória e os momentos de abertura/final mantêm suas faixas próprias.
 
-**O nome do arquivo é o da música, e não o da fase.** A mesma faixa serve a várias fases
-sem ser copiada, e o APK não cresce duas vezes. Quem diz qual faixa toca em cada momento de
-cada fase é o `POR_FASE` do `scripts/musica.gd` — **esta tabela é uma cópia dele**.
+`FAIXAS_JOGO` em `scripts/musica.gd` reúne os nomes convertidos e evita repetir a última faixa.
+O jogo embaralha as versões existentes sem duplicatas encontradas no inventário. Os novos
+arquivos ficam com prefixo `tropeiros_de_aco_` para conviver com os nomes legados.
 
-Para trocar uma faixa: converter a MP3 nova para OGG com o **mesmo nome** daqui e rodar o
-`--import` (ou o `Jogar.bat`). Para mudar o que toca em cada momento: `POR_FASE` e `GERAIS`
-em `scripts/musica.gd`.
+**O nome do arquivo é o da música, e não o da fase.** A mesma faixa serve à jornada sem ser
+copiada. `POR_FASE` preserva o mapeamento antigo para compatibilidade com os autotestes, mas
+a trilha normal do jogo usa `FAIXAS_JOGO`.
+
+Para adicionar uma faixa: cadastrar sua origem em `CONVERSOES` no conversor e seu nome OGG
+em `FAIXAS_JOGO`, depois rodar `--import` (ou `Jogar.bat`).
 
 O conversor está em `..\..\..\Conteúdo\_tools\audio\mp3_para_ogg.py` (Python: `soundfile`
 decodifica, `libsndfile` grava o OGG — **escrevendo em pedaços**: gravar o arquivo de uma
 vez derruba o libsndfile).
 
-## Os momentos
+## Acervo embaralhado
+
+As 39 faixas que já estavam no jogo continuam disponíveis, junto com as novas conversões
+listadas como `tropeiros_de_aco_*.ogg`. Versões duplicadas detectadas pelo inventário não
+entram novamente na lista aleatória. Cada faixa escolhida repete até a próxima troca aleatória.
+
+## Os momentos (referência do sistema antigo)
 
 | Momento | Quando |
 |---|---|

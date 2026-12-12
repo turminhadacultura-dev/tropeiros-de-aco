@@ -18,6 +18,12 @@ static func efeito(nome: String) -> AudioStream:
 		return null
 	return load(path) as AudioStream
 
+
+## Chamado gravado de animal, com reserva procedural quando o arquivo falta.
+static func chamado(nome: String, reserva: AudioStream) -> AudioStream:
+	var gravado := efeito(nome)
+	return gravado if gravado != null else reserva
+
 var night := 0.0          # 0 = dia, 1 = noite (vem do ciclo do dia)
 var master := 1.0
 
@@ -39,6 +45,7 @@ func _ready() -> void:
 	gen.mix_rate = RATE
 	gen.buffer_length = 0.25
 	_player = AudioStreamPlayer.new()
+	_player.bus = "Efeitos"
 	_player.stream = gen
 	_player.volume_db = -8.0
 	add_child(_player)
