@@ -303,6 +303,8 @@ Feito com [Godot Engine](https://godotengine.org) 4.7.
 
 ## 🔒 Licença
 
+© 2026 [turminhadacultura.com.br](https://turminhadacultura.com.br) — todos os direitos reservados. Criado por **Elton Brizola**.
+
 **Todos os direitos reservados** — este repositório está no GitHub para consulta e para
 mostrar o progresso, **não há licença de uso**. O código, os modelos 3D, os desenhos, as
 pinturas, os textos e a trilha sonora não podem ser copiados, modificados ou republicados
