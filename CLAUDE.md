@@ -1733,3 +1733,20 @@ Fase 4 eram **mudas**, e a chuva era um chiado sintetizado.
 - **Próxima**: os efeitos que o usuário baixar (`..\..\..\Conteúdo\_tools\audio\baixados\` →
   `efeito_para_ogg.py`), ligados pelo mesmo `Ambience.efeito()`.
 
+
+## Correção do Android e grilos sem vento (12/12/2026)
+- **O APK fechava sozinho ~2 s depois da tela de título** (Xiaomi 2210129SG, Android 15):
+  SIGSEGV na thread `AudioTrack`. Achado com APKs de diagnóstico e um registro dos sons
+  tocando: todos os `AudioStreamWAV` sintetizados em laço iam até o último quadro
+  (`loop_end` = tamanho), e o mixer do Godot lê alguns quadros além (interpolação) — no PC
+  passa, no Android sai da memória. **Não era** a música, nem os bichos gravados, nem os
+  canais de áudio, nem o gerador do vento. Correção: `Ambience._wav` grava `FOLGA` (64)
+  quadros a mais no fim (o começo repetido no laço, silêncio fora dele).
+- **Decisão do usuário**: o vento contínuo saiu; ficam **só os grilos, à noite e em
+  trechos** (canta 8–20 s, quieto 15–45 s, entra e sai em ~2,5 s). O canto virou um laço
+  pronto (`Ambience.make_crickets_loop`), não mais um `AudioStreamGenerator`.
+- Testado: espelho sincronizado, autoteste do espelho **TUDO OK**, o APK abre e fica de pé
+  no telefone. O autoteste oficial na RTX 3060 ainda não rodou com essa mudança.
+- **Cuidado**: o commit `19616e8` ("coloquei tudo que tinha", do usuário) trouxe as narrações
+  MP3, os canais Musica/Efeitos/Narração, os bichos gravados e o modo aleatório da música;
+  ainda não tem seção própria aqui.
