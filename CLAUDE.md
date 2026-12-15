@@ -1798,3 +1798,21 @@ botas e cajado). **Nenhuma linha de código mudou**: o modelo novo tem as mesmas
   `mule.gd` precisa de `cabeca`, `pescoco`, `perna_*`, `canela_*` e `cauda` em peças separadas.
   As variações **Brasa, Erva-Mate e Mel** (mesma pasta) podem virar tropeiros diferentes — hoje o
   jogo só sorteia cores, não modelos. O Android não foi sincronizado.
+
+## Etapa 33 (15/12/2026 — o Zé Espora a pé: o primeiro modelo com esqueleto no jogo)
+O sapo do Zé Espora (`Conteúdo/arte/animacoes/Chefoes/Ze Espora/`: `Ze-Espora-1-Montar.py` → `2-Animar.py`
+(converte 9 animações do Mixamo, por direção de osso) → `3-Exportar.py`) virou `art/modelos/personagens/ze_espora.glb`
+(esqueleto `mixamorig:*`, 18 ossos, 570 malhas, ~4 MB). O passo 3 copia o `.glb` para o jogo.
+- **`scripts/npc/ze_a_pe.gd` (novo, `class_name ZeAPe`)**: carrega o modelo por `Modelos.criar` e toca as
+  animações (`tocar(nome)`; `parado_olhando`, `andar_de_costas` e `correr_de_costas` em laço). Tem `say()` como o
+  `Tropeiro`. **É o primeiro uso de `AnimationPlayer` no jogo.**
+- **`chefe_ze_espora.gd`**: na derrota (`derrotar()`), o `Tropeiro` por código some e o `ZeAPe` entra no lugar: cai
+  com `reacao_golpe_direita`, olha (`parado_olhando`) e foge **correndo de costas, de frente para a arena**
+  (`_fugir_ze_a_pe`). Sem o `.glb`, tudo volta ao `Tropeiro` de antes (`_criar_ze_a_pe` devolve null). A luta
+  **montada** continua com o `Tropeiro` procedural em cima da mula.
+- **Armadilha do exportador**: os materiais de pele, couro, calça, camisa e chapéu usam nós procedurais (mistura +
+  rampa de 2 cores) e o `.glb` saía **todo branco**. O passo 3 troca cada rampa pela cor média antes de exportar.
+- **Autoteste do chefão** (`--so=chefe`): TUDO OK (notebook). **Falta**: autoteste completo e bench na 3060, e o
+  olho do usuário (cores, escala e a corrida de costas). O modelo tem 570 `MeshInstance3D` — se pesar no celular,
+  juntar as peças por material.
+
