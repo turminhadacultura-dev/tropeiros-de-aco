@@ -92,7 +92,7 @@ Ver a seção "Etapa 6" no fim deste arquivo (atualizada a cada passo concluído
 - [x] autoteste TUDO OK; bench 64.4 / 49.2
 - O ciclo do dia: 1 h de jogo = 100 s (`day_cycle.gd`), dia inteiro = 40 min.
 
-## Etapa 8 (melhorias baratas da análise crítica: `..\Caminho das Tropas - Analise Critica de Game Design.md`)
+## Etapa 8 (melhorias baratas da análise crítica: `..\Conteúdo\documentos\Caminho das Tropas - Analise Critica de Game Design.md`)
 - [x] backup `backups\etapa8-antes-das-melhorias`
 - [x] brilho dourado só como dica depois de 150 s sem achar nada (`challenge.gd`)
 - [x] pistas evoluem: bússola (tocas 1–5), sol (6–9), Cruzeiro do Sul (10) (`_clue_mode`, `_rumo_ceu`)
@@ -300,13 +300,13 @@ mostrava só cartões de texto. Sobravam código morto e uma mensagem errada.
       (a página aberta). As duas conferidas.
 - [x] autoteste: as mesmas **7 falhas do baseline** (vigia 2, salteador 1, onça 3, desmaio 1),
       nenhuma nova. Bench 62.0 médio / 47.8 no 1% pior (faixa normal do notebook).
-- **Os textos do diário e a página do HTML** (`..\Conteúdo\Caminho das Tropas - Documento do Jogo.md`)
+- **Os textos do diário e a página do HTML** (`..\Conteúdo\documentos\Caminho das Tropas - Documento do Jogo.md`)
       ainda podem falar de "achar a pintura na toca" — vale conferir e ajustar, para a história
       do jogo e o texto do diário contarem a mesma coisa.
 
 ## Etapa 12 (06-07/12/2026 — re-branding: Tropeiros de Aço)
 O jogo agora se chama **Tropeiros de Aço: O Caminho das Tropas**. A marca e o texto novo
-estão em `..\Conteúdo\roteiro_tropeiros_de_aço.md`, que manda no que o jogador lê.
+estão em `..\Conteúdo\documentos\roteiro_tropeiros_de_aço.md`, que manda no que o jogador lê.
 - [x] **Marca no código**: `project.godot` (nome e descrição), `export_presets.cfg` (produto,
       empresa, descrição e caminho do EXE), `gerar_exe.py` (`TropeirosDeAco.exe` /
       `TropeirosDeAcoBasico.exe`), `LEIAME.md`, `mobile/sincronizar.py` (nome do APK) e o
@@ -1694,7 +1694,7 @@ fases 5 a 10 tocavam música nenhuma** (só o som sintetizado do `audio.gd`). E 
   salva" — as duas mexem no mesmo salvamento). **Antes de rodar de novo, conferir com
   `Get-Process Godot*` se não há outro autoteste vivo.**
 - **Próxima**: ligar os efeitos sonoros no jogo, à medida que o usuário trouxer os arquivos
-  (`audio/efeitos/`, a lista em `Conteúdo/EFEITOS-SONOROS-TROPEIROS-DE-ACO.md`).
+  (`audio/efeitos/`, a lista em `Conteúdo/documentos/EFEITOS-SONOROS-TROPEIROS-DE-ACO.md`).
 
 ## Etapa 31 (09/12/2026 — os primeiros efeitos gravados: a água e a chuva)
 **O pedido do usuário**: ligar os sons. Os 4 sons de água do acervo (PacDV), convertidos na
@@ -1750,3 +1750,21 @@ Fase 4 eram **mudas**, e a chuva era um chiado sintetizado.
 - **Cuidado**: o commit `19616e8` ("coloquei tudo que tinha", do usuário) trouxe as narrações
   MP3, os canais Musica/Efeitos/Narração, os bichos gravados e o modo aleatório da música;
   ainda não tem seção própria aqui.
+
+## Etapa 32 (15/12/2026 — revisão dos textos das tocas)
+
+Só **dados** (nenhum `.gd` mexido por esta etapa). Gerado o `Conteúdo/documentos/ROTEIRO-DAS-TOCAS-POR-FASE.md`
+(espelho legível dos `data/historia*.json`; a fonte da verdade continua sendo o JSON) e revisado:
+- `fases.json`: "Atravessiar" → "Atravessar" (desafio da Fase 5).
+- `historia_fase7.json`: "As Asa do Corvo" → "A Asa do Corvo".
+- `historia_fase4.json`: tiradas as 10 notas `[Revisar: ...]`, que **apareciam para o jogador**
+  nas páginas educativas (as dúvidas ficaram anotadas no roteiro).
+- `historia_fase2.json` (rascunho do Claude, **ainda sem revisão do usuário**): reescritos os textos
+  de descoberta das tocas 6, 7, 8 e 9 e os diários das tocas 6 e 8, que repetiam a Fase 1.
+- `historia_fase3.json`: reescrito o texto de descoberta da toca 2 (repetia as pegadas da Fase 1).
+- **Testado:** autoteste **TUDO OK** (rodado no notebook `DESKTOP-H09BTAR`, headless; o guarda da 3060
+  não estava de pé — batimento de 12/12). **Bench não rodado** (só texto). Número oficial na 3060 pendente.
+- **Para a próxima:** a carta do Joaquim e a folha de rota ainda são as da Fase 1 em todas as fases;
+  fatos da Fase 2 a conferir (ano da ferrovia Paranaguá–Curitiba, Feira de Sorocaba, lenha nas locomotivas).
+- **Fora desta etapa** (já estavam modificados antes): `scripts/main.gd`, `scripts/musica.gd`,
+  `project.godot` e `addons/ziva_agent/`. Não entram no commit abaixo sem o usuário conferir.
