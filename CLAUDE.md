@@ -1825,6 +1825,8 @@ O sapo do Zé Espora (`Conteúdo/arte/personagens/Ze-Espora/`: `1-Montar.py` →
   contagem de peças. No PC é aceitável (a cena dura segundos). Bench da trilha na 3060: 116,7 e 115,2 FPS
   (Etapa 30: 117,8), sem a cena do chefão.
 - **Autoteste do chefão** (`--so=chefe`): TUDO OK. **Autoteste completo na 3060 (15/12/2026): TUDO OK, 354 OK, 0 falhas**
-  (rodado antes de juntar as peças). **Falta**: o olho do usuário (a corrida de costas e a escala jogando) e a medição
-  no celular.
+  (rodado antes de juntar as peças). **Repetido depois de regerar o `.glb` com as peças juntas (15/12/2026, 3060): TUDO OK,
+  354 OK, 0 falhas; bench 116,7 FPS médio (1% pior 87,9).** (O guarda marca `codigo=4` no bench por não achar a palavra
+  `RESULTADO`, que o bench não imprime: é alarme falso, a rodada termina.) **Falta**: o olho do usuário (a corrida de
+  costas e a escala jogando) e a medição no celular.
 
