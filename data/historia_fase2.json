@@ -169,7 +169,7 @@
         },
         "educational_page": {
           "title": "O trem que comia mato",
-          "text": "Nas primeiras ferrovias do Brasil, muitas locomotivas queimavam lenha, e cada trecho precisava de um depósito ao lado da linha. Cortar mata para alimentar as caldeiras foi uma das causas da derrubada de grandes áreas de floresta no século XIX. Depois, o carvão e o óleo foram tomando o lugar da lenha."
+          "text": "Nas primeiras ferrovias do Brasil, muitas locomotivas queimavam lenha, e cada trecho precisava de um depósito ao lado da linha. Cortar mata para alimentar as caldeiras foi uma das causas da derrubada de grandes áreas de floresta no século XIX. Muitas ferrovias passaram a queimar também carvão, e só a partir dos anos 1950 o diesel foi substituindo o vapor."
         }
       },
       "diario": {
@@ -363,7 +363,7 @@
         },
         "educational_page": {
           "title": "Do lombo da mula ao trilho",
-          "text": "Quando a ferrovia chegou, o transporte de carga passou da mula para o vagão. A Feira de Sorocaba, destino dos tropeiros, foi parada obrigatória até 1897. As cidades que nasceram dos pousos de tropeiros passaram a crescer em volta das estações, e o ofício foi mudando com o tempo."
+          "text": "Quando a ferrovia chegou, o transporte de carga passou da mula para o vagão. A Feira de Sorocaba, destino dos tropeiros, foi parada obrigatória, e a última grande feira foi em 1897. As cidades que nasceram dos pousos de tropeiros passaram a crescer em volta das estações, e o ofício foi mudando com o tempo."
         },
         "certificate_unlock": true
       },
@@ -395,14 +395,14 @@
       ],
       [
         "Destino",
-        "Jaguariaíva, a última estação da linha"
+        "Jaguariaíva, aonde os trilhos ainda não chegaram: a linha avança em obras"
       ],
       [
         "Estações",
-        "Ponta Grossa, Castro, Piraí"
+        "Ponta Grossa e Castro"
       ]
     ],
-    "caminho": "caminho: Ponta Grossa → Castro → Piraí → Jaguariaíva",
+    "caminho": "caminho: Ponta Grossa → Castro → (trilhos em obras) → Jaguariaíva",
     "instrucoes": [
       "A linha é do trem. Atravesse só no cruzamento de tábuas, na folga entre dois horários.",
       "O quadro de horários fica na estação. Quem não lê o quadro acaba lendo o apito, e o apito costuma ser tarde.",
