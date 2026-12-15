@@ -1764,8 +1764,13 @@ Só **dados** (nenhum `.gd` mexido por esta etapa). Gerado o `Conteúdo/document
 - `historia_fase3.json`: reescrito o texto de descoberta da toca 2 (repetia as pegadas da Fase 1).
 - **Testado:** autoteste **TUDO OK** (rodado no notebook `DESKTOP-H09BTAR`, headless; o guarda da 3060
   não estava de pé — batimento de 12/12). **Bench não rodado** (só texto). Número oficial na 3060 pendente.
-- **Para a próxima:** a carta do Joaquim e a folha de rota ainda são as da Fase 1 em todas as fases;
-  fatos da Fase 2 a conferir (ano da ferrovia Paranaguá–Curitiba, Feira de Sorocaba, lenha nas locomotivas).
+- **Para a próxima:** *(conferido em 15/12/2026: a carta do Joaquim e a folha de rota **já são próprias em cada fase 2 a 10**,
+  cada uma com a data e o registro da era; este aviso estava velho)*; fatos da Fase 2 **conferidos em 15/12/2026** (ferrovia 1880–1885, Feira de Sorocaba até 1897, lenha nas locomotivas: todos corretos).
+- **Datas conferidas (15/12/2026):** (1) a Fase 1 mostrava **1771** na tela (`fases.json`, `ano`, lido por `ano_da`) enquanto a carta, os 7 diários e o
+  roteiro mestre dizem **1871**: corrigido para 1871 (a `semente` do mundo continua 1771, para o mapa não mudar). (2) A Fase 2 fica em **1901**: a estação de
+  Castro é de dez/1899 e a de Ponta Grossa de 1894/1900, mas os trilhos só chegaram a Jaguariaíva em 1905: a folha de rota da Fase 2 já não diz
+  "a última estação da linha" e passou a dizer que os trilhos ainda estão em obras (Piraí tirada da lista: a data da estação não foi achada).
+  (3) O desafio da era da Fase 2 (travessia) é uma camada sobre as tocas 2, 6 e 9, não um desafio que as substitui: não há erro.
 - **Fora desta etapa** (já estavam modificados antes): `scripts/main.gd`, `scripts/musica.gd`,
   `project.godot` e `addons/ziva_agent/`. Não entram no commit abaixo sem o usuário conferir.
 
