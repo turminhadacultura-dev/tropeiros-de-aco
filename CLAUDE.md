@@ -1750,3 +1750,34 @@ Fase 4 eram **mudas**, e a chuva era um chiado sintetizado.
 - **Cuidado**: o commit `19616e8` ("coloquei tudo que tinha", do usuário) trouxe as narrações
   MP3, os canais Musica/Efeitos/Narração, os bichos gravados e o modo aleatório da música;
   ainda não tem seção própria aqui.
+
+
+## Etapa 32 (15/12/2026 — o tropeiro-sapo novo do usuário, pelo otimizador de modelos)
+**O que mudou**: o `art/modelos/personagens/tropeiro.glb` agora é o **Sapo-V6** que o usuário
+modelou no Blender (chapéu com pena, poncho com losangos, cruzado de couro, bruacas, bombachas,
+botas e cajado). **Nenhuma linha de código mudou**: o modelo novo tem as mesmas 8 peças
+(`corpo`, `cabeca`, `coxa_e/d`, `canela_e/d`, `braco_e/d`) e os mesmos nomes de material que o
+`tropeiro.gd` tinge (`pele*`, `poncho*`, `chapeu*`).
+- **De onde vem**: a fonte **não** está em `art/blender/` nem é a receita `oficina/receitas/
+  personagens/tropeiro.py` — está em `..\Conteúdo\Design\01-personagens\tropeiro\Sapo-V6.blend`
+  (feito pelos `Criar-V*.py` de lá, que partem da receita do jogo). O `.glb` sai do
+  `..\Conteúdo\Otimizar-Modelos.bat` (`Conteúdo/_tools/modelos/otimizar_modelos.py`), em
+  `Conteúdo/Modelos-Jogo/01-personagens/tropeiro/sapo.glb`, e foi **copiado à mão** para cá.
+- **O otimizador** (Blender sem janela): junta as peças de cada junta (os 559 objetos viraram 8),
+  põe na pose de descanso (cada junta volta para onde estava quando as peças foram presas nela:
+  o inverso do `matrix_parent_inverse` dos filhos), tira a animação (o jogo anima pelo código),
+  troca os materiais procedurais por cor lisa (a média da rampa de cor; o nome fica) e reduz a
+  15 mil triângulos. As juntas que o jogo não tem vão para a que as carrega: `pe_d/pe_e` →
+  `canela_d/canela_e`, `punho/cajado` → `braco_d` (o cajado na mão direita, o lampião na esquerda).
+- **Números**: 53.005 → **14.996 triângulos** (o antigo tinha 6.475); 23 materiais; 1,1 MB (era 0,24 MB).
+  O Joaquim e o Bando do Corvo continuam com os modelos antigos.
+- **Validação (RTX 3060, `PC_QUARTO`, depois do `--import`)**: autoteste completo **TUDO OK**;
+  bench **116,5 FPS médio**, 1% pior 87,7, pior quadro 50,3 (4662 quadros) — igual às medições
+  anteriores (115,0–117,8), mesmo com o dobro de triângulos.
+- **Capturas conferidas**: o tropeiro a pé antes e depois (`--hour=16.5 --tropa=0 --member=0 --dist=3.5`),
+  de perto (`--hour=11 --dist=2.0`) e o pouso à noite junto ao fogo (`--hour=21 --pouso=0`).
+- **Para a próxima**: a **mula** do usuário (`Conteúdo/Design/01-personagens/mula_carga/Mula-V5.blend`)
+  não encaixa trocando o arquivo — as pernas estão dentro do corpo inteiriço (com esqueleto), e o
+  `mule.gd` precisa de `cabeca`, `pescoco`, `perna_*`, `canela_*` e `cauda` em peças separadas.
+  As variações **Brasa, Erva-Mate e Mel** (mesma pasta) podem virar tropeiros diferentes — hoje o
+  jogo só sorteia cores, não modelos. O Android não foi sincronizado.
