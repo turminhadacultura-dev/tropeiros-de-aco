@@ -1800,7 +1800,7 @@ botas e cajado). **Nenhuma linha de código mudou**: o modelo novo tem as mesmas
   jogo só sorteia cores, não modelos. O Android não foi sincronizado.
 
 ## Etapa 33 (15/12/2026 — o Zé Espora a pé: o primeiro modelo com esqueleto no jogo)
-O sapo do Zé Espora (`Conteúdo/arte/animacoes/Chefoes/Ze Espora/`: `Ze-Espora-1-Montar.py` → `2-Animar.py`
+O sapo do Zé Espora (`Conteúdo/arte/personagens/Ze-Espora/`: `1-Montar.py` → `animacoes/Chefoes/Ze Espora/2-Animar.py`
 (converte 9 animações do Mixamo, por direção de osso) → `3-Exportar.py`) virou `art/modelos/personagens/ze_espora.glb`
 (esqueleto `mixamorig:*`, 18 ossos, 570 malhas, ~4 MB). O passo 3 copia o `.glb` para o jogo.
 - **`scripts/npc/ze_a_pe.gd` (novo, `class_name ZeAPe`)**: carrega o modelo por `Modelos.criar` e toca as
