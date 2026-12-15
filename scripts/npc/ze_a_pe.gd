@@ -2,7 +2,7 @@ class_name ZeAPe
 extends Node3D
 ## O Zé Espora a pé: o modelo do Blender (art/modelos/personagens/ze_espora.glb, sapo com
 ## esqueleto do Mixamo e 9 animações). Usado pelo chefão da Fase 1 depois que ele cai da mula.
-## A fonte do modelo é `Conteúdo/personagens/Ze-Espora/`.
+## A fonte do modelo é `Conteúdo/arte/animacoes/Chefoes/Ze Espora/`.
 ##
 ## Animações do .glb: parado_olhando, andar_de_costas, correr_de_costas, ataque_revez,
 ## ataque_giro_alto, combo_ataque, impacto, reacao_golpe_direita, morte.

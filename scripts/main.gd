@@ -6710,6 +6710,29 @@ func _run_bench() -> void:
 	get_tree().quit()
 
 
+## Mede o FPS com a câmera parada olhando uma cena montada (--shot --chefe=<modo> --fps=<segundos>):
+## serve para comparar uma cena (o Zé Espora a pé fugindo) com outra (o chefão montado).
+func _medir_fps_parado(secs: float) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	var times: Array[float] = []
+	var t := 0.0
+	var last := Time.get_ticks_usec()
+	while t < secs:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		var dt := (now - last) / 1000000.0
+		last = now
+		t += dt
+		times.append(dt)
+	times.sort()
+	var total := 0.0
+	for x in times:
+		total += x
+	print("FPS-PARADO  modo=%s  quadros=%d  FPS médio=%.1f  1%% pior=%.1f  pior quadro=%.1f  GPU=%s" % [
+		str(_args.get("chefe", "")), times.size(), times.size() / total,
+		1.0 / times[int(times.size() * 0.99)], 1.0 / times[times.size() - 1], RenderingServer.get_video_adapter_name()])
+
+
 var _luz_n := 0
 var _luz_brancos := 0
 var _luz_max := 0.0
@@ -9155,6 +9178,8 @@ func _run_shot() -> void:
 					if modo == "flutuacao":
 						rf3._alvo = ch.global_position + c.rumo * 3.0
 			await get_tree().process_frame
+		if _args.has("fps"):
+			await _medir_fps_parado(float(_args["fps"]))
 	if _args.has("site"):
 		var s := sites[int(_args["site"])]
 		if _args.has("reveal"):

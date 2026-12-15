@@ -1812,7 +1812,19 @@ O sapo do Zé Espora (`Conteúdo/arte/animacoes/Chefoes/Ze Espora/`: `Ze-Espora-
   **montada** continua com o `Tropeiro` procedural em cima da mula.
 - **Armadilha do exportador**: os materiais de pele, couro, calça, camisa e chapéu usam nós procedurais (mistura +
   rampa de 2 cores) e o `.glb` saía **todo branco**. O passo 3 troca cada rampa pela cor média antes de exportar.
-- **Autoteste do chefão** (`--so=chefe`): TUDO OK (notebook). **Falta**: autoteste completo e bench na 3060, e o
-  olho do usuário (cores, escala e a corrida de costas). O modelo tem 570 `MeshInstance3D` — se pesar no celular,
-  juntar as peças por material.
+- **Peças juntas (15/12/2026)**: o modelo tinha 570 `MeshInstance3D` (uma por peça, cada uma presa a um osso). O passo 3
+  agora junta, **em memória**, as peças do mesmo osso e do mesmo material (`bpy.ops.object.join`): **570 → 63**,
+  glb de 3,7 MB, animação e cores intactas (conferido em cena isolada).
+- **`--fps=<segundos>`** (novo, junto de `--shot --chefe=<modo>`): depois de montar a cena, mede o FPS com a câmera
+  parada (`_medir_fps_parado` no `main.gd`) e imprime `FPS-PARADO modo=… FPS médio=… 1% pior=…`. Para comparar cenas:
+  `godot_console --path . -- --shot=x.png --chefe=tonto --espera=10 --fps=14` (chefão montado) contra `--chefe=vitoria`
+  (queda e fuga do Zé a pé). Use `--espera` pequeno com `vitoria` (ele vale quadros e segundos). **O guarda da 3060
+  só roda os modos fixos (autoteste e bench)**: esta medição é à mão.
+- **Custo medido (notebook, RTX 3050)**: montado 69,5 FPS contra 58,3 a pé (**−16%**) com 570 peças; com 63 peças,
+  64,1 contra 54,9 (**−14%**; o notebook oscila entre rodadas). Juntar as peças ajudou pouco: o custo não vem só da
+  contagem de peças. No PC é aceitável (a cena dura segundos). Bench da trilha na 3060: 116,7 e 115,2 FPS
+  (Etapa 30: 117,8), sem a cena do chefão.
+- **Autoteste do chefão** (`--so=chefe`): TUDO OK. **Autoteste completo na 3060 (15/12/2026): TUDO OK, 354 OK, 0 falhas**
+  (rodado antes de juntar as peças). **Falta**: o olho do usuário (a corrida de costas e a escala jogando) e a medição
+  no celular.
 
