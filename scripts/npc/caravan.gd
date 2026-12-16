@@ -132,9 +132,9 @@ func setup(w: WorldGen, p_player: Node3D, composition: Array, start_frac: float,
 			m["gap"] = 1.6
 			_add_body(t, CapsuleShape3D.new(), 0.3, 1.7)
 		else:
-			var mu := Mule.new()
-			add_child(mu)
 			var kind := "sela" if tipo == "sela_cavaleiro" else tipo
+			var mu := MulaV5.nova(kind, seed_k)
+			add_child(mu)
 			mu.build(kind, seed_k, sounds)
 			m["node"] = mu
 			m["half"] = 0.75

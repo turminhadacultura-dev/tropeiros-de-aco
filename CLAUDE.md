@@ -1989,3 +1989,41 @@ Tudo exportado por `Conteúdo/_tools/modelos/exportar_nova_pasta.py` (Blender 5.
   Só vale para o sapo tropeiro (o Capanga/Joaquim usariam o corpo do sapo). Captura: `--bicho=salteador --n=1 --gesto=aceno:1.0`.
 - **Pousos**: as geometrias `Pouso-Viamao`/`Pouso-do-Iapo` não mudaram, nada a reexportar. **Introdução às Fendas** já estava no jogo (Etapas 36/36b).
 - **Ficou de fora**: trajes dos NPCs (item adiado pelo usuário). Espelho Android não sincronizado. Número oficial/bench na 3060 pendente.
+
+## Etapa 38 (16/12/2026 — as mulas V5: madrinha em 4 pelagens e as 4 cargas)
+**Pedido do usuário**: incorporar o que ele fez de novo (mulas). Todas as mulas da tropa e a do jogador passam a ser as do Blender.
+- **9 `.glb` novos em `art/modelos/personagens/`**, feitos com o plano `mula_v5:<saida>` do `Conteúdo/_tools/modelos/exportar_nova_pasta.py`
+  (o mesmo método da `mula_v5_blindada`: esqueleto "assado", passo de 4 tempos de 1,375 s em laço; ~0,9–1,4 MB cada):
+  `mula_v5_madrinha`, `_baia`, `_castanha`, `_tordilha` (coleira e cincerro) · `mula_v5_carga_balaios|barril|bruacas|fardos` · `mula_v5_adulta` (a de sela).
+  Fontes: `Conteúdo/arte/Design/01-personagens/mula/Mulas/` (madrinhas e adulta) e `Downloads/Mula-V5-Cargueira-*.blend`.
+- **`scripts/npc/mula_v5.gd` (novo, `class_name MulaV5 extends Mule`)**: `MulaV5.nova(tipo, semente)` devolve a do Blender (ou a mula de peças, se faltar o `.glb`);
+  o modelo sai do tipo e da semente (madrinha → 1 de 4 pelagens; carga → 1 de 4 cargas; sela → adulta). `animate` mexe só na velocidade do passo; o cincerro e o casco continuam.
+  Ligado em `caravan.gd`, `montaria.gd` (a mula do jogador, semente 3303) e `espera.gd`. O `Mule` de peças ficou como reserva; o chefão segue com a `MulaZe`.
+- **Conferido** por captura (`--tropa=0 --member=1|2|3|6`, `--trail=0.3 --mula`): madrinha com cincerro, as 4 cargas e o tropeiro montado na adulta.
+  **Autoteste e bench: não rodados por esta etapa** (fica para o hook/3060).
+- **Falta o olho do usuário**: a adulta **não tem sela visível** (o tropeiro senta direto no lombo); as 4 pelagens da madrinha se distinguem pouco no jogo?
+  **`Mula-V5-Filhote`**: o export falhou (não investigado; o filhote não tem uso no jogo ainda). Ficaram de fora desta leva: Maquinista Caldeira (3 `.blend`),
+  Crânio do Corvo (símbolo do bando), trajes dos NPCs (artesão, artesã, viajante, moça) e o Corvo Vigia alterado.
+- **Correção das pernas (16/12/2026, a pedido do usuário)** — dois defeitos do exportador, os dois no `plano_mula_v5`:
+  1. **O `nla.bake` era cancelado em silêncio** (estava em modo objeto, e o bake de POSE só roda em modo de pose e só leva os ossos selecionados). O `.glb` saía **sem a animação dos ossos**:
+     as pernas ficavam paradas e só os cascos (presos aos vazios "Passo N • casco", que têm animação própria) andavam, soltos no ar. Agora o plano entra em modo de pose, seleciona todos os ossos
+     e volta ao modo objeto. Conferido no Blender (importando o `.glb`: o osso `canela` muda entre os quadros 1 e 9) e no jogo (pernas ligadas aos cascos, passo andando).
+  2. **O "Piso do estúdio" (chão de 200 m, cinza/branco) ia junto em cada `.glb`**: no jogo, aparecia como um "chão de neve" branco em volta de cada mula. O plano agora remove tudo que começa com "Piso".
+  Os 9 `.glb` das mulas V5 foram reexportados. A `mula_v5_blindada` (a do chefão) não tem armadura (peças por junta) e não foi afetada.
+  **Cuidado**: no Blender 5.3 `Action.fcurves` não existe mais (ações em camadas) e osso selecionado é `pose.bones[i].select`.
+- **Auditoria de 154 .glb (16/12/2026) — mais dois casos do mesmo defeito, corrigidos**:
+  1. `personagens/mula_v5_blindada.glb` (a do Zé Espora) saía **sem armadura**: o esqueleto estava oculto no `.blend` e o exportador não o selecionava. O `plano_mula_v5` agora faz `arm.hide_set(False)` e `arm.hide_viewport = False` antes do bake. Reexportada; as pernas andam.
+  2. `cenario/pouso_fendas.glb` traz o "Chão do pouso" (200 m, cor de areia) do estúdio e cobria o mato. Não há `.blend` de origem; o `pouso_fendas.gd` esconde essa malha ao montar. Se o modelo for reexportado, tirar o chão na origem e remover o código.
+  Os outros 150 estão limpos (`nuvem` e `chao_pinhoes` são grandes de propósito).
+
+### REGRA: checklist de TODO .glb exportado do Blender (para não repetir os defeitos acima)
+Antes de dar um modelo por entregue, **importar o `.glb` de volta no Blender** (ou olhar uma captura do Godot) e conferir:
+1. **Sem chão/cenário de estúdio**: nada chamado "Piso…", "Plane", "Chão…", câmeras, luzes ou REF_*. Procurar malha com dimensão > 40 m. O exportador remove "Piso"/"Plane"/"REF_"; nome novo de chão = acrescentar ao filtro.
+2. **Animação realmente gravada**: se o modelo tem armadura, `armature.animation_data.action` não pode ser `None` e um osso das pernas tem de mudar entre dois quadros. O `nla.bake` **falha em silêncio** (`{'CANCELLED'}`) se: não está em modo de pose, nenhum osso está selecionado (`pose.bones[i].select`), ou a armadura está oculta/inselecionável. Sempre imprimir/checar o retorno do bake.
+3. **Pernas ligadas aos cascos** em pelo menos 2 quadros (1 e 9) e em captura no jogo, de lado.
+4. Rodar o scan de todos os `.glb` (malha > 40 m, nome de piso/plane, armadura sem ação) depois de qualquer exportação em lote.
+5. Blender 5.3: `Action.fcurves` não existe mais (ações em camadas); a seleção de osso é `pose.bones[i].select`; scripts de exportação não rodam como `__file__` de outro script via `exec`.
+Ao corrigir um exportador, **reexportar todos os modelos que usam o mesmo plano**, não só o que gerou a reclamação.
+
+### REGRA (16/12/2026, pedido do usuário): autoteste e bench só à noite
+Rodar o autoteste e o bench **somente à noite, quando o usuário estiver em casa** (desktop RTX 3060). Durante o dia não pedir nem rodar; registrar "autoteste/bench pendentes para a noite". O hook `rodar-teste.ps1` dispara no fim do turno: para ele não rodar de dia, o usuário precisa ajustar o `.claude/settings.json` (o Claude não pode escrevê-lo).

@@ -32,7 +32,7 @@ func com_madrinha(on: bool = true) -> void:
 func setup(w: WorldGen, p: Player, sounds: Dictionary) -> void:
 	world = w
 	player = p
-	mule = Mule.new()
+	mule = MulaV5.nova("sela", 3303)
 	mule.name = "MulaDoJogador"
 	add_child(mule)
 	mule.build("sela", 3303, sounds)   # pelagem castanho-clara

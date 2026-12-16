@@ -41,9 +41,10 @@ func build(n_t: int, n_m: int, seed_value: int, sounds: Dictionary, fire_res: Di
 		seat.transform = Transform3D(Basis(Vector3.UP, a) * Basis(Vector3.BACK, PI * 0.5), d * 1.85 + Vector3(0, 0.17, 0))
 		add_child(seat)
 	for k in n_m:
-		var mu := Mule.new()
+		var tipo := "carga" if k % 3 != 0 else "madrinha"
+		var mu := MulaV5.nova(tipo, seed_value * 17 + k * 5)
 		add_child(mu)
-		mu.build("carga" if k % 3 != 0 else "madrinha", seed_value * 17 + k * 5, sounds)
+		mu.build(tipo, seed_value * 17 + k * 5, sounds)
 		mu.position = Vector3(4.0 + floorf(k / 2.0) * 1.4, 0, -2.0 + (k % 2) * 4.0)
 		mu.rotation.y = PI * 0.5 + _rng.randf_range(-0.3, 0.3)
 		mules.append(mu)

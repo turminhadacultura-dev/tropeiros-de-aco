@@ -165,6 +165,9 @@ func build(player: Node3D, fire_res: Dictionary, crackle: AudioStream) -> void:
 	if m == null:
 		return
 	add_child(m)
+	# O .glb traz o "Chão do pouso" (200 m x 200 m, cor de areia) do estúdio do Blender: no jogo ele cobriria o mato.
+	for chao: Node in m.find_children("Chão do pouso*", "MeshInstance3D", true, false):
+		(chao as MeshInstance3D).visible = false
 	_trocar_pessoa(m, "", "personagens/seu_bento")
 	_trocar_pessoa(m, "_001", "personagens/dona_firmina")
 	for ap: Node in m.find_children("*", "AnimationPlayer", true, false):
