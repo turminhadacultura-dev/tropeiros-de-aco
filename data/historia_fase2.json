@@ -336,7 +336,7 @@
     {
       "id": 10,
       "title": "A Toca da Máquina",
-      "narration": "A toca do Corvo é um ramal morto: um desvio de linha que acaba num para-choque, no meio da mata. Ninguém à vista, mas a caldeira está quente. Nas cinzas, alguém riscou com carvão os nomes das tocas, todos fora de ordem.",
+      "narration": "A toca do Corvo é um ramal morto: um desvio de linha que acaba num para-choque, no meio da mata. A caldeira está quente, e em cima do trilho bufa uma locomotiva blindada: o Maquinista Caldeira guarda a última toca. Para chegar à última página do Joaquim, é preciso passar por ele.",
       "challenge": {
         "title": "A Rota do Joaquim",
         "instruction": "Organize as tocas na ordem da viagem. Só quem fez o caminho inteiro sabe a sequência certa, e é ela que revela o segredo.",
@@ -354,7 +354,7 @@
           10
         ]
       },
-      "completion_text": "Na ordem certa, as páginas do diário formam o mapa da linha, de estação em estação: os desvios, as pontes, as horas dos trens. Era isso que o Corvo queria: com esse mapa, ele saberia onde parar o trem do pagamento.",
+      "completion_text": "Vencido o Maquinista Caldeira, a última página do Joaquim é sua. Juntas, as páginas do diário formam o mapa da linha, de estação em estação: os desvios, as pontes, as horas dos trens. Era isso que o Corvo queria: com esse mapa, ele saberia onde parar o trem do pagamento.",
       "reward": {
         "badge": {
           "id": "tropeiro_do_ferro",

@@ -336,7 +336,7 @@
     {
       "id": 10,
       "title": "A Última Clareira",
-      "narration": "A última clareira é a maior: o círculo de pedras no meio, a araucária mais grossa ao lado, e o muro de pedra que a cerca pela metade. O bando acendeu fogo aqui, e o Joaquim deixou o lenço rasgado amarrado no galho. Agora é preciso ordenar o caminho inteiro — só quem o percorreu sabe a sequência, e é ela que revela onde a ferradura ficou.",
+      "narration": "A última clareira é a maior: o círculo de pedras no meio, a araucária mais grossa ao lado, e o muro de pedra que a cerca pela metade. O bando acendeu fogo aqui, e o Joaquim deixou o lenço rasgado amarrado no galho. No meio da clareira, quatro pilares antigos de pedra empilhada: o Guardião do caminho acorda, e é preciso passar por ele.",
       "challenge": {
         "title": "A Rota do Peabiru",
         "instruction": "Organize as clareiras na ordem da viagem. Só quem fez o caminho inteiro sabe a sequência certa, e é ela que revela o segredo.",
@@ -354,7 +354,7 @@
           10
         ]
       },
-      "completion_text": "A sequência se fecha e o segredo sai: a ferradura não foi escondida em lugar nenhum do mato. Foi marcada na pedra de basalto do altar, e a marca ficou do lado certo do mourão. Quem passar por aqui daqui a mil anos vai saber que passou por um caminho lido.",
+      "completion_text": "O Guardião desmorona e o segredo sai: a ferradura não foi escondida em lugar nenhum do mato. Foi marcada na pedra de basalto do altar, e a marca ficou do lado certo do mourão. Quem passar por aqui daqui a mil anos vai saber que passou por um caminho lido.",
       "reward": {
         "badge": {
           "id": "sabio_do_caminho",

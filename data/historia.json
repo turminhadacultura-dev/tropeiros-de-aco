@@ -284,7 +284,7 @@
     {
       "id": 10,
       "title": "A Toca do Corvo",
-      "narration": "A toca do Corvo: a mais escondida de todas, num buraco da mata onde nem a lua entra. Ninguém à vista, mas a brasa está quente. Nas cinzas do fogo, alguém riscou com carvão os nomes das tocas, todos fora de ordem.",
+      "narration": "A toca do Corvo: a mais escondida de todas, num buraco da mata onde nem a lua entra. A brasa está quente, e quem guarda a entrada é o Zé Espora, o batedor do bando, de laço na mão e mula blindada de ferro. Para chegar à última página do Joaquim, é preciso passar por ele.",
       "challenge": {
         "title": "A Rota do Joaquim",
         "instruction": "Organize as tocas na ordem da viagem. Só quem fez o caminho inteiro sabe a sequência certa, e é ela que revela o segredo.",
@@ -302,7 +302,7 @@
           10
         ]
       },
-      "completion_text": "Na ordem certa, as páginas do diário formam o mapa do Caminho de Viamão, de pouso em pouso: as aguadas, os vaus, os atalhos e onde as tropas dormem. Era isso que o Corvo queria: com esse mapa, ele saberia onde emboscar cada tropa.",
+      "completion_text": "Vencido o Zé Espora, a última página do Joaquim é sua. Juntas, as dez páginas do diário formam o mapa do Caminho de Viamão, de pouso em pouso: as aguadas, os vaus, os atalhos e onde as tropas dormem. Era isso que o Corvo queria: com esse mapa, ele saberia onde emboscar cada tropa.",
       "reward": {
         "badge": {
           "id": "tropeiro",
