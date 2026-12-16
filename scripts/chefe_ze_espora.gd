@@ -68,9 +68,11 @@ func build(p_world: WorldGen, p_player: Player, p_dados: Dictionary, sounds: Dic
 	dados = p_dados
 	recarga = {"investida": 1.5, "laco": 3.0, "coice": 0.0}
 	_rng.seed = 4242
-	mule = Mule.new()
+	# A mula do Blender com o Zé montado (MulaZe); sem os .glb, a mula de peças (mula_blindada.glb) ou a de código.
+	mule = MulaZe.new() if MulaZe.disponivel() else Mule.new()
 	mule.name = "MulaBlindada"
 	add_child(mule)
+	mule.modelo_proprio = "personagens/mula_blindada"
 	mule.build("sela", 1871, sounds)
 	_blindar()
 	rider = Tropeiro.new()
@@ -98,7 +100,11 @@ func _blindar() -> void:
 	var ferro := Rig.mat(Color(0.42, 0.43, 0.45), 0.38)
 	var rebite := Rig.mat(Color(0.25, 0.22, 0.2), 0.5)
 	var b := mule.body
-	for s in [-1.0, 1.0]:
+	if mule is MulaZe:
+		_fitas_da_sela(b)   # a armadura já vem no modelo; só as fitas (o ponto fraco) são de código
+		return
+	var modelada := _chapas_do_modelo()
+	for s in ([] if modelada else [-1.0, 1.0]):
 		# Chapas dos lados: duas, sobrepostas como escamas.
 		for k in 2:
 			var mi := MeshInstance3D.new()
@@ -120,6 +126,9 @@ func _blindar() -> void:
 				rv.position = Vector3(s * 0.03, 0.17, -0.25 + r * 0.25)
 				mi.add_child(rv)
 	# Peitoral.
+	if modelada:
+		_fitas_da_sela(b)
+		return
 	var peito := MeshInstance3D.new()
 	var pm := BoxMesh.new()
 	pm.size = Vector3(0.66, 0.5, 0.05)
@@ -139,7 +148,42 @@ func _blindar() -> void:
 	test.position = Vector3(0, 0.2, 0.13)
 	mule.head.add_child(test)
 	_chapas.append(test)
-	# As três fitas de couro trançado que prendem a sela (cilha): vermelhas.
+	_fitas_da_sela(b)
+
+
+## As chapas de ferro do Blender (mula_blindada_chapas.glb: 6 placas com rebites, o peitoral e a
+## testeira). Cada uma vira um MeshInstance3D solto, para cair da mula como as de código.
+## Devolve false se o modelo não existe.
+func _chapas_do_modelo() -> bool:
+	if mule.modelo_proprio == "" or not Modelos.tem(mule.modelo_proprio + "_chapas"):
+		return false
+	var raiz := Modelos.criar(mule.modelo_proprio + "_chapas")
+	if raiz == null:
+		return false
+	var cabeca_no_corpo := mule.neck.transform * mule.head.transform   # a pose de descanso, ainda sem animar
+	for node: Node in raiz.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var xf := Transform3D()
+		var n: Node = mi
+		while n != null and n != raiz:
+			xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		var chapa := MeshInstance3D.new()
+		chapa.name = String(mi.name)
+		chapa.mesh = mi.mesh
+		if String(mi.name).contains("testeira"):
+			mule.head.add_child(chapa)
+			chapa.transform = cabeca_no_corpo.affine_inverse() * xf
+		else:
+			mule.body.add_child(chapa)
+			chapa.transform = xf
+		_chapas.append(chapa)
+	raiz.free()
+	return true
+
+
+## As três fitas de couro trançado que prendem a sela (cilha): vermelhas. É o ponto fraco do chefão.
+func _fitas_da_sela(b: Node3D) -> void:
 	_mat_fita = StandardMaterial3D.new()
 	_mat_fita.albedo_color = Color(0.78, 0.12, 0.08)
 	_mat_fita.roughness = 0.7
@@ -361,6 +405,9 @@ func derrotar() -> void:
 	_mat_fita.emission_energy_multiplier = 0.0
 	for f in fitas:
 		f.visible = false
+	if mule is MulaZe:
+		_derrotar_desmontando()
+		return
 	var gt := rider.global_transform
 	rider.get_parent().remove_child(rider)
 	add_child(rider)
@@ -402,6 +449,33 @@ func derrotar() -> void:
 		var t2 := create_tween()
 		t2.tween_property(c, "global_position:y", y, 0.5 + _rng.randf() * 0.3).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 		t2.parallel().tween_property(c, "rotation:x", _rng.randf_range(-1.5, 1.5), 0.5)
+
+
+## A derrota com o modelo do Blender: o Zé DESMONTA (a animação do .glb) e, quando pisa no chão,
+## o Zé a pé entra no lugar dele, olha o jogador e foge correndo de costas.
+func _derrotar_desmontando() -> void:
+	var mz := mule as MulaZe
+	var rg := rider.global_transform
+	rider.get_parent().remove_child(rider)
+	add_child(rider)
+	rider.global_transform = rg
+	var dur := mz.ze_desmontar()
+	_voz().say("Ai! A sela!", 2.5)
+	await mz.ze_no_chao
+	var chao := mz.ze_posicao()
+	chao.y = world.height_at(chao.x, chao.z) if world else chao.y
+	var gt := Transform3D(mz.global_basis, chao)
+	_ze_pe = _criar_ze_a_pe(gt)
+	mz.esconder_ze()
+	if _ze_pe != null:
+		_ze_pe.global_position = chao
+		_ze_pe.tocar("parado_olhando")
+	await get_tree().create_timer(0.8).timeout
+	estado = "vencido"
+	_fuga_t = 8.0
+	_voz().say("O Corvo vai saber disso!", 3.0)
+	if _ze_pe != null:
+		_ze_pe.tocar("correr_de_costas")
 
 
 func _entrar_aviso(a: String) -> void:

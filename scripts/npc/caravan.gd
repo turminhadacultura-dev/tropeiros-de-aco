@@ -396,6 +396,7 @@ func _social(pp: Vector3, dist_player: float, dt: float) -> void:
 			t.say(_fala(k))
 			cd = _rng.randf_range(14.0, 22.0)
 			if not _greeted:
+				t.gesto("aceno")   # o primeiro cumprimento da tropa vem com um aceno
 				_greeted = true
 				_whistle.play()
 		_talk_cd[k] = cd

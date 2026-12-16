@@ -511,6 +511,11 @@ func _vigias(dt: float, pp: Vector3) -> void:
 			if road:
 				v["cool"] = 45.0
 				t.say("Alto lá! Essa estrada é do Corvo!", 3.0)
+				# O Capanga saca o revólver e o guarda depois de um tempo.
+				t.sacar_arma()
+				get_tree().create_timer(4.5).timeout.connect(func() -> void:
+					if is_instance_valid(t):
+						t.guardar_arma())
 				assaltado.emit(int(v["site"]))
 			else:
 				t.say("Te peguei, xereta! Volta pra estrada!", 3.0)

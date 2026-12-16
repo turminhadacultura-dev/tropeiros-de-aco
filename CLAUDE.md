@@ -1897,3 +1897,95 @@ entrega). Ordem das fendas = Fases 1, 3, 5, 7 e 9; o presente **só vem depois d
   fora do quadro a 12 m. **Autoteste e bench não rodados** (o usuário mandou parar com o autoteste).
 - **Falta o olho do usuário**: o tamanho das armas na mão (a borduna e o facão ocupam bastante da tela), a
   fala de cada presente e se a madrinha deve virar uma mula em cena.
+
+## Etapa 36 (15/12/2026 — o pouso escondido da Introdução às Fendas)
+**Pedido do usuário**: a animação `Introducao-as-Fendas.blend` (12 s, 24 fps: a tropeira, o tropeiro, a mula, a barraca e a
+fogueira num pouso à noite) entra **escondida na mata, no começo da Fase 1**. Os dois NPCs vão fazer parte de algo que
+**ainda será implementado**: a introdução sobre as fendas, sempre em tom misterioso. **Por enquanto só existe a cena animada, sem fala.**
+- **`art/modelos/cenario/pouso_fendas.glb`** (novo, 4,4 MB, ~36 mil triângulos): feito do `.blend` por um script de exportação
+  (o `Downloads/Introducao-as-Fendas.blend` não foi alterado). Sem câmeras, luzes e chão; as peças foram juntadas **por junta**
+  (a animação mexe nas juntas `corpo`, `cabeca`, `braco_*`, `Dorso`, `Nuca`, `Carga`, `Cauda livre`), com cores lisas (`material_liso`
+  do `otimizar_modelos.py`) e decimadas de 133 mil para 36 mil triângulos. **Armadilha**: `export_animation_mode="SCENE"` gerou
+  ~300 animações duplicadas (uma por objeto); `"ACTIVE_ACTIONS"` gera uma só ("Animation", 12 s, 14 trilhas).
+- **`scripts/npc/pouso_fendas.gd` (novo, `class_name PousoFendas`)**: `lugar()` escolhe o ponto (40–90 m da largada ao longo da trilha,
+  20–30 m para o lado, chão plano e seco, longe das tocas, dos pousos e dos esconderijos da fenda) e abre a clareira de 6 m **antes da
+  mata nascer**; `build()` põe o modelo, toca a animação em laço, a luz da fogueira, o fogo e o crepitar.
+- **`main.gd`**: `_pouso_fendas_lugar` (decidido junto de `Fenda.lugares`, **só na Fase 1**), `_build_pouso_fendas()` (chamado no começo do
+  `_build_fenda()`), e a captura `--pouso_fendas [--dist=7 --lado=0.5]`.
+- **Conferido**: capturas `--shot=... --pouso_fendas --fase=1` (noite e fim de tarde): o pouso aparece na clareira, com os dois tropeiros,
+  a mula, a barraca e o fogo. **Não fotografei o movimento** (só o quadro inicial) e **o autoteste e o bench não foram rodados**.
+- **Falta**: a fala dos dois NPCs (a introdução misteriosa); decidir se o pouso some depois da fenda 1; trocar os `.glb` se o `.blend` mudar
+  (o script de exportação está só no rascunho desta sessão, não no repositório).
+
+### Etapa 36b (15/12/2026 — o pouso em todas as fases com fenda, com o Seu Bento e a Dona Firmina)
+**Pedido do usuário**: o pouso aparece em **todas as fases com fenda** (1, 3, 5, 7, 9) como **sinal de que há uma fenda**; os dois NPCs
+**são o Seu Bento e a Dona Firmina** e as falas dão sempre **uma pista para achar a fenda e uma pista do enigma** (que dá a recompensa).
+- **`pouso_fendas.gd`**: o pouso nasce quando `_fenda_lugares` não está vazio. As malhas do tropeiro e da tropeira do `.glb` são **trocadas em
+  tempo de execução** pelas de `personagens/seu_bento` e `personagens/dona_firmina` (as juntas da animação ficam; mesmos nomes e pivôs de peça).
+  Seu Bento = a pista de **onde** (o esconderijo que guarda a fenda, o rumo da bússola e os passos a partir do pouso, arredondados a 50);
+  Dona Firmina = a pista do **enigma** da fase. Falas em balão (`Label3D`), uma de cada vez, a menos de 7,5 m. Com a fenda resolvida, mudam de
+  fala e o Seu Bento entrega o presente (`Especial.presente_da`).
+- **`data/pouso_fendas.json` (novo)**: **RASCUNHO do Claude sem a revisão do usuário** (tom e pistas): nomes dos 15 esconderijos, falas e
+  as pistas dos 5 enigmas.
+- **Saiu o `Especial` parado ao lado da fenda** (`_build_especial`, `_especial`): o pouso o substitui. O `especial.gd` ficou só pelos dados
+  (`presente_da`) e as `curiosidades` ficaram sem uso. A pista **entrega o tipo do esconderijo certo** (é de propósito: é a pista).
+- **Conferido**: captura da Fase 3 (`--fase=3 --pouso_fendas`): Seu Bento e Dona Firmina no pouso, com o balão. **Não conferi** as Fases 5, 7 e 9
+  (o lugar pode não achar chão bom: aí o pouso simplesmente não nasce), a entrega do presente, nem rodei autoteste/bench.
+
+### Etapa 36c (15/12/2026 — os 4 pousos da Fase 1 feitos no Blender)
+**Decisões do usuário**: as casas novas entram **nos 4 pousos da Fase 1** (não uma por fase) e vale o **conjunto todo** de cada arquivo
+(casa, galpão, palanque, cerca, bandeirolas, rede, nas posições montadas no Blender). Santana do Iapó = o Pouso-do-Iapó.
+- **4 `.glb` novos em `art/modelos/cenario/`** (0,6 a 1,3 MB, feitos de `Downloads/*.blend` por script, sem mexer nos arquivos; sem o solo, a trilha, a placa, a fogueira,
+  a mula, os tropeiros e as araucárias, que o jogo já faz): `pouso_viamao` (taipa) → Ponta Grossa · `pouso_iapo` (madeira + taipa) → Santana do Iapó ·
+  `pouso_madeira` → Piraí · `pouso_mista` → Jaguariaíva. Uma malha por categoria (`casa`, `galpao`, `palanque`, `cerca`, `bandeirolas`, `rede`).
+- **`rancho.gd`**: `POUSOS_MODELADOS` (nome do pouso → modelo + onde fica a porta do [E] de dormir) e `_pouso_modelado()` (casa, galpão e palanque ganham colisão;
+  a cerca, as bandeirolas e a rede só enfeitam). A placa com o nome e a lamparina continuam do jogo. **Só na Fase 1**; sem o `.glb`, vale a montagem por código.
+- **`main.gd`**: `_build_pousos()` liga o modelo. **Conferido**: capturas `--rancho=1` (Iapó) e `--rancho=2` (Piraí) na Fase 1. **Não conferi** os outros dois pousos
+  nem a **porta de dormir** (as coordenadas da porta são estimadas pela frente da casa, **a testar**), e não rodei autoteste/bench.
+- **Não integrados**: `Pouso-Casa-de-Taipa/Madeira/Mista.blend` avulsos (as casas já vão dentro dos conjuntos) e `Pouso-Viamao.blend`.
+
+## Etapa 37 (16/12/2026 — a "Nova pasta": Equilíbrio da Bruaca, fenda, mula do Zé, trajes de inverno)
+**Pedido do usuário**: implementar o que ele pôs em `PROJETO/Nova pasta/` (20 `.blend`). Os `.glb` saem do script
+`Conteúdo/_tools/modelos/exportar_nova_pasta.py` (`blender -b <arquivo.blend> --python exportar_nova_pasta.py -- <plano>`; planos
+`equilibrio`, `fenda`, `mula_blindada`, `mula_v5`, `montaria`). Não altera os `.blend`.
+- **Equilíbrio da Bruaca** (`Equilibrio-da-Bruaca.blend`): 12 `.glb` em `art/modelos/objetos/` (`bruaca_<carga>` ×7, `bruaca_cesto_esq/dir`,
+  `bruaca_cangalha`, `bruaca_cavalete`, `bruaca_couro`). `enigma_bruaca.gd` usa o cavalete, a cangalha (gira no eixo) e os cestos do modelo
+  (cai no código antigo sem eles); as cargas repousam nas posições do Blender (`CHAO_POS`). `Modelos.criar_sem_giro` (novo): sem a meia volta do `criar`.
+- **Fenda — fogueira apagada** (`Fenda-Fogueira-Apagada.blend`): `objetos/fogueira_apagada.glb` (fogueira + moitas, pedras e capim num raio de 5 m, sem o chão
+  nem as araucárias) vira o esconderijo da Fase 1, com a fogueira virada para a trilha; `objetos/fenda_rasgo.glb` (o zigue-zague azul) troca o quadro com
+  shader (billboard em Y, abre/fecha com a `forca`, respira). **Não usei** a cena inteira (relevo, caminho, 10 araucárias, 55 mil triângulos) nem a
+  animação "Contorno azul" (a respiração é por código); a fenda continua a 1,9 m atrás do esconderijo.
+- **Mula blindada e Zé Espora montado** (**`Mula-V5-Blindada-Ze-Espora.blend`** + **`Ze-Espora-Montar-e-Desmontar.blend`**, as duas que o usuário mandou usar):
+  `personagens/mula_v5_blindada.glb` (corpo contínuo com esqueleto, passo 1,375 s; o esqueleto é "assado" no Blender porque o passo vem de vazios) e
+  `personagens/ze_montaria.glb` (esqueleto do Zé, "montar e desmontar" 5,33 s). `npc/mula_ze.gd` (`MulaZe extends Mule`) junta os dois, com a mesma cara do `Mule`;
+  o chefão usa `MulaZe` se os dois `.glb` existem. **Na derrota o Zé desmonta** (a animação do Blender) e, ao pisar no chão, o Zé a pé (Etapa 33) entra no lugar.
+  As chapas de ferro agora vêm no modelo (**não caem mais da mula**); as 3 fitas da sela continuam de código. A luta começa com o Zé já montado (`ze_montar()` existe, sem uso).
+  Sem os `.glb`, volta a `mula_blindada.glb` (peças por junta, do `Mula-Blindada-Ze-Espora.blend` simples) e depois à mula de código.
+- **Trajes de inverno** (`Traje-Capa-de-Inverno.blend`, `Traje-Poncho-de-Inverno.blend`, otimizados pelo `otimizar_modelos.py --um`): `tropeiro_capa_inverno.glb` e
+  `tropeiro_poncho_inverno.glb`. **Decisão minha, a confirmar**: nas fases com `neve` (hoje só a Fase 9) todo tropeiro comum da tropa veste um dos dois (`Tropeiro.trajes`).
+  A "Capa" parece um vestido claro com boina azul, não uma capa (o arquivo esconde 451 objetos do render): conferir com o usuário se é isso mesmo.
+- **Ficaram de fora**: `Pouso-Viamao`/`Pouso-do-Iapo` salvos de novo às 08:33 (o usuário **disse sim** para reexportar; **não fiz**, o script de exportação dos
+  pousos da Etapa 36c não está no repositório), `Introducao-as-Fendas`, os `Pouso-Casa-*`/`Pouso-Completo-*`/`Pousos-Completos-Viamao`.
+- **Conferido** por capturas (bruaca, esconderijo, fenda, mula em guarda e na vitória, tropa na Fase 9). Autoteste: ver abaixo.
+
+
+### Etapa 37b (16/12/2026 — estações, trem, relógio, pistas, saque do Capanga e gestos do sapo)
+Tudo exportado por `Conteúdo/_tools/modelos/exportar_nova_pasta.py` (Blender 5.3 sem janela:
+`blender -b <arquivo.blend> --python ../_tools/modelos/exportar_nova_pasta.py -- <plano>`; planos: `estacao_trilhos`, `estacao_pequena`,
+`estacao_grande`, `relogio`, `trem`, `pistas`, `capanga_saque`, `gesto_aceno|apontar|conversar|entregar`). Rodar `--import` depois.
+- **Estações (Fase 2)**: `rancho.gd ESTACOES_MODELADAS` (chave = nome da estação): Ponta Grossa → `estacao_grande`, Castro e Jaguariaíva →
+  `estacao_trilhos`, Piraí → `estacao_pequena`. `_estacao_modelada()` põe o modelo em z local `LINHA_Z` = −17 (o trilho do modelo a 0,41 m), com
+  colisão, porta de dormir, quadro de horários e mesa do mestre próprios de cada uma. Sem o `.glb` vale a estação de código.
+- **Trem**: 4 `.glb` (`trem_locomotiva`, `trem_tender`, `trem_vagao_passageiros`, `trem_vagao_carga`) em `locomotiva.gd`; rodas e bielas giram
+  (`_girar_rodas`). **`Ferrovia.BITOLA` 1,0 → 1,42** (a bitola do modelo): **decisão de design a confirmar com o usuário**.
+- **Relógio de bolso** (`objetos/relogio.glb`, 19,6 mil tri.): `Props.make("relogio")` o usa sozinho; a tampa animada não é usada.
+- **Pistas de Viamão** reexportadas (`ferradura`, `bilhete_faca`, `fita`, `marca_facao`).
+- **Saque do Capanga**: `corvo_capanga` agora vem do `Capanga-Saque-V2.blend` (peças diferentes das antigas) e `corvo_capanga_saque.glb` +
+  `data/saque_capanga.json` (45 quadros, 24 fps) dão o braço/cotovelo/punho/revólver. `Tropeiro.sacar_arma()/guardar_arma()/pose_do_saque()`;
+  `perigos.gd` saca ao gritar "Alto lá!" e guarda 4,5 s depois. Captura: `--fase=1 --bicho=salteador --n=1 --dist=1.9 --ang=5.0 --saque=1.9`.
+- **Gestos do sapo** (`Sapos tropeiros/Original-V6-*.blend`): `personagens/gesto_<nome>.glb` (12 peças por junta) + `data/gesto_<nome>.json`.
+  `Tropeiro.gesto("aceno"|"apontar"|"conversar"|"entregar")` esconde o corpo por código, toca uma vez e volta (`parar_gesto`, `pose_do_gesto`).
+  Ligados: tropa acena no primeiro cumprimento (`caravan.gd`), Joaquim aponta em "Por aqui" (`main.gd`). `conversar` e `entregar` ainda sem uso.
+  Só vale para o sapo tropeiro (o Capanga/Joaquim usariam o corpo do sapo). Captura: `--bicho=salteador --n=1 --gesto=aceno:1.0`.
+- **Pousos**: as geometrias `Pouso-Viamao`/`Pouso-do-Iapo` não mudaram, nada a reexportar. **Introdução às Fendas** já estava no jogo (Etapas 36/36b).
+- **Ficou de fora**: trajes dos NPCs (item adiado pelo usuário). Espelho Android não sincronizado. Número oficial/bench na 3060 pendente.

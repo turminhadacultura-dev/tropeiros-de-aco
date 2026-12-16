@@ -12,7 +12,7 @@ extends Node3D
 
 const EXT := 85.0            # trecho reto além de cada ponta da trilha
 const TUNEL := 45.0          # do fim da linha até a boca do túnel
-const BITOLA := 1.0          # bitola métrica (Companhia São Paulo–Rio Grande)
+const BITOLA := 1.42         # a bitola do trem modelado no Blender (as rodas a ±0,71 m); era 1,0 (métrica)
 const LEITO_Y := 0.12        # topo da brita acima do chão
 const DORMENTE_PASSO := 0.7
 const CHUNK := 40            # pontos da linha por pedaço de malha

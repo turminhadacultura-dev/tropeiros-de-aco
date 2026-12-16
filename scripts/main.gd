@@ -202,7 +202,8 @@ var _proximo_trem_quadro := -1
 var _fenda_lugares: Array = []
 var _esconderijos: Array[Node3D] = []
 var _fenda: Fenda
-var _especial: Especial
+## O pouso escondido do Seu Bento e da Dona Firmina (nas fases com fenda): onde fica ({} = não há).
+var _pouso_fendas_lugar: Dictionary = {}
 var _dimensao: Dimensao
 ## A fenda está mudando de estado (entrando ou saindo): durante o clarão o
 ## [E] e o Esc não podem abrir uma segunda Dimensão.
@@ -684,8 +685,25 @@ func _gerar_mundo(fase_id: int) -> bool:
 	# A arena do chefão abre a clareira na última toca: antes da mata nascer.
 	if Combate.existe(fase_id):
 		Combate.abrir_arena(world)
+	# Nas fases com neve a tropa veste os trajes de inverno (Capa e Poncho de Inverno).
+	var com_neve := bool((_fase.atual().get("clima", {}) as Dictionary).get("neve", false))
+	var trajes_da_fase: Array[String] = []
+	if com_neve:
+		trajes_da_fase.assign(["tropeiro_capa_inverno", "tropeiro_poncho_inverno"])
+	Tropeiro.trajes = trajes_da_fase
 	# Os esconderijos da fenda abrem clareirinhas: antes da mata nascer.
 	_fenda_lugares = Fenda.lugares(world, _semente, fase_id) if bool(_fase.atual().get("fenda", false)) else []
+	# O pouso escondido (nas fases com fenda): também abre clareira antes da mata.
+	_pouso_fendas_lugar = {}
+	if not _fenda_lugares.is_empty():
+		var longe: Array[Vector3] = []
+		for p0 in world.site_points:
+			longe.append(p0)
+		for p0 in world.pouso_points:
+			longe.append(p0)
+		for l0 in _fenda_lugares:
+			longe.append((l0 as Dictionary)["pos"] as Vector3)
+		_pouso_fendas_lugar = PousoFendas.lugar(world, _semente, longe)
 	await _step("Moldando o terreno...")
 	_make_materials()
 	_aplicar_vegetacao()
@@ -1567,6 +1585,7 @@ func _start_escort(at_camp: bool) -> void:
 	_save_progress()
 	_escort_said = 20.0
 	joaquim.say("Por aqui. E de olho na beira da estrada.", 3.0)
+	joaquim.gesto("apontar")
 
 
 func _update_escort(delta: float) -> void:
@@ -2281,6 +2300,11 @@ func _build_pousos() -> void:
 		var tk := world.nearest_trail_index(world.pouso_points[i])
 		var tp := world.trail[tk]
 		var trilho_y := world.height_at(tp.x, tp.z) + Ferrovia.LEITO_Y + 0.2 - world.pouso_points[i].y
+		# Os 4 pousos da Fase 1 têm o conjunto todo feito no Blender (Rancho.POUSOS_MODELADOS).
+		if _fase.id_atual == 1 and Rancho.POUSOS_MODELADOS.has(world.pouso_names[i]):
+			var pm := str((Rancho.POUSOS_MODELADOS[world.pouso_names[i]] as Dictionary)["modelo"])
+			if Modelos.tem("cenario/" + pm):
+				r.pouso_modelo = pm
 		r.build(world.pouso_names[i], 300 + i * 11, _tem_trilho(), trilho_y)
 		ranchos.append(r)
 
@@ -4425,6 +4449,7 @@ func _concluir_final_secreto() -> void:
 ## As peças dos 3 esconderijos e a fenda, no que foi sorteado. A fenda que o
 ## jogador já resolveu não volta (os esconderijos ficam: são cenário).
 func _build_fenda() -> void:
+	_build_pouso_fendas()
 	for lugar in _fenda_lugares:
 		var l := lugar as Dictionary
 		var n := Fenda.esconderijo(str(l["tipo"]))
@@ -4435,8 +4460,6 @@ func _build_fenda() -> void:
 		var rumo := l["rumo"] as Vector3
 		n.rotation.y = atan2(rumo.x, rumo.z)
 		_esconderijos.append(n)
-		if bool(l["tem_fenda"]):
-			_build_especial(pos, rumo)
 		if bool(l["tem_fenda"]) and not _fenda_resolvida(_fase.id_atual):
 			_fenda = Fenda.new()
 			_fenda.name = "Fenda"
@@ -4447,53 +4470,40 @@ func _build_fenda() -> void:
 			_fenda.global_position = atras
 
 
-## O Seu Bento ou a Dona Firmina (sorteado pela semente da fase) parado ao lado do
-## esconderijo que guarda a fenda: só conta uma curiosidade (`Especial`).
-func _build_especial(pos: Vector3, rumo: Vector3) -> void:
-	var sorteio := Especial.sortear(_semente, _fase.id_atual)
-	if sorteio.is_empty():
+## O pouso escondido na mata, perto da largada das fases com fenda: o Seu Bento e a Dona
+## Firmina dão as pistas da fenda e do enigma (sinal de que há uma fenda na fase).
+func _build_pouso_fendas() -> void:
+	if _pouso_fendas_lugar.is_empty():
 		return
-	# Longe da fenda (não colado nela): do lado do esconderijo, uns 11 m para o lado e 4 m
-	# para a trilha. Se o chão for água ou barranco, tenta mais perto (e do outro lado).
-	var lado := Vector3(-rumo.z, 0.0, rumo.x)
-	var p := pos
-	var achou := false
-	for sinal in [1.0, -1.0]:
-		for dist in [11.0, 9.0, 7.0]:
-			var q: Vector3 = pos + lado * float(sinal) * float(dist) + rumo * 4.0
-			q.y = world.height_at(q.x, q.z)
-			if q.y > world.water_level + 0.5 and absf(q.y - pos.y) < 3.0:
-				p = q
-				achou = true
-				break
-		if achou:
-			break
-	if not achou:
-		p = pos + lado * 4.0 + rumo * 2.0
-		p.y = world.height_at(p.x, p.z)
-	_especial = Especial.new()
-	_especial.name = "Especial"
-	add_child(_especial)
-	_especial.global_position = p
-	_especial.rotation.y = atan2(rumo.x, rumo.z)
-	_especial.player = player
-	_especial.build(sorteio, _semente * 3 + _fase.id_atual)
+	var pf := PousoFendas.new()
+	pf.name = "PousoFendas"
+	add_child(pf)
+	var pos := _pouso_fendas_lugar["pos"] as Vector3
+	var rumo := _pouso_fendas_lugar["rumo"] as Vector3
+	pf.global_position = pos
+	pf.rotation.y = atan2(-rumo.x, -rumo.z)   # a frente do pouso (−Z) olha para a trilha
+	pf.build(player, _fire_resources(), Ambience.make_crackle(23))
+	# A pista do Seu Bento: o esconderijo que guarda a fenda, e para onde ele fica daqui.
+	var fase_do_pouso := _fase.id_atual
+	for l in _fenda_lugares:
+		if bool((l as Dictionary)["tem_fenda"]):
+			var rp := PousoFendas.rumo_e_passos(pos, (l as Dictionary)["pos"] as Vector3)
+			pf.configurar(fase_do_pouso, str((l as Dictionary)["tipo"]), str(rp["rumo"]), int(rp["passos"]))
 	# O presente da fase: só depois de a fenda ser resolvida.
-	var fase_do_presente := _fase.id_atual
-	_especial.presente = Especial.presente_da(fase_do_presente)
-	_especial.resolvida = func() -> bool: return _fenda_resolvida(fase_do_presente)
-	_especial.ja_tem = func() -> bool:
-		return bool(_get_flag("item_" + str(_especial.presente.get("id", "")))) if _especial != null else true
-	_especial.entregou.connect(_on_especial_entregou)
+	pf.presente = Especial.presente_da(fase_do_pouso)
+	pf.resolvida = func() -> bool: return _fenda_resolvida(fase_do_pouso)
+	pf.ja_tem = func() -> bool: return bool(_get_flag("item_" + str(pf.presente.get("id", ""))))
+	pf.entregou.connect(_on_especial_entregou)
 
 
 ## O especial entregou o presente da fase: guarda no salvamento e liga o efeito.
 func _on_especial_entregou(id: String) -> void:
-	if id == "" or _especial == null:
+	if id == "":
 		return
 	_set_flag("item_" + id, true)
-	var nome := str(_especial.presente.get("nome", id))
-	var efeito := str(_especial.presente.get("efeito", ""))
+	var presente := Especial.presente_da(_fase.id_atual)
+	var nome := str(presente.get("nome", id))
+	var efeito := str(presente.get("efeito", ""))
 	ui.show_toast("Você ganhou: %s. %s" % [nome, efeito], 8.0)
 	_aplicar_itens()
 
@@ -9373,6 +9383,17 @@ func _run_shot() -> void:
 			_look_from(cp, tgt + Vector3(0, look_h, 0))
 			if kind == "vigia" or kind == "salteador" or kind == "onca":
 				perigos.set_process(false)
+			if kind == "salteador" and _args.has("saque"):
+				# --saque=<s>: o Capanga parado em tal ponto do saque (0 = mão no coldre; 1,9 = apontando).
+				for v in perigos.vigias:
+					if v.has("road") and (v["n"] as Node3D).global_position.distance_to(tgt) < 0.5:
+						(v["n"] as Tropeiro).pose_do_saque(float(_args["saque"]))
+			if kind == "salteador" and _args.has("gesto"):
+				# --gesto=<nome>:<s>: o gesto do sapo parado no segundo s (teste visual).
+				var gp := str(_args["gesto"]).split(":")
+				for v in perigos.vigias:
+					if v.has("road") and (v["n"] as Node3D).global_position.distance_to(tgt) < 0.5:
+						(v["n"] as Tropeiro).pose_do_gesto(gp[0], float(gp[1]))
 			if kind == "onca":
 				# Vira a onça para a câmera.
 				var on: Node3D = perigos.oncas[nth % perigos.oncas.size()]["n"]
@@ -9556,6 +9577,16 @@ func _run_shot() -> void:
 				player.global_position = cp
 				_look_from(cp, _fenda.global_position + Vector3(0, 1.1, 0))
 		for _i in 40:
+			await get_tree().process_frame
+	if _args.has("pouso_fendas") and not _pouso_fendas_lugar.is_empty():
+		# O pouso escondido visto de frente, de quem chega pela trilha.
+		var rumo := _pouso_fendas_lugar["rumo"] as Vector3
+		var centro := _pouso_fendas_lugar["pos"] as Vector3
+		var cp := centro + rumo * float(_args.get("dist", "7.0")) 				+ Vector3(-rumo.z, 0.0, rumo.x) * float(_args.get("lado", "0.5"))
+		cp.y = world.height_at(cp.x, cp.z)
+		player.global_position = cp
+		_look_from(cp, centro + Vector3(0, 1.0, 0))
+		for _i in 60:
 			await get_tree().process_frame
 	if _args.has("esconderijo"):
 		var k := clampi(int(_args["esconderijo"]), 0, maxi(_esconderijos.size() - 1, 0))

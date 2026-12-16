@@ -26,6 +26,8 @@ const CLAREIRA := 6.0
 static var _cache := {}
 
 var _rasgo: MeshInstance3D
+var _rasgo_modelo: Node3D   ## o rasgo feito no Blender (objetos/fenda_rasgo), se existir
+var _rasgo_mats: Array[StandardMaterial3D] = []
 var _rasgo_mat: ShaderMaterial
 var _faiscas: GPUParticles3D
 var _vagalumes: GPUParticles3D
@@ -138,6 +140,7 @@ func _ready() -> void:
 	_rasgo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rasgo.position = Vector3(0, 1.25, 0)
 	add_child(_rasgo)
+	_montar_rasgo_modelado()
 	_faiscas = _particulas(Color(0.45, 0.7, 1.0), 0.035, 14, 1.6, false)
 	_faiscas.position = Vector3(0, 1.2, 0)
 	add_child(_faiscas)
@@ -171,10 +174,50 @@ func _process(delta: float) -> void:
 
 func _aplicar(d: float) -> void:
 	_rasgo_mat.set_shader_parameter("forca", _forca)
-	_rasgo.visible = _forca > 0.01
+	_rasgo.visible = _forca > 0.01 and _rasgo_modelo == null
+	if _rasgo_modelo != null:
+		_aplicar_rasgo_modelado()
 	var perto := d < FAISCA_DE
 	_faiscas.emitting = perto
 	_vagalumes.emitting = perto
+
+
+## O rasgo do Blender (zigue-zague azul com o contorno claro) no lugar do quadro com shader.
+## Fica em pé, vira sempre para quem olha (só em Y), abre e fecha com a `forca` e respira.
+func _montar_rasgo_modelado() -> void:
+	var m := Modelos.criar_sem_giro("objetos/fenda_rasgo")
+	if m == null:
+		return
+	_rasgo_modelo = m
+	_rasgo_modelo.name = "RasgoModelo"
+	add_child(_rasgo_modelo)
+	for mi: Node in _rasgo_modelo.find_children("*", "MeshInstance3D", true, false):
+		var inst := mi as MeshInstance3D
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for k in inst.mesh.get_surface_count():
+			var base := inst.mesh.surface_get_material(k) as StandardMaterial3D
+			var mat := (base.duplicate() as StandardMaterial3D) if base != null else StandardMaterial3D.new()
+			# Brilha à noite: sem luz própria do mundo, e some devagar com a distância.
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			inst.set_surface_override_material(k, mat)
+			_rasgo_mats.append(mat)
+	_rasgo_modelo.visible = false
+
+
+func _aplicar_rasgo_modelado() -> void:
+	_rasgo_modelo.visible = _forca > 0.01
+	if not _rasgo_modelo.visible:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		var para := cam.global_position - global_position
+		_rasgo_modelo.rotation.y = atan2(para.x, para.z)
+	var respira := 1.0 + 0.035 * sin(_t * 2.4)
+	_rasgo_modelo.scale = Vector3(respira, 0.4 + 0.6 * _forca, respira)
+	for mat in _rasgo_mats:
+		mat.albedo_color.a = _forca
 
 
 ## O jogador está perto e olhando para a fenda? (o [E] atravessa)
@@ -296,9 +339,14 @@ static func som_tique_taque() -> AudioStreamWAV:
 ## art/modelos/objetos/<tipo>, ele vale; senão, a peça feita por código; e
 ## para tipos ainda sem peça (as fases que ainda vão nascer), o Props.
 static func esconderijo(tipo: String) -> Node3D:
-	var m := Modelos.criar("objetos/" + tipo)
+	# A fogueira apagada do Blender (Fenda-Fogueira-Apagada.blend) traz as moitas, as pedras e o
+	# capim em volta; fica SEM o giro, com a frente (a fogueira) virada para a trilha.
+	var m := Modelos.criar_sem_giro("objetos/" + tipo)
 	if m != null:
-		return m
+		var raiz := Node3D.new()
+		raiz.name = tipo
+		raiz.add_child(m)
+		return raiz
 	match tipo:
 		"fogueira_apagada": return _fogueira_apagada()
 		"carroca_quebrada": return _carroca_quebrada()
