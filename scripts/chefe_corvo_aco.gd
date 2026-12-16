@@ -81,6 +81,11 @@ func _build_corpo() -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = b.to_mesh(Props.vc_mat())
 	corpo.add_child(mi)
+	# O modelo do Blender (corvo_aco.glb) cobre o corpo de código; as válvulas (o ponto fraco) ficam.
+	var modelo := ChefeCorpo.novo("corvo_aco", 1.0)
+	if modelo != null:
+		ChefeCorpo.esconder_codigo(corpo, valvulas)
+		corpo.add_child(modelo)
 	_fala = Label3D.new()
 	_fala.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_fala.no_depth_test = true

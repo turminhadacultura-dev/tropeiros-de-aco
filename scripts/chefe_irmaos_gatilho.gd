@@ -8,8 +8,8 @@ const FERRO := Color(0.16, 0.18, 0.19)
 const PRETO := Color(0.07, 0.07, 0.08)
 const OURO := Color(0.78, 0.55, 0.24)
 
-var irmao_a: Tropeiro
-var irmao_b: Tropeiro
+var irmao_a: Node3D
+var irmao_b: Node3D
 var cartuchos: Array[MeshInstance3D] = []
 var cartuchos_expostos := 0
 var _mat_aviso: StandardMaterial3D
@@ -43,19 +43,33 @@ func build(p_world: WorldGen, p_player: Player, p_dados: Dictionary, _sounds: Di
 
 
 func _build_corpo() -> void:
-	irmao_a = Tropeiro.new()
-	irmao_a.name = "GatilhoA"
-	irmao_a.poncho_override = Color(0.12, 0.10, 0.09)
-	irmao_a.hat_override = PRETO
-	add_child(irmao_a)
-	irmao_a.build(1899)
-
-	irmao_b = Tropeiro.new()
-	irmao_b.name = "GatilhoB"
-	irmao_b.poncho_override = Color(0.10, 0.11, 0.12)
-	irmao_b.hat_override = PRETO
-	add_child(irmao_b)
-	irmao_b.build(1900)
+	# Os modelos do Blender (irmao_azul / irmao_vermelho .glb); sem eles, dois Tropeiros por código.
+	irmao_a = ChefeCorpo.novo("irmao_azul", 1.4)
+	irmao_b = ChefeCorpo.novo("irmao_vermelho", 1.4)
+	if irmao_a != null and irmao_b != null:
+		irmao_a.name = "GatilhoA"
+		irmao_b.name = "GatilhoB"
+		add_child(irmao_a)
+		add_child(irmao_b)
+		return
+	if irmao_a != null:
+		irmao_a.free()
+	if irmao_b != null:
+		irmao_b.free()
+	var ta := Tropeiro.new()
+	ta.name = "GatilhoA"
+	ta.poncho_override = Color(0.12, 0.10, 0.09)
+	ta.hat_override = PRETO
+	add_child(ta)
+	ta.build(1899)
+	irmao_a = ta
+	var tb := Tropeiro.new()
+	tb.name = "GatilhoB"
+	tb.poncho_override = Color(0.10, 0.11, 0.12)
+	tb.hat_override = PRETO
+	add_child(tb)
+	tb.build(1900)
+	irmao_b = tb
 
 	for k in 3:
 		var no := MeshInstance3D.new()

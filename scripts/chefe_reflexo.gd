@@ -211,6 +211,11 @@ func _build_corpo() -> void:
 		r.position = Vector3(-0.14 + k * 0.14, 0.0, -0.04)
 		peito.add_child(r)
 		rachaduras.append(r)
+	# O modelo do Blender (reflexo_aco.glb) cobre a figura de código; o peito de espelho (o ponto fraco) fica.
+	var modelo := ChefeCorpo.novo("reflexo_aco", 1.8)
+	if modelo != null:
+		ChefeCorpo.esconder_codigo(corpo, [peito])
+		corpo.add_child(modelo)
 	# O corpo que o jogador não atravessa.
 	_col = AnimatableBody3D.new()
 	_col.sync_to_physics = false

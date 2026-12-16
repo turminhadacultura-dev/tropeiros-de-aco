@@ -17,6 +17,8 @@ var cabine: Node3D
 var motorista: Tropeiro
 var valvulas: Array[MeshInstance3D] = []
 var valvulas_fechadas := 0
+## Até onde o golpe alcança uma válvula (maior com o modelo do Blender: as válvulas ficam no alto).
+var _alcance := 2.5
 var _mat_aviso: StandardMaterial3D
 var _mat_valvula: StandardMaterial3D
 var _mat_valvula_fechada: StandardMaterial3D
@@ -92,6 +94,23 @@ func _build_corpo() -> void:
 	motorista.name = "GuardaDaBalsa"
 	balsa.add_child(motorista)
 	motorista.global_position = global_position + Vector3(1.9, 1.6, 0)
+	# O modelo do Blender (balsa_ferro.glb: 7,8 m, a proa em -Z e a hélice em +Z) cobre a balsa de código;
+	# as 3 válvulas do convés dele (valvula_1..3) viram o ponto fraco. Sem o .glb, vale a balsa de antes.
+	var modelo := Modelos.criar("cenario/balsa_ferro")
+	if modelo != null:
+		modelo.scale = Vector3.ONE * 1.3
+		mi.queue_free()
+		for v in valvulas:
+			v.queue_free()
+		valvulas.clear()
+		balsa.add_child(modelo)
+		for k in range(1, 4):
+			var v := modelo.find_child("valvula_%d" % k, true, false) as MeshInstance3D
+			if v != null:
+				v.material_override = _mat_valvula
+				valvulas.append(v)
+		_alcance = 4.5
+		motorista.position = Vector3(0.0, 1.0, 3.4)
 
 	_fala = Label3D.new()
 	_fala.name = "FalaDaBalsa"
@@ -302,7 +321,7 @@ func alvo_do_golpe(p: Vector3, fwd: Vector3) -> String:
 		if v.material_override == _mat_valvula_fechada:
 			continue
 		melhor = minf(melhor, v.global_position.distance_to(p))
-	if melhor < 2.5:
+	if melhor < _alcance:
 		return "ponto_fraco"
 	return "corpo"
 

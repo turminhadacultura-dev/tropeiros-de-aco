@@ -14,12 +14,16 @@ const POSTGAME_PATH := "user://desbloqueios.cfg"
 const FENDAS_SECRETAS := [1, 3, 5, 7, 9]
 const CARTA_JOAQUIM := "Meu Chico,\n\nJá faz tempo que começamos a seguir as marcas do caminho. Vi você cruzar épocas, rios e matas sem esquecer que ninguém atravessa o mundo sozinho. A máquina sossegou, mas estrada nenhuma termina num último marco: sempre há mais uma curva, um pouso e alguém precisando de ajuda.\n\nGuarde o relógio de Jones e este diário. O caminho nunca para. E quem sabe, a qualquer momento, uma nova fase se abra no horizonte e nos chame para outra jornada.\n\nCom saudade e orgulho,\nJoaquim"
 const CENAS_FINAL_SECRETO := [
-	{"titulo": "A máquina em sintonia", "texto": "Depois da queda do Comandante Corvo e do resgate de Joaquim nos paredões do Guartelá, a máquina começa a emitir um zumbido calmo — não mais de sobrecarga, mas de sintonia. As cinco engrenagens das fendas brilham no alforje de Chico e flutuam até se encaixar no núcleo."},
-	{"titulo": "Uma fenda dourada", "texto": "Uma fenda dourada e estável se abre. Dela sai um homem alto, de sobretudo empoeirado, óculos de latão e um relógio de bolso no colete.", "fala_titulo": "Dunkfield Jones", "fala": "Impressionante... achei que ninguém jamais juntaria os cinco fragmentos do meu calibrador. Ainda mais no meio dos Campos Gerais."},
-	{"titulo": "Uma trilha antiga", "texto": "Joaquim ajeita o chapéu, com um meio sorriso.", "fala_titulo": "Joaquim", "fala": "Eu disse pro senhor, seu Jones... tropeiro velho nunca esquece uma trilha, nem quando ela rasga o tempo."},
-	{"titulo": "O segredo de Joaquim", "texto": "Chico olha de Joaquim para o desconhecido, sem entender.", "fala_titulo": "Chico Léguas", "fala": "Espera aí, Joaquim... você já conhecia esse sujeito?!"},
-	{"titulo": "A máquina caiu aqui", "texto": "Jones explica que a máquina caiu na região durante um teste de salto. Joaquim o ajudou a escondê-la para que não caísse em mãos erradas. Por isso o Bando do Corvo precisava do velho tropeiro: só ele conhecia as rotas de energia dos Campos Gerais, um ponto natural de convergência do tempo.", "fala_titulo": "Dunkfield Jones", "fala": "Foi Joaquim quem me ajudou a escondê-la. Estas terras são um ponto natural de convergência do tempo."},
-	{"titulo": "O relógio dos Tropeiros", "texto": "Jones estende um pequeno relógio de aço gravado com o símbolo dos Tropeiros. O tique-taque segue firme, sem pressa.", "fala_titulo": "Dunkfield Jones", "fala": "Você provou que sabe andar entre eras sem perder o rumo, Chico. Guarde isso. Se o tempo voltar a sair dos trilhos... os Campos Gerais vão precisar de um Tropeiro de Aço."},
+	{"titulo": "A máquina em sintonia", "texto": "Depois da queda do Comandante Corvo e do resgate de Joaquim nos paredões do Guartelá, o zumbido da máquina baixa até virar um tique-taque calmo. As cinco engrenagens das fendas flutuam do alforje de Chico, giram uma vez no ar e se encaixam no núcleo."},
+	{"titulo": "Uma fenda dourada", "texto": "Uma fenda dourada, firme como porta de casa, se abre. Dela sai um homem alto, de sobretudo empoeirado, óculos de latão e um relógio de bolso no colete.", "fala_titulo": "Dunkfield Jones", "fala": "Cinco fragmentos. Achei que a trilha ia engolir todos."},
+	{"titulo": "Uma trilha antiga", "texto": "Joaquim ajeita o chapéu, com um meio sorriso.", "fala_titulo": "Joaquim", "fala": "Eu avisei o senhor, seu Jones. Tropeiro velho não esquece caminho, nem quando ele rasga o tempo."},
+	{"titulo": "O segredo de Joaquim", "texto": "Chico olha de Joaquim para o desconhecido, sem entender.", "fala_titulo": "Chico Léguas", "fala": "Joaquim... o senhor conhecia esse homem esse tempo todo?"},
+	{"titulo": "A máquina caiu aqui", "texto": "Jones olha em volta, para a mata, as coxilhas e o cânion.", "fala_titulo": "Dunkfield Jones", "fala": "Minha máquina caiu aqui num teste de salto, muito antes de você nascer. Seu amigo me ajudou a escondê-la. Esta terra dobra o tempo: os caminhos das tropas se cruzam aqui desde antes de haver estrada."},
+	{"titulo": "O plano do Corvo", "texto": "Jones olha o Comandante caído, ainda de poncho preto.", "fala_titulo": "Dunkfield Jones", "fala": "O Comandante não queria roubar nada. Queria desfazer. Sem tropa e sem feira, a ferrovia nunca teria o dinheiro para chegar. Sem ferrovia, o mundo dele não acabaria."},
+	{"titulo": "A mentira de Jaguariaíva", "texto": "Joaquim balança a cabeça devagar.", "fala_titulo": "Joaquim", "fala": "Por isso eu menti pra ele sobre Jaguariaíva, menino. Um tropeiro que engana o ladrão salva mais gente que um que luta com ele."},
+	{"titulo": "Por que eu?", "texto": "Chico leva a mão à ferradura marcada a ferro no peito.", "fala_titulo": "Chico Léguas", "fala": "Então a máquina me chamou por causa disso?"},
+	{"titulo": "O fio de aço", "texto": "Jones aponta a ferradura de Chico. Ela brilha fraco, no mesmo compasso do tique-taque.", "fala_titulo": "Dunkfield Jones", "fala": "Chamou, por causa disto. A máquina reconhece a trilha de quem a carrega. Não fui eu quem escolheu você, rapaz. Ela escolheu."},
+	{"titulo": "O relógio dos Tropeiros", "texto": "Jones estende um pequeno relógio de aço gravado com o símbolo dos Tropeiros. O tique-taque segue firme, sem pressa.", "fala_titulo": "Dunkfield Jones", "fala": "Ela costuma chamar uma vez por geração. Se o tempo sair dos trilhos de novo, o relógio vai bater diferente. Aí você saberá que chegou a hora."},
 	{"titulo": "Uma carta de Joaquim", "texto": CARTA_JOAQUIM}
 ]
 var save_path := SAVE_PATH
@@ -2112,6 +2116,7 @@ func _build_paisagem() -> void:
 	_gruta_no_barranco()
 	_placa_de_setas()
 	_build_ruinas()
+	_build_enfeites_das_tocas()
 	_build_cristais()
 
 
@@ -2183,6 +2188,44 @@ func _build_ruinas() -> void:
 		im.name = "Imbuia"
 		add_child(im)
 		im.global_position = _lugar_plano(sites[3].global_position, 9.0)
+
+
+## Enfeites feitos no Blender perto das tocas, só para dar vida ao lugar (sem regra de jogo):
+## cada linha é [toca (1 a 10), modelo, raio a partir da toca, escala, ladrilho para o lado].
+const ENFEITES_DAS_TOCAS := {
+	2: [
+		[2, "objetos/botas_morro", 6.0, 1.6, 0.3],
+		[8, "cenario/lajes_peabiru", 5.0, 1.0, 1.1],
+		[8, "cenario/ruina_arco", 11.0, 1.3, 2.0],
+		[5, "objetos/runa_pedra", 5.0, 1.8, 0.7],
+		[7, "cenario/cortina_cipos", 7.0, 1.5, 1.7],
+	],
+	1: [
+		[5, "objetos/relogio_bolso_quebrado", 4.5, 2.2, 0.5],
+	],
+}
+
+
+func _build_enfeites_das_tocas() -> void:
+	if not _fase_carregada():
+		return
+	# As chaves são a fase (1 = Fase 2, 2 = Fase 3, contando do 0) para não colidir com outras.
+	var lista: Array = ENFEITES_DAS_TOCAS.get(_fase.id_atual - 1, [])
+	for e in lista:
+		var idx := int(e[0]) - 1
+		if idx >= sites.size():
+			continue
+		var m := Modelos.criar(str(e[1]))
+		if m == null:
+			continue
+		var p := _lugar_plano(sites[idx].global_position, float(e[2]))
+		if _na_arena(p, 2.0):
+			continue
+		m.name = "Enfeite_%s" % str(e[1]).get_file()
+		add_child(m)
+		m.global_position = p
+		m.rotation.y = float(e[4]) * TAU / 2.0 + float(idx)
+		m.scale = Vector3.ONE * float(e[3])
 
 
 ## O ponto cai na arena do chefão desta fase (com `folga` metros a mais)?
@@ -2305,6 +2348,21 @@ func _build_pousos() -> void:
 			var pm := str((Rancho.POUSOS_MODELADOS[world.pouso_names[i]] as Dictionary)["modelo"])
 			if Modelos.tem("cenario/" + pm):
 				r.pouso_modelo = pm
+		# Fases 3 a 10: o pouso do GPT. 3 variantes por fase, sorteadas (sempre do mesmo jeito na fase) entre as paradas.
+		elif Rancho.POUSOS_FASES.has(_fase.id_atual) and not _tem_trilho():
+			var vs := Rancho.POUSOS_FASES[_fase.id_atual] as Array
+			var ordem := range(vs.size())
+			var sorteio := RandomNumberGenerator.new()
+			sorteio.seed = 7919 * _fase.id_atual
+			for k in range(ordem.size() - 1, 0, -1):
+				var j := sorteio.randi_range(0, k)
+				var tmp: Variant = ordem[k]
+				ordem[k] = ordem[j]
+				ordem[j] = tmp
+			var v := vs[ordem[i % ordem.size()]] as Dictionary
+			if Modelos.tem("cenario/" + str(v["modelo"])):
+				r.pouso_modelo = str(v["modelo"])
+				r.pouso_porta = v["porta"]
 		r.build(world.pouso_names[i], 300 + i * 11, _tem_trilho(), trilho_y)
 		ranchos.append(r)
 
@@ -9108,6 +9166,15 @@ func _run_shot() -> void:
 		cp.y = world.height_at(cp.x, cp.z)
 		player.global_position = cp
 		_look_from(cp, xf * Vector3(-0.6, 0.6, 1.4))
+	if _args.has("enfeite"):
+		# De perto de um enfeite das tocas (--enfeite=botas_morro, --dist= afasta).
+		var en := get_node_or_null("Enfeite_" + str(_args["enfeite"]))
+		if en != null:
+			var alvo := (en as Node3D).global_position + Vector3(0, 0.5 * float((en as Node3D).scale.y) + 0.3, 0)
+			var cp2 := alvo + Vector3(0.0, 0.0, -float(_args.get("dist", "2.5")))
+			cp2.y = maxf(world.height_at(cp2.x, cp2.z), alvo.y - 0.5)
+			player.global_position = cp2
+			_look_from(cp2, alvo)
 	if _args.has("chefe") and _combate != null:
 		# --chefe=guarda|luta|arena|vitoria e os ataques do chefe da fase:
 		# Zé Espora (Fase 1): investida|laco|coice|tonto

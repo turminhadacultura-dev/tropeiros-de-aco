@@ -2027,3 +2027,70 @@ Ao corrigir um exportador, **reexportar todos os modelos que usam o mesmo plano*
 
 ### REGRA (16/12/2026, pedido do usuário): autoteste e bench só à noite
 Rodar o autoteste e o bench **somente à noite, quando o usuário estiver em casa** (desktop RTX 3060). Durante o dia não pedir nem rodar; registrar "autoteste/bench pendentes para a noite". O hook `rodar-teste.ps1` dispara no fim do turno: para ele não rodar de dia, o usuário precisa ajustar o `.claude/settings.json` (o Claude não pode escrevê-lo).
+
+### Etapa 39 (16/12/2026 — modelos GPT das Fases 2 e 3, exportados; os de objeto já entram sozinhos)
+Vieram do GPT 2 zips de scripts `bpy` (prompts em `Conteúdo/documentos/PROMPTS-GPT-FASE-*.md`): 15 itens da Fase 2 e 18 da Fase 3. Os `.blend` e `.py` estão em
+`Conteúdo/arte/Design/08-cenarios-das-fases/fase02_caminho_trilhos/` e `fase03_peabiru/`. Auditoria no Blender: todos sem câmera/luz/chão, base em z=0, medidas e triângulos dentro da ficha
+(só o `guardiao_pedra` tem ação; o `mestre_estacao` tem armadura **sem ação** — sem animação de espera ainda). Exportados com `Conteúdo/_tools/modelos/exportar_gpt.py`
+(`blender -b x.blend --python exportar_gpt.py -- <grupo/nome>`; remove câmera/luz/REF_/piso e confere a ação).
+- **Entram sozinhos** (o `Props.make(id)` procura `objetos/<id>`): `cabaca`, `pedra_de_figura`, `fibra_trancada`, `tijolo_bolado`, `ceramica_fragmento`, `pedra_de_lava`, `raiz`, `ruina_muro`, `ruina_circulo`,
+  `ruina_altar`, `imbuia`, `chave_torta` (serve também à Fase 4), `lenha_fazenda` (feixe de toras; serve à Fase 6). Conferido em captura (`--fase=3 --peabiru=ruina|imbuia|entrada`).
+- **Ligado à mão**: `Props.marca_mao()` usa `cenario/pedra_mao` (a entrada da Fase 3), com a peça por código como reserva.
+- **Exportados mas ainda NÃO ligados** (próxima etapa): `objetos/` `runa_pedra`, `botas_morro`, `engrenagem_latao`, `relogio_bolso_quebrado`; `cenario/` `lajes_peabiru`, `ruina_arco`, `cortina_cipos`, `cancela_cruzamento`, `ponte_ferro`,
+  `quadro_horarios`, `relogio_estacao`, `sinal_ferroviario`, `sucata_vapor`, `torre_agua`, `trilho_reto`, `trilho_desvio`, `tunel_boca`; `personagens/` `guardiao_pedra` (o chefão ainda é por código), `mestre_estacao`.
+  A ferrovia (`ferrovia.gd`: trilho, ponte e túnel) é gerada ao longo do terreno, então trocar por modelo exige decidir como repetir/encaixar.
+- Autoteste e bench: **pendentes para a noite** (regra do usuário).
+- **Ferrovia ligada (16/12/2026)** — `scripts/ferrovia.gd` agora usa os modelos do GPT, com a peça por código como reserva se o `.glb` sumir:
+  - **Túnel**: a fachada de pedra vem de `cenario/tunel_boca` (escala 1,35: vão de 4,1 x 5,6 m; a frente olha para fora do túnel). O vão escuro e o morro continuam por código.
+  - **Ponte**: módulos de treliça de `cenario/ponte_ferro` (11,86 m cada, escala 1,35 em X e 1,7 em Y, esticados no comprimento para fechar o vão), com os dormentes e trilhos do próprio modelo
+    (o trilho/dormente por código pula o trecho da ponte). A colisão do tabuleiro e os pilares de pedra até o chão seguem por código. Conferido com o trem passando por dentro da treliça.
+  - **Sucata**: os tipos `caldeira` e `engrenagem` usam `cenario/sucata_vapor` (x1,4) e `objetos/engrenagem_latao` (x3); `rodas`, `trilhos` e `vagao` seguem por código. **Não conferi em captura** (não há opção de câmera para a sucata).
+  - Trilho reto e desvio **não** foram usados: a linha curva com o terreno e a malha por código acompanha melhor. Ficam exportados (`cenario/trilho_reto`, `trilho_desvio`) para uma estação/pátio.
+  - Capturas: `--fase=2 --tunel=0|1`, `--fase=2 --ponte`, `--fase=2 --ponte --trem --longe=14 --lado=18 --partida=2`. Autoteste e bench: pendentes para a noite.
+- **Estações enfeitadas (16/12/2026)** — `rancho.gd::_enfeites_da_estacao()`: a `torre_agua` do Blender ao lado da linha (só nas estações de prédio modelado, que não trazem caixa d'água; com colisão), o `sinal_ferroviario` perto da linha e o `relogio_estacao` na parede da frente. A torre foi conferida em captura (`--fase=2 --rancho=1 --dist=26 --side=-12`); **sinal e relógio não apareceram nessa captura** — conferir de perto (posição do sinal `(12, dy, LINHA_Z-2.6)`, relógio `(0, 2.75+dy, -10.95)` virado a PI). Cancela/quadro_horarios não ligados (o cruzamento e o quadro já têm versão por código). Autoteste/bench: pendentes para a noite.
+  - **Conferido de perto (16/12/2026):** o sinal ferroviário aparece ao lado da linha (poste fino com lanterna vermelha/laranja); o relógio da estação foi movido para `(-1.5, 2.3+dy, -11.22)`, **sem rotação** (com `rotation.y = PI` ficava de costas, um disco preto) e agora mostra o mostrador romano, à direita da porta.
+- **Enfeites das tocas (16/12/2026)** — `main.gd::_build_enfeites_das_tocas()` + `ENFEITES_DAS_TOCAS` (chave = índice da fase, 0 = Fase 1): `[toca, modelo, raio, escala, giro]`, posto por `_lugar_plano` perto da toca (fora da arena do chefão). **Fase 3:** `botas_morro` (toca 2), `runa_pedra` (toca 5), `cortina_cipos` (toca 7), `lajes_peabiru` e `ruina_arco` (toca 8). **Fase 2:** `relogio_bolso_quebrado` (toca 5). Sem regra de jogo: só cenário.
+  Conferido em captura (`--fase=3 --toca=6 --dist=13 --lado=0`): a **cortina de cipós** aparece. **Não conferidos de perto:** botas, runa, lajes, arco e o relógio quebrado (peças pequenas: botas 0,3 m e relógio 0,2 m ganharam escala 1,6x e 2,2x). Autoteste/bench: noite.
+  - **Conferido de perto (16/12/2026)** com a nova opção `--enfeite=<nome do modelo> [--dist=]` (câmera junto do `Enfeite_<nome>`; ex.: `--fase=3 --enfeite=runa_pedra --dist=2.2`, `--fase=2 --enfeite=relogio_bolso_quebrado --dist=1.5`): **botas, runa (glifos azul-turquesa), arco de ruína e relógio quebrado (com a corrente) aparecem e estão bem**. As **lajes** só aparecem como lajotas chatas ao fundo (não deu para isolar). Botas e relógio são pequenos mesmo com a escala.
+
+### Etapa 40 (16/12/2026 — os modelos do GPT das Fases 4 a 10, os pousos das Fases 3 a 10 e os chefões)
+Vieram do GPT mais 7 zips (Fases 4 a 10) e o `Pousos-Fases-03-a-10.zip` (em `Conteúdo/GPT/`). `.blend`/`.py` extraídos em `Conteúdo/arte/Design/08-cenarios-das-fases/faseNN_*/`
+(com os "Extras": artes e vídeos de referência) e `Conteúdo/arte/Design/09-pousos-das-fases/`.
+- **89 `.glb` exportados** (`Conteúdo/_tools/modelos/exportar_gpt.py`, em lote): `personagens/` (capataz_sombra, corvo_aco, irmao_azul, irmao_vermelho, lobo_ceracao, reflexo_aco,
+  comandante_corvo, dunkfield_jones, sombra_exercito, corrente_joaquim), `cenario/` (construções e peças grandes) e `objetos/` (o resto). Os de `objetos/` cujo nome já é um id do código
+  (ampulheta, bussola_cravada, cristal_azul, espelho_quebrado, moldura_ouro, marco_iapo, pedra_correnteza, chave_portao, fecho_tropa, espelho_pedra, pena_metal, jornal_circulado, lacre_preto,
+  marca_telha, cartucho_gatilho, pintura_rupestre, refletor_dourado) **entram sozinhos** pelo `Props.make`. **Os demais (casarões, muro, portão, curral, Vila Nova, balsa, ponte suspensa...) estão exportados e ainda não ligados.**
+- **Pousos (24 `.glb`)**: `Conteúdo/_tools/modelos/exportar_pouso.py` (não apaga `piso*`, tira o `PORTA_DORMIR` e imprime a porta) → `cenario/pouso_<nome>.glb`. `Rancho.POUSOS_FASES` (fase → 3 variantes com a porta
+  de dormir, que no jogo é `(-x, z, y)` do Blender porque o `Modelos.criar` gira o modelo meia volta). O `main._build_pousos` **sorteia** as 3 variantes entre as 4 paradas (semente fixa por fase: `7919 × id`;
+  a 4ª parada repete a 1ª do sorteio). Colisão: tudo é sólido, menos `apoio*`, `vidro`, `janela`, `moldura`, `fecho`, `porta`, `tabuas`, `batente`, `sacada` (`Rancho.SEM_COLISAO`). Conferido em captura nas Fases 3 e 8
+  (`--fase=N --rancho=i --dist=16`): porta virada para o terreiro. **Não conferidas** as outras fases/variantes, nem o `[E]` de dormir. Os modelos são "low-poly iniciais" (o `LEIA-ME` do GPT).
+- **Chefões** (`scripts/chefe_corpo.gd`, `class_name ChefeCorpo`): carrega `personagens/<nome>.glb` com a animação "Animation" em laço. Onde o corpo era um `Tropeiro` por código, o modelo entra no lugar
+  (`capataz` ×1,4, `irmao_azul`/`irmao_vermelho` ×1,4, `comandante_corvo` ×1,25); onde havia peças de jogo, `ChefeCorpo.esconder_codigo()` esconde só o visual de código (`layers = 0`) e deixa o ponto fraco:
+  Corvo-de-Aço (válvulas), Lobo da Cerração (cristais), Reflexo de Aço ×1,8 (peito com as rachaduras), Guardião de Pedra (runas). **Sem o `.glb` vale o corpo de antes.**
+  Conferidos em captura: Capataz, Irmãos, Corvo, Lobo, Reflexo, Guardião. **O Comandante não apareceu na captura** (atrás da máquina de tempo). As escalas são palpites: os modelos vêm do tamanho "sapo" (1 a 1,4 m).
+- **Balsa de Ferro e Máquina de Tempo (depois)**: `chefe_balsa.gd` usa `cenario/balsa_ferro` ×1,3 (proa em -Z, virada para o jogador; a balsa de código era de lado); as 3 `valvula_N` do convés do modelo viram o ponto fraco
+  (`material_override` como antes) e o alcance do golpe subiu de 2,5 para 4,5 m (`_alcance`) porque elas ficam a ~3,7 m de altura; o guarda fica no convés (0, 1, 3,4). `chefe_comandante_corvo.gd` usa `cenario/maquina_tempo` ×0,8
+  (plataforma de 6,4 m); os 4 núcleos de código ficam acesos em pé sobre os 4 encaixes (`nucleo_slot_N`) e o Joaquim passou de z=1,5 para z=5 (`_joaquim_z`) para não ficar dentro da plataforma. Conferidos em captura
+  (`--fase=5 --chefe=luta|travado`, `--fase=10 --chefe=luta --dist=11 --alto=3.5`); a balsa **não foi testada em jogo** (acertar a válvula pela altura nova). Ficam de fora só Dunkfield, sombra_exercito e corrente_joaquim (Fase 10).
+  Autoteste e bench: **pendentes para a noite**.
+
+## Etapa 39 (16/12/2026 — o final secreto: o plano do Corvo, o Jones e as pistas nas Cartas)
+**Pedido do usuário**: "vamos pensar no final escondido, em que aparece o Dunkfield e conta sobre a máquina do tempo".
+Decidido com o usuário (opção **C**, "o aviso e o gancho"): o Jones explica pouco e revela uma consequência.
+- **O plano do Corvo**: impedir que a ferrovia chegue aos Campos Gerais (o Bando só vive com tropas e estradas de
+  mula); o dinheiro das tropas da feira paga o ferro dos trilhos, e a mentira do Joaquim sobre Jaguariaíva as salvou.
+  **A ferradura** ("o fio de aço") é o que a máquina reconhece: por isso ela chamou o Chico. O relógio de aço
+  "bate diferente" se o tempo sair dos trilhos de novo (gancho de continuação).
+- **`scripts/main.gd`**: `CENAS_FINAL_SECRETO` reescrita (de 7 para **11 cenas**, a última continua a carta do
+  Joaquim). Só dados da lista: nenhuma função mudou; `_test_final_secreto` conta pelo `size()`.
+- **`data/historia.json` e `historia_fase2` a `fase10.json`**: cada `carta.texto` ganhou **um parágrafo de pista**
+  (o plano e o tique-taque do Jones) antes do trecho do caminho. Uma linha de diff por arquivo.
+  A tabela das 10 pistas está no roteiro, §10.2.1.
+- **Texto-fonte**: `..\Conteúdo\documentos\roteiro_tropeiros_de_aço.md` §10.2 e §10.2.1.
+- Textos são **rascunho do Claude**: o usuário precisa ler e aprovar (sobretudo as falas do Jones e as pistas
+  das Fases 3 e 9, que foram reescritas).
+- **Validação feita**: JSON válido nos 10 arquivos; `main.gd` compila (`--check-only`).
+  **Autoteste e bench: pendentes para a noite** (`--so=final_secreto` e o completo na 3060). O espelho Android
+  não foi sincronizado.
+- **Fora desta etapa**: o `main.gd` tem outras mudanças sem commit de antes (`_build_paisagem`, `_build_ruinas`,
+  `_build_pousos`, `_run_shot`); conferir com `git diff` antes de commitar.

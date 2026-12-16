@@ -22,6 +22,51 @@ const POUSOS_MODELADOS := {
 	"Pouso de Jaguariaíva": {"modelo": "pouso_mista", "porta": Vector3(0.1, 1.2, 4.3)},          # casa mista
 }
 
+## Pousos das Fases 3 a 10 (modelos do GPT, `cenario/pouso_<nome>.glb`): 3 variantes por fase, sorteadas entre as 4 paradas.
+## Porta de dormir no sistema local do jogo (o `Modelos.criar` gira o modelo meia volta: (-x, z, y) do Blender).
+const POUSOS_FASES := {
+	3: [
+		{"modelo": "pouso_peabiru_abrigo_laje", "porta": Vector3(0, 1.2, 3.4)},
+		{"modelo": "pouso_peabiru_casa_subterranea", "porta": Vector3(0, 1.2, 3.925)},
+		{"modelo": "pouso_peabiru_oca_comprida", "porta": Vector3(0, 1.2, 3.4)},
+	],
+	4: [
+		{"modelo": "pouso_furnas_boca_furna", "porta": Vector3(0, 1.2, 4.18)},
+		{"modelo": "pouso_furnas_cabana_reflexo", "porta": Vector3(0, 1.2, 3.28)},
+		{"modelo": "pouso_furnas_cupula_cristal", "porta": Vector3(0, 1.2, 3.825)},
+	],
+	5: [
+		{"modelo": "pouso_iapo_casa_barqueiro", "porta": Vector3(0, 1.2, 3.18)},
+		{"modelo": "pouso_iapo_galpao_balsa", "porta": Vector3(-2, 1.2, 3.98)},
+		{"modelo": "pouso_iapo_trapiche_palafita", "porta": Vector3(0, 2.9, 3.559)},
+	],
+	6: [
+		{"modelo": "pouso_capao_capela_taipa", "porta": Vector3(0, 1.2, 3.18)},
+		{"modelo": "pouso_capao_casa_agregado", "porta": Vector3(0, 1.2, 3.18)},
+		{"modelo": "pouso_capao_paiol", "porta": Vector3(0, 1.9, 3.444)},
+	],
+	7: [
+		{"modelo": "pouso_arenito_abrigo_torre", "porta": Vector3(0, 1.2, 3.625)},
+		{"modelo": "pouso_arenito_lapa_acampamento", "porta": Vector3(0, 1.2, 3.4)},
+		{"modelo": "pouso_arenito_rancho_encostado", "porta": Vector3(0, 1.2, 3.18)},
+	],
+	8: [
+		{"modelo": "pouso_vila_casa_pasto", "porta": Vector3(0, 1.2, 3.18)},
+		{"modelo": "pouso_vila_estalagem_patio", "porta": Vector3(2, 1.2, 3.88)},
+		{"modelo": "pouso_vila_sobrado_sacada", "porta": Vector3(0, 1.2, 3.505)},
+	],
+	9: [
+		{"modelo": "pouso_geada_abrigo_serraria", "porta": Vector3(-3, 1.2, 3.98)},
+		{"modelo": "pouso_geada_cabana_toras", "porta": Vector3(0, 1.2, 3.18)},
+		{"modelo": "pouso_geada_rancho_pinhao", "porta": Vector3(0, 1.2, 3.18)},
+	],
+	10: [
+		{"modelo": "pouso_guartela_abrigo_quatro_eras", "porta": Vector3(0, 1.2, 3.18)},
+		{"modelo": "pouso_guartela_gruta_fachada", "porta": Vector3(0, 1.2, 3.93)},
+		{"modelo": "pouso_guartela_plataforma_cornija", "porta": Vector3(0, 3.2, 4)},
+	],
+}
+
 ## As estações da Fase 2 que têm o prédio feito no Blender (casa, plataforma, rampas e o que mais houver):
 ## nome da estação -> modelo, altura do piso da plataforma no modelo, onde fica a porta de dormir (os
 ## fundos) e, se o modelo traz o quadro de horários e a mesa do mestre, onde ficam (sistema local).
@@ -35,12 +80,16 @@ const ESTACOES_MODELADAS := {
 	"Estação de Jaguariaíva": {"modelo": "estacao_trilhos", "plataforma": 0.78, "porta": Vector3(0, 1.2, -5.4),
 		"quadro": Vector3(1.66, 2.31, -11.14), "quadro_largura": 0.88, "mesa": Vector3(-3.58, 1.41, -12.96)},
 }
+## Peças dos pousos do GPT que não ganham colisão (começam com um destes nomes).
+const SEM_COLISAO := ["apoio", "vidro", "janela", "moldura", "fecho", "porta", "tabuas", "batente", "sacada"]
 const LINHA_Z := -17.0
 const TRILHO_MODELO := 0.41
 
 var nome := ""
 ## O modelo do conjunto do pouso (de `POUSOS_MODELADOS`), ou "" para montar por código.
 var pouso_modelo := ""
+## Porta de dormir do `pouso_modelo` quando ele vem de `POUSOS_FASES` (senão vale `POUSOS_MODELADOS`).
+var pouso_porta := Vector3.INF
 ## Na Fase 2 (Caminho dos Trilhos, 1901) o pouso é uma estação de trem.
 var estacao := false
 var _body: StaticBody3D
@@ -71,6 +120,7 @@ func build(p_nome: String, seed_value: int, p_estacao: bool = false, trilho_y: f
 		add_child(me)
 		_placa(Vector3(7.5, 0, -4.0))
 		_cerca(Vector3(-8.0, 0, 11.0), 0.35)
+		_enfeites_da_estacao(trilho_y)
 		_lamparina()
 		return
 	if pouso_modelo != "" and _pouso_modelado():
@@ -99,9 +149,13 @@ func _pouso_modelado() -> bool:
 	add_child(m)
 	for mi: Node in m.find_children("*", "MeshInstance3D", true, false):
 		var n := str(mi.name)
-		if n.begins_with("casa") or n.begins_with("galpao") or n.begins_with("palanque"):
+		if pouso_porta != Vector3.INF:
+			# Pouso do GPT: tudo é sólido, menos os apoios e os detalhes finos (janela, porta, moldura...).
+			if not SEM_COLISAO.any(func(s: String) -> bool: return n.begins_with(s)):
+				(mi as MeshInstance3D).create_trimesh_collision()
+		elif n.begins_with("casa") or n.begins_with("galpao") or n.begins_with("palanque"):
 			(mi as MeshInstance3D).create_trimesh_collision()
-	var porta: Vector3 = (POUSOS_MODELADOS.get(nome, {}) as Dictionary).get("porta", porta_local)
+	var porta: Vector3 = pouso_porta if pouso_porta != Vector3.INF else (POUSOS_MODELADOS.get(nome, {}) as Dictionary).get("porta", porta_local)
 	porta_local = porta
 	return true
 
@@ -375,6 +429,29 @@ func _estacao(b: MeshBuf, trilho_y: float) -> void:
 	# O quadro de horários na parede da frente, ao lado da porta, e a mesa do relógio de bolso.
 	_quadro_da_estacao(b, c + Vector3(-1.75, 1.75, -d - 0.16), 1.24)
 	_mesa_do_mestre(b, topo)
+
+
+## Os enfeites da estação feitos no Blender: a torre d'água da locomotiva (só quando o prédio é
+## modelado, que não a traz), o sinal ferroviário ao lado da linha e o relógio na parede da frente.
+func _enfeites_da_estacao(trilho_y: float) -> void:
+	var em := ESTACOES_MODELADAS.get(nome, {}) as Dictionary
+	var dy := trilho_y - TRILHO_MODELO
+	if not em.is_empty():
+		var torre := Modelos.criar("cenario/torre_agua")
+		if torre != null:
+			torre.position = Vector3(-16.5, 0.0, -12.0)
+			add_child(torre)
+			for mi: Node in torre.find_children("*", "MeshInstance3D", true, false):
+				(mi as MeshInstance3D).create_trimesh_collision()
+	var sinal := Modelos.criar("cenario/sinal_ferroviario")
+	if sinal != null:
+		sinal.position = Vector3(12.0, maxf(dy, 0.0), LINHA_Z - 2.6)
+		add_child(sinal)
+	if not em.is_empty():
+		var rel := Modelos.criar("cenario/relogio_estacao")
+		if rel != null:
+			rel.position = Vector3(-1.5, 2.3 + dy, -11.22)
+			add_child(rel)
 
 
 ## A estação feita no Blender no lugar da de código: o prédio e a plataforma são sólidos. Devolve

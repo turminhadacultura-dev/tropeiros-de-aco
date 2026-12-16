@@ -244,6 +244,11 @@ func _build_corpo() -> void:
 		Props.box(bp, Vector3(0, -1.15, -0.1), Vector3(0.32, 0.12, 0.42), PEDRA_ESCURA)
 		var perna := _peca(corpo, bp, Vector3(0.42 * sd, 1.25, 0))
 		pernas.append(perna)
+	# O modelo do Blender (guardiao_pedra.glb) cobre o golem de código; as runas (o ponto fraco) ficam.
+	var modelo := ChefeCorpo.novo("guardiao_pedra", 1.0)
+	if modelo != null:
+		ChefeCorpo.esconder_codigo(corpo, runas)
+		corpo.add_child(modelo)
 	# O corpo que o jogador não atravessa.
 	_col = AnimatableBody3D.new()
 	_col.sync_to_physics = false

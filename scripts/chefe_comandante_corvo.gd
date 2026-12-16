@@ -6,11 +6,13 @@ const FERRO := Color(0.12, 0.14, 0.16)
 const OURO := Color(1.0, 0.62, 0.22)
 const FISSURA := Color(0.75, 0.18, 0.12)
 
-var comandante: Tropeiro
+var comandante: Node3D
 var maquina: Node3D
 var nucleos: Array[MeshInstance3D] = []
 var nucleos_apagados := 0
 var joaquim: Tropeiro
+## Com o modelo do Blender (maquina_tempo.glb) a plataforma ocupa o centro: o Joaquim fica atrás dela.
+var _joaquim_z := 1.5
 var _mat_aviso: StandardMaterial3D
 var _mat_nucleo: StandardMaterial3D
 var _mat_apagado: StandardMaterial3D
@@ -62,13 +64,33 @@ func _build_corpo() -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = b.to_mesh(Props.vc_mat())
 	maquina.add_child(mi)
+	# O modelo do Blender (maquina_tempo.glb: plataforma de 8 m, anel e engrenagens) cobre a placa de código;
+	# os 4 núcleos (o ponto fraco) ficam acesos em cima dos 4 encaixes dele. Sem o .glb, vale a placa.
+	var modelo := Modelos.criar("cenario/maquina_tempo")
+	if modelo != null:
+		var esc := 0.8
+		modelo.scale = Vector3.ONE * esc
+		mi.queue_free()
+		maquina.add_child(modelo)
+		var encaixes := [Vector3(2.43, 0.92, -1.85), Vector3(-2.43, 0.92, -1.85), Vector3(1.75, 0.92, 2.63), Vector3(-1.75, 0.92, 2.63)]
+		for k in nucleos.size():
+			nucleos[k].rotation = Vector3.ZERO
+			nucleos[k].scale = Vector3(1.5, 3.0, 1.5)
+			nucleos[k].position = (encaixes[k] as Vector3) * esc + Vector3(0, 0.75, 0)
+		_joaquim_z = 5.0
 
-	comandante = Tropeiro.new()
-	comandante.name = "Comandante"
-	comandante.poncho_override = Color(0.08, 0.06, 0.05)
-	comandante.hat_override = Color(0.05, 0.05, 0.05)
-	add_child(comandante)
-	comandante.build(1871)
+	# O modelo do Blender (comandante_corvo.glb); sem ele, o Tropeiro por código.
+	comandante = ChefeCorpo.novo("comandante_corvo", 1.25)
+	if comandante != null:
+		add_child(comandante)
+	else:
+		var t := Tropeiro.new()
+		t.name = "Comandante"
+		t.poncho_override = Color(0.08, 0.06, 0.05)
+		t.hat_override = Color(0.05, 0.05, 0.05)
+		add_child(t)
+		t.build(1871)
+		comandante = t
 	joaquim = Tropeiro.new()
 	joaquim.name = "JoaquimDaMaquina"
 	add_child(joaquim)
@@ -110,7 +132,7 @@ func recolher() -> void:
 	comandante.visible = true
 	comandante.global_position = global_position + Vector3(0, 0, -4.0)
 	joaquim.visible = true
-	joaquim.global_position = global_position + Vector3(0, 0, 1.5)
+	joaquim.global_position = global_position + Vector3(0, 0, _joaquim_z)
 	for f in _faixas:
 		f.visible = false
 	for a in _aneis:

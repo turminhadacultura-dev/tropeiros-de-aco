@@ -64,6 +64,11 @@ func _build_corpo() -> void:
 		c.rotation.z = deg_to_rad(-18.0 + k * 18.0)
 		corpo.add_child(c)
 		cristais.append(c)
+	# O modelo do Blender (lobo_ceracao.glb) cobre o corpo de código; os cristais (o ponto fraco) ficam.
+	var modelo := ChefeCorpo.novo("lobo_ceracao", 1.2)
+	if modelo != null:
+		ChefeCorpo.esconder_codigo(corpo, cristais)
+		corpo.add_child(modelo)
 	pedra = Node3D.new()
 	pedra.name = "PedraDaInvestida"
 	add_child(pedra)

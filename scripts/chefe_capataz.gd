@@ -9,7 +9,7 @@ const MADEIRA := Color(0.30, 0.18, 0.10)
 const LUZ := Color(1.0, 0.72, 0.32)
 
 var corpo: Node3D
-var capataz: Tropeiro
+var capataz: Node3D
 var fechos: Array[MeshInstance3D] = []
 var fechos_abertos := 0
 var portao: Node3D
@@ -55,12 +55,18 @@ func _build_corpo() -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = b.to_mesh(Props.vc_mat())
 	portao.add_child(mi)
-	capataz = Tropeiro.new()
-	capataz.name = "Capataz"
-	capataz.poncho_override = Color(0.12, 0.10, 0.08)
-	capataz.hat_override = Color(0.08, 0.07, 0.06)
-	add_child(capataz)
-	capataz.build(1760)
+	# O modelo do Blender (capataz_sombra.glb); sem ele, o Tropeiro por código.
+	capataz = ChefeCorpo.novo("capataz_sombra", 1.4)
+	if capataz != null:
+		add_child(capataz)
+	else:
+		var t := Tropeiro.new()
+		t.name = "Capataz"
+		t.poncho_override = Color(0.12, 0.10, 0.08)
+		t.hat_override = Color(0.08, 0.07, 0.06)
+		add_child(t)
+		t.build(1760)
+		capataz = t
 	_fala = Label3D.new()
 	_fala.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_fala.no_depth_test = true
@@ -153,7 +159,8 @@ func _process(delta: float) -> void:
 		var p := centro + Vector3(cos(Time.get_ticks_msec() * 0.00025), 0.0, sin(Time.get_ticks_msec() * 0.00025)) * 3.5
 		capataz.global_position = _chao(p)
 		capataz.look_at(_chao(player.global_position), Vector3.UP)
-		capataz.animate(1.0 * delta, delta, false)
+		if capataz is Tropeiro:
+			(capataz as Tropeiro).animate(1.0 * delta, delta, false)
 		if ia and estado == "rondando":
 			_pausa -= delta
 			if _pausa <= 0.0:

@@ -930,6 +930,10 @@ static func marca_facao(seed_value: int) -> Node3D:
 ## Uma pedra de pé com a mão aberta gravada e pintada de vermelho de ocre —
 ## o sinal dos antigos, que não usavam pano nem facão.
 static func marca_mao() -> Node3D:
+	# Modelo do Blender (art/modelos/cenario/pedra_mao), se existir.
+	var mod := Modelos.criar("cenario/pedra_mao")
+	if mod != null:
+		return mod
 	var b := MeshBuf.new()
 	var pedra := Color(0.46, 0.43, 0.37)
 	var sombra := Color(0.33, 0.31, 0.27)
