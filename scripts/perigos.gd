@@ -426,7 +426,7 @@ func _add_vigia(i: int, site: CampSite) -> void:
 	t.name = "Vigia%d" % (i + 1)
 	t.poncho_override = Color(0.09, 0.08, 0.08)
 	t.hat_override = Color(0.06, 0.05, 0.05)
-	t.modelo_nome = "bando_corvo"
+	t.modelo_nome = "corvo_vigia"
 	add_child(t)
 	t.build(900 + i * 37)
 	t.global_position = pts[0]
@@ -593,7 +593,8 @@ func _add_salteador(cum: float, site: int) -> void:
 	t.name = "Salteador%d" % (vigias.size() + 1)
 	t.poncho_override = Color(0.32, 0.07, 0.06)
 	t.hat_override = Color(0.06, 0.05, 0.05)
-	t.modelo_nome = "bando_corvo"
+	# O Capanga e o Mateiro se revezam entre os salteadores.
+	t.modelo_nome = "corvo_capanga" if vigias.size() % 2 == 0 else "corvo_mateiro"
 	add_child(t)
 	t.build(1300 + vigias.size() * 41)
 	t.global_position = pts[1]

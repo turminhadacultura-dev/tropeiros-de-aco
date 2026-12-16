@@ -28,6 +28,8 @@ func build(n_t: int, n_m: int, seed_value: int, sounds: Dictionary, fire_res: Di
 		var a := TAU * k / n_t + _rng.randf_range(-0.15, 0.15)
 		var d := Vector3(sin(a), 0, cos(a))
 		var t := Tropeiro.new()
+		# A tropeira e o tropeiro de espera (modelos do Blender) se revezam em volta do fogo.
+		t.modelo_nome = "tropeira_espera" if k % 2 == 0 else "tropeiro_espera"
 		add_child(t)
 		t.build(seed_value * 13 + k * 7)
 		t.position = d * 1.8

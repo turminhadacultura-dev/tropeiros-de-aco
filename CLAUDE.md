@@ -1835,3 +1835,21 @@ O sapo do Zé Espora (`Conteúdo/arte/personagens/Ze-Espora/`: `1-Montar.py` →
   `RESULTADO`, que o bench não imprime: é alarme falso, a rodada termina.) **Falta**: o olho do usuário (a corrida de
   costas e a escala jogando) e a medição no celular.
 
+## Etapa 34 (15/12/2026 — os 3 corvos e os tropeiros de espera do usuário)
+Cinco modelos novos do Blender (`Conteúdo/arte/personagens/`) entraram no jogo pelo mesmo caminho do tropeiro-sapo
+(o otimizador, depois `art/modelos/personagens/`). **Nenhuma peça nova no código do `Tropeiro`**: todos têm as 8 peças
+(`corpo`, `cabeca`, `coxa_e/d`, `canela_e/d`, `braco_e/d`) e as mesmas famílias de material.
+- **Bando do Corvo**: `corvo_vigia.glb` (o Vigia da estrada), `corvo_capanga.glb` e `corvo_mateiro.glb` (os Salteadores,
+  que se revezam pelo número de vigias já criados). O poncho preto do vigia e o vermelho do salteador continuam
+  vindo do `poncho_override` do `perigos.gd`. O `bando_corvo.glb` antigo ficou no projeto, sem uso.
+- **Espera do Iapó** (`espera.gd`): `tropeira_espera.glb` e `tropeiro_espera.glb` se revezam em volta do fogo
+  (índice par/ímpar). A tropeira não tem `poncho`/`chapeu` com esses nomes (usa "Cetim rosa do laço" e "Feltro ameixa
+  do chapéu"), então esses materiais **não são tingidos** — só a pele e a fita do chapéu.
+- **Conferido:** capturas do vigia e do salteador (`--bicho=vigia|salteador --perigo --dist=4.5`) e a carga dos 5
+  modelos (8 malhas cada). **A espera não foi fotografada**: ela só aparece durante a enchente do Iapó.
+  **Autoteste e bench não foram rodados** (decisão do usuário: o autoteste da Etapa 33 já fechou).
+- **Armadilha**: o `otimizar_modelos.py` ainda procura `Design/` na raiz de `Conteúdo/`, e a pasta agora é
+  `arte/Design/`. Por isso os cinco foram otimizados um a um com `blender -b <arquivo> --python otimizar_modelos.py --
+  --um <glb> <json> <png> <origem>`. A saída está em `Conteúdo/Modelos-Jogo/01-personagens/{bando_corvo,tropeiro_espera}/`.
+- **Falta** (os outros do pacote): Dona Firmina (8 versões), Seu Bento (3) e os 3 trajes (capa de couro, poncho de lã,
+  lenço e guaiaca).
