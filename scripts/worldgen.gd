@@ -25,6 +25,7 @@ var era := {}
 var heights := PackedFloat32Array()
 var trail_mask := PackedFloat32Array()   # 1 = chão batido da trilha
 var trail_dist := PackedFloat32Array()   # distância até a trilha (limitada)
+var trail_side := PackedFloat32Array()   # distância lateral com sinal para os sulcos
 var clearing := PackedFloat32Array()     # 1 = clareira
 var forest := PackedFloat32Array()       # densidade de mata
 var path_dist := PackedFloat32Array()    # distância até as picadas dos acampamentos
@@ -174,6 +175,7 @@ func gen_heights() -> void:
 	forest.resize(total)
 	trail_mask.resize(total)
 	trail_dist.resize(total)
+	trail_side.resize(total)
 	clearing.resize(total)
 	trail_mask.fill(0.0)
 	trail_dist.fill(99.0)
@@ -294,6 +296,7 @@ func _stamp_path(pts: PackedVector2Array, th: PackedFloat32Array, radius: float,
 	var rc := int(ceil(radius / RES))
 	for k in pts.size():
 		var p := pts[k]
+		var eixo := (pts[mini(k + 1, pts.size() - 1)] - pts[maxi(k - 1, 0)]).normalized()
 		var ci := int(round((p.x + HALF_X) / RES))
 		var cj := int(round((p.y + HALF_Z) / RES))
 		for dj in range(-rc, rc + 1):
@@ -310,6 +313,7 @@ func _stamp_path(pts: PackedVector2Array, th: PackedFloat32Array, radius: float,
 				var id := j * NX + i
 				if d < trail_dist[id]:
 					trail_dist[id] = d
+					trail_side[id] = eixo.x * dz - eixo.y * dx
 					if theight.size() > 0:
 						theight[id] = th[k]
 

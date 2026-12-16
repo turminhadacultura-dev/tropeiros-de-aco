@@ -59,7 +59,9 @@ void vertex() {
 	float sa = sin(a);
 	vec3 v = VERTEX;
 	v.xz = vec2(v.x * ca - v.z * sa, v.x * sa + v.z * ca);
-	float tall = 0.55 + r1 * 0.9 + m.g * -0.3;
+	float mancha = textureLod(noise_tex, wxz * 0.045, 0.0).r;
+	s *= smoothstep(0.26, 0.42, mancha);
+	float tall = (0.44 + r1 * 0.95 - m.g * 0.3) * mix(0.68, 1.16, mancha);
 	float t = clamp(v.y / 0.6, 0.0, 1.0);
 	v.y *= tall;
 
@@ -83,8 +85,7 @@ void vertex() {
 	v_var = r3;
 	v_flower = step(0.985, r1) * step(0.5, t);
 	float n1 = texture(noise_tex, wxz * 0.004).r;
-	float n2 = texture(noise_tex, wxz * 0.045).r;
-	v_patch = smoothstep(0.3, 0.75, n1 + (n2 - 0.5) * 0.35);
+	v_patch = smoothstep(0.3, 0.75, n1 + (mancha - 0.5) * 0.35);
 }
 
 void fragment() {

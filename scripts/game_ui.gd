@@ -47,6 +47,8 @@ var prompt: Label
 ## O estado do ciclo da gravidade (a Fase 4): "ar leve" ou "ar pesado".
 var grav_label: Label
 var toast: Label
+## A fala solta do Chico (legenda de baixo, em itálico de aspas), separada do aviso do meio da tela.
+var fala_label: Label
 var viewer: Control
 var viewer_tex: TextureRect
 var viewer_cap: Label
@@ -85,6 +87,7 @@ var eye_label: Label
 var journal_caderno: Label
 
 var _toast_tw: Tween
+var _fala_tw: Tween
 var _story_labels := {}
 var _reward_labels := {}
 var _cert_labels := {}
@@ -451,6 +454,15 @@ func _build_hud() -> void:
 	toast.modulate.a = 0.0
 	toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud.add_child(toast)
+	fala_label = _label("", 26, Color(0.98, 0.92, 0.8))
+	fala_label.anchor_left = 0.5
+	fala_label.anchor_right = 0.5
+	fala_label.anchor_top = 0.80
+	fala_label.offset_left = -480
+	fala_label.offset_right = 480
+	fala_label.modulate.a = 0.0
+	fala_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hud.add_child(fala_label)
 	var dot := ColorRect.new()
 	dot.color = Color(1, 1, 1, 0.5)
 	dot.size = Vector2(4, 4)
@@ -594,6 +606,19 @@ func show_toast(text: String, seconds: float = 4.0) -> void:
 	_toast_tw.tween_property(toast, "modulate:a", 1.0, 0.6)
 	_toast_tw.tween_interval(seconds)
 	_toast_tw.tween_property(toast, "modulate:a", 0.0, 1.2)
+
+
+## A legenda de uma fala solta ("Chico: ..."). Some sozinha; dura conforme o tamanho do texto.
+func show_fala(quem: String, texto: String, seconds: float = 0.0) -> void:
+	fala_label.text = "%s
+“%s”" % [quem, texto]
+	var dura := seconds if seconds > 0.0 else clampf(2.5 + float(texto.length()) * 0.055, 3.5, 9.0)
+	if _fala_tw:
+		_fala_tw.kill()
+	_fala_tw = create_tween()
+	_fala_tw.tween_property(fala_label, "modulate:a", 1.0, 0.5)
+	_fala_tw.tween_interval(dura)
+	_fala_tw.tween_property(fala_label, "modulate:a", 0.0, 1.0)
 
 
 func _build_viewer() -> void:

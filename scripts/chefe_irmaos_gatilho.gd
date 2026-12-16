@@ -51,26 +51,27 @@ func _build_corpo() -> void:
 		irmao_b.name = "GatilhoB"
 		add_child(irmao_a)
 		add_child(irmao_b)
-		return
-	if irmao_a != null:
-		irmao_a.free()
-	if irmao_b != null:
-		irmao_b.free()
-	var ta := Tropeiro.new()
-	ta.name = "GatilhoA"
-	ta.poncho_override = Color(0.12, 0.10, 0.09)
-	ta.hat_override = PRETO
-	add_child(ta)
-	ta.build(1899)
-	irmao_a = ta
-	var tb := Tropeiro.new()
-	tb.name = "GatilhoB"
-	tb.poncho_override = Color(0.10, 0.11, 0.12)
-	tb.hat_override = PRETO
-	add_child(tb)
-	tb.build(1900)
-	irmao_b = tb
+	else:
+		if irmao_a != null:
+			irmao_a.free()
+		if irmao_b != null:
+			irmao_b.free()
+		var ta := Tropeiro.new()
+		ta.name = "GatilhoA"
+		ta.poncho_override = Color(0.12, 0.10, 0.09)
+		ta.hat_override = PRETO
+		add_child(ta)
+		ta.build(1899)
+		irmao_a = ta
+		var tb := Tropeiro.new()
+		tb.name = "GatilhoB"
+		tb.poncho_override = Color(0.10, 0.11, 0.12)
+		tb.hat_override = PRETO
+		add_child(tb)
+		tb.build(1900)
+		irmao_b = tb
 
+	# Os cartuchos e as falas valem com qualquer corpo (modelo ou código).
 	for k in 3:
 		var no := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()

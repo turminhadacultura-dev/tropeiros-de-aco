@@ -126,6 +126,10 @@ var _sparkle_hint_shown := false
 ## pedra da mão do Peabiru) e as falsas que o bando espalha para enganar.
 var _entradas: Array[Node3D] = []
 var montaria: Montaria
+## Os comentários espontâneos do Chico (scripts/falas_chico.gd, data/falas_chico.json).
+var falas: FalasChico
+var _falas_t := 0.0
+var _hora_ant := -1.0
 var _npc_sounds := {}
 var _reward_index := -1
 
@@ -630,6 +634,8 @@ func _generate() -> void:
 		_show_letter()
 		return
 	if _chegou_pelo_salto:
+		if falas != null:
+			falas.evento("salto")
 		# A cena nasceu por causa de um salto: o jogador entra direto na era
 		# nova, sem a tela de título.
 		if _carta_propria:
@@ -752,6 +758,13 @@ func _gerar_mundo(fase_id: int) -> bool:
 	_build_era_desafio()
 	await _step("Arreando as tropas...")
 	_build_caravans()
+	var ambiente := preload("res://scripts/ambiente_trilha.gd").new()
+	add_child(ambiente)
+	ambiente.montar(world, fase_id, _semente, ranchos, caravans, day, _fire_resources())
+	falas = FalasChico.new()
+	falas.name = "FalasChico"
+	add_child(falas)
+	falas.falou.connect(_chico_fala)
 	_build_enchente()
 	_build_fauna()
 	_build_corvo()
@@ -839,6 +852,7 @@ func _noise(seed_value: int, freq: float, size: int = 512, normal_map: bool = fa
 func _tree_mat(a: Color, b: Color, sway: float, start: float, span: float, rough: float, back: float, detail: Vector2) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/tree.gdshader")
+	m.set_shader_parameter("geada", _fase.id_atual == 9)
 	m.set_shader_parameter("albedo", a)
 	m.set_shader_parameter("albedo2", b)
 	m.set_shader_parameter("sway", sway)
@@ -883,6 +897,7 @@ func _make_materials() -> void:
 	# A trilha de grama pisada (o Peabiru, a Fase 3).
 	terrain.set_shader_parameter("trilha_grama", 1.0 if _fase_carregada() and _fase.trilha_grama() else 0.0)
 	_mats["terrain"] = terrain
+	terrain.set_shader_parameter("era", _fase.id_atual)
 
 	var water := ShaderMaterial.new()
 	# A água completa lê a textura de profundidade da tela (cor do fundo e espuma na
@@ -895,6 +910,7 @@ func _make_materials() -> void:
 	water.set_shader_parameter("normal_a", _noise(21, 0.02, 256, true))
 	water.set_shader_parameter("normal_b", _noise(33, 0.03, 256, true))
 	_mats["water"] = water
+	water.set_shader_parameter("iapo", _fase.id_atual == 5)
 
 	_mats["bark"] = _tree_mat(Color(0.47, 0.36, 0.29), Color(0.4, 0.31, 0.25), 0.22, 11.0, 10.0, 0.95, 0.0, Vector2(3.0, 0.7))
 	_mats["leaves"] = _tree_mat(Color(0.2, 0.31, 0.12), Color(0.29, 0.37, 0.14), 0.22, 11.0, 10.0, 0.8, 0.5, Vector2(2.0, 2.0))
@@ -1505,6 +1521,9 @@ func _build_fauna() -> void:
 	fauna.aviso_ninho.connect(func() -> void:
 		if state == State.PLAYING:
 			ui.show_toast("Um quero-quero passou raspando na sua cabeça!\nEle está defendendo o ninho: saia de perto.", 4.0))
+	fauna.revoada.connect(func(_kind: String, _p: Vector3) -> void:
+		if montaria != null:
+			montaria.alertar(3.0))
 	fauna.revoada.connect(func(kind: String, _p: Vector3) -> void:
 		if kind == "curucaca" and state == State.PLAYING and not bool(_get_flag("dica_curucaca")):
 			_set_flag("dica_curucaca", true)
@@ -1526,6 +1545,9 @@ Vire-se e encare a onça: de lanterna acesa você a vê de longe. De costas, ela
 		if state == State.PLAYING and not bool(_get_flag("dica_onca_fugiu")):
 			_set_flag("dica_onca_fugiu", true)
 			ui.show_toast("Você encarou a onça e ela desistiu, sumindo no mato.", 4.0))
+	perigos.onca_espreita.connect(func() -> void: _susto(8.0))
+	perigos.assaltado.connect(func(_i: int) -> void: _susto(6.0))
+	perigos.vigia_desconfiou.connect(func() -> void: _susto(6.0))
 	perigos.vigia_desconfiou.connect(func() -> void:
 		if state == State.PLAYING and not bool(_get_flag("dica_agachar")):
 			_set_flag("dica_agachar", true)
@@ -3830,6 +3852,7 @@ func _spawn_mule(p: Vector3, facing: Vector3) -> void:
 		add_child(montaria)
 		montaria.setup(world, player, _npc_sounds)
 		_aplicar_itens()
+		_ligar_madrinha()
 	montaria.place(p, facing)
 
 
@@ -3845,6 +3868,116 @@ func _present_mule() -> void:
 Olhe para ela e aperte [E] para montar.  [R] assobia para ela vir."
 	ui.show_toast(msg, 7.0)
 	_say("Você ganhou uma mula para a viagem! Olhe para ela e aperte E para montar. Se ela ficar para trás, aperte R para assobiar.")
+
+
+# ================================================================ a vida da madrinha e as falas do Chico
+
+## Liga a madrinha ao resto do jogo: os pousos onde ela descansa e o que ela não atravessa.
+func _ligar_madrinha() -> void:
+	if montaria == null:
+		return
+	montaria.pousos.clear()
+	for r in ranchos:
+		montaria.pousos.append(r)
+	montaria.perigo_em = Callable(self, "_perigo_para_mula")
+
+
+## O trem em cima da linha, por exemplo: a madrinha não passa por onde o ferro passa.
+func _perigo_para_mula(p: Vector3) -> bool:
+	if trem != null and trem.atinge(p):
+		return true
+	return false
+
+
+## Um susto (a onça, o vigia, o assalto): as orelhas da madrinha vão para cima e o Chico comenta depois.
+func _susto(segundos: float) -> void:
+	if montaria != null:
+		montaria.alertar(segundos)
+	if falas != null:
+		falas.evento("susto")
+
+
+## [G] diante da mula: um afago (e, de vez em quando, um punhado de milho). Nunca é obrigação.
+func _afagar_mula() -> void:
+	if montaria == null or montaria.ridden() or _focus_kind != "mule":
+		return
+	var texto := montaria.afagar()
+	if texto != "":
+		ui.show_toast(texto, 3.0)
+
+
+## Todo quadro: a vida do Chico e o estado do jogo vão para a madrinha; a cada 2 s as falas do Chico olham o momento.
+func _atualizar_vida_viva(delta: float) -> void:
+	if montaria != null:
+		montaria.vida_frac = float(vida) / float(VIDA_MAX)
+		montaria.quieta = state != State.PLAYING or (_combate != null and _combate.em_luta()) or _fainting
+	if day == null:
+		return
+	# As noites que o Chico já passou longe do Joaquim (de madrugada a manhã, o contador sobe).
+	if _hora_ant >= 0.0 and ((_hora_ant < 6.0 and day.hour >= 6.0) or day.hour < _hora_ant - 12.0 and day.hour >= 6.0):
+		_flags["noites"] = int(_flags.get("noites", 0)) + 1
+	_hora_ant = day.hour
+	if falas == null:
+		return
+	_falas_t += delta
+	if _falas_t < 2.0:
+		return
+	var dt := _falas_t
+	_falas_t = 0.0
+	var ditas: Variant = _flags.get("falas_ditas")
+	if not (ditas is Dictionary):
+		ditas = {}
+		_flags["falas_ditas"] = ditas
+	falas.usadas = ditas as Dictionary
+	var livre := state == State.PLAYING and not _fainting and not _salto_rodando and _active_narration_key == "" \
+		and not (_combate != null and _combate.em_luta()) and (perigos == null or not perigos.ameaca())
+	falas.passo(dt, _contexto_falas(), livre)
+
+
+func _contexto_falas() -> Dictionary:
+	var pp := player.global_position
+	var agua := false
+	for k in 6:
+		var a := TAU * float(k) / 6.0
+		var q := pp + Vector3(cos(a), 0.0, sin(a)) * 7.0
+		if world.height_at(q.x, q.z) < world.water_level + 0.1:
+			agua = true
+			break
+	var pouso := false
+	for r in ranchos:
+		if is_instance_valid(r) and Vector2(r.global_position.x - pp.x, r.global_position.z - pp.z).length() < 30.0:
+			pouso = true
+			break
+	var toca := false
+	for st in sites:
+		if is_instance_valid(st) and Vector2(st.global_position.x - pp.x, st.global_position.z - pp.z).length() < 40.0:
+			toca = true
+			break
+	var perto_mula := montaria != null and (montaria.ridden() or montaria.mule.global_position.distance_to(pp) < 14.0)
+	return {
+		"fase": _fase.id_atual if _fase != null else 1, "noite": day.night, "hora": day.hour, "chuva": day.rain,
+		"mata": world.sample(world.forest, pp.x, pp.z), "agua": agua, "pouso": pouso, "toca": toca,
+		"ferido": vida * 2 < VIDA_MAX, "madrinha": perto_mula and bool(_get_flag("item_madrinha")),
+		"montado": montaria != null and montaria.ridden(), "noites": int(_flags.get("noites", 0)),
+	}
+
+
+## Uma fala solta do Chico: a legenda de baixo e a voz (gravada, se houver; senão a voz do sistema).
+func _chico_fala(id: String, texto: String) -> void:
+	ui.show_fala("Chico", texto)
+	if not _voice or _narration_volume <= 0.0 or _args.has("shot") or _args.has("selftest") or _args.has("notts"):
+		return
+	for ext in ["ogg", "mp3", "wav"]:
+		var caminho := "res://audio/narração/chico/%s.%s" % [id, ext]
+		if ResourceLoader.exists(caminho):
+			var stream := load(caminho) as AudioStream
+			if stream != null and _narration_player != null:
+				_stop_voice()
+				_narration_player.stream = stream
+				_narration_player.volume_db = linear_to_db(maxf(_narration_volume, 0.0001))
+				_narration_player.play()
+				return
+	_say(texto)
 
 
 func _whistle_mule() -> void:
@@ -4041,7 +4174,7 @@ func _prompt_text() -> String:
 		"target":
 			return _focus_ch.prompt_for(_focus_target)
 		"mule":
-			return "[E]  Montar na mula"
+			return "[E]  Montar na mula      [G]  Afagar"
 		"dismount":
 			return "[E]  Descer da mula      [Shift]  Galopar"
 		"dormir":
@@ -4081,7 +4214,7 @@ func _setup_input() -> void:
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
 		"jump": [KEY_SPACE], "sprint": [KEY_SHIFT], "interact": [KEY_E],
 		"journal": [KEY_TAB, KEY_J], "lantern": [KEY_F], "pause": [KEY_ESCAPE],
-		"whistle": [KEY_R], "crouch": [KEY_C, KEY_CTRL], "golpe": [KEY_Q],
+		"whistle": [KEY_R], "crouch": [KEY_C, KEY_CTRL], "golpe": [KEY_Q], "afagar": [KEY_G],
 	}
 	for action: String in map:
 		if InputMap.has_action(action):
@@ -4239,6 +4372,8 @@ func _input(event: InputEvent) -> void:
 				player.set_lantern(not player.lantern_on())
 			elif event.is_action_pressed("whistle"):
 				_whistle_mule()
+			elif event.is_action_pressed("afagar"):
+				_afagar_mula()
 			elif event.is_action_pressed("golpe") and _combate != null and _combate.em_luta():
 				_combate.golpear()
 			else:
@@ -5001,13 +5136,14 @@ func _process(delta: float) -> void:
 		return
 	_medir_fps(delta)
 	_atualizar_musica(delta)
+	_atualizar_vida_viva(delta)
 	if state == State.FENDA:
 		return   # do outro lado da fenda, o tempo da fase está parado
 	var pp := player.global_position
 	_grass.global_position = Vector3(snappedf(pp.x, GRASS_SPACING), 0.0, snappedf(pp.z, GRASS_SPACING))
 	_grass_mat.set_shader_parameter("player_pos", pp)
 	_fireflies.global_position = pp + Vector3(0, 1.5, 0)
-	_fireflies.emitting = day.night > 0.55
+	_fireflies.emitting = day.night > 0.55 and day.rain < 0.45 and _fase.id_atual != 9
 	ambience.night = day.night
 	var flood_block := enchente != null and enchente.blocked()
 	for c in caravans:
@@ -5495,6 +5631,8 @@ func _run_selftest() -> void:
 			"comandante_corvo": r = await _test_comandante_corvo()
 			"fenda": r = await _test_fenda()
 			"musica": r = _test_musica()
+			"madrinha": r = _test_madrinha()
+			"mula": r = await _test_mule()
 			"efeitos": r = _test_efeitos()
 		print("RESULTADO: " + ("TUDO OK" if r else "HÁ FALHAS"))
 		await _frames(30)
@@ -5805,6 +5943,7 @@ func _run_selftest() -> void:
 	all_ok = await _test_travessia() and all_ok
 	all_ok = await _test_fenda() and all_ok
 	all_ok = _test_musica() and all_ok
+	all_ok = _test_madrinha() and all_ok
 	all_ok = _test_efeitos() and all_ok
 	all_ok = _test_salto() and all_ok
 
@@ -5987,6 +6126,149 @@ func _test_efeitos() -> bool:
 ## A trilha sonora (Etapa 19c): cada momento de cada fase pronta tem faixa, os
 ## arquivos existem, e o jogo pede o momento certo. Não toca nada (no autoteste a
 ## música fica desligada).
+## A madrinha e o Chico: as falas soltas, a cabeça e as orelhas da mula e o que ela faz ao lado do jogador.
+## Roda com `--so=madrinha`. Tudo síncrono (o tempo é passado à mão), então não depende do ritmo do laço.
+func _test_madrinha() -> bool:
+	var ok := true
+	# --- As falas do Chico
+	var fc := FalasChico.new()
+	fc.carregar()
+	fc._espera = fc.primeira_apos   # (sem estar na árvore o _ready não roda)
+	ok = _check(fc.falas.size() >= 30, "falas: o arquivo traz as falas do Chico (%d)" % fc.falas.size()) and ok
+	var ids := {}
+	var ruins: Array[String] = []
+	var validos := ["noite", "dia", "amanhecer", "entardecer", "chuva", "mata", "aberto", "agua", "pouso", "toca", "ferido", "madrinha", "montado", "a_pe"]
+	for f: Dictionary in fc.falas:
+		var id := str(f.get("id", ""))
+		if id == "" or ids.has(id) or str(f.get("texto", "")).length() < 8 or str(f.get("texto", "")).length() > 170:
+			ruins.append(id)
+		ids[id] = true
+		for q in f.get("quando", []):
+			if not validos.has(str(q)):
+				ruins.append(id + ":" + str(q))
+		for fa in f.get("fases", []):
+			if int(fa) < 1 or int(fa) > 10:
+				ruins.append(id + ":fase")
+	ok = _check(ruins.is_empty(), "falas: ids únicos, textos de tamanho decente, rótulos e fases válidos %s" % str(ruins)) and ok
+	var ctx := {"fase": 1, "noite": 0.9, "hora": 22.0, "chuva": 0.0, "mata": 0.8, "noites": 2}
+	var ids_ctx: Array[String] = []
+	for f: Dictionary in fc.candidatas(ctx):
+		ids_ctx.append(str(f["id"]))
+	ok = _check(ids_ctx.has("mata_quieta") and ids_ctx.has("mais_uma_noite") and not ids_ctx.has("viu_aquilo"), "falas: a mata e a noite escolhem as falas certas") and ok
+	ok = _check(fc.passo(1.0, ctx, false).is_empty(), "falas: em cena ou em luta o Chico não fala") and ok
+	ok = _check(fc.passo(1.0, ctx, true).is_empty(), "falas: a primeira só vem depois de um tempo") and ok
+	var dita := fc.passo(100.0, ctx, true)
+	ok = _check(not dita.is_empty() and fc.usadas.has(str(dita["id"])), "falas: passado o tempo, ele fala uma e anota") and ok
+	ok = _check(fc.passo(10.0, ctx, true).is_empty(), "falas: depois de uma fala, o intervalo recomeça") and ok
+	var antes := fc.candidatas(ctx).size()
+	fc.usadas[str(dita["id"])] = true
+	ok = _check(fc.candidatas(ctx).size() <= antes, "falas: a que já foi dita não se repete") and ok
+	fc.evento("susto")
+	var susto := fc.candidatas({"fase": 1, "noite": 0.1, "hora": 10.0, "madrinha": true})
+	var tem_susto := false
+	for f: Dictionary in susto:
+		tem_susto = tem_susto or str(f.get("evento", "")) == "susto"
+	ok = _check(tem_susto, "falas: depois de um susto, as falas do susto entram na fila") and ok
+	fc.free()
+	# --- A cabeça e as orelhas da mula
+	var mu := MulaV5.nova("montaria", 3303)
+	ok = _check(mu is MulaV5, "madrinha: a mula do jogador é a V5 do Blender") and ok
+	if not (mu is MulaV5):
+		mu.free()
+		return ok
+	var mv := mu as MulaV5
+	add_child(mv)
+	mv.build("montaria", 3303, _npc_sounds)
+	ok = _check(mv.tem_gestos(), "madrinha: o .glb tem a cabeça (Nuca), o osso do pescoço e as duas orelhas") and ok
+	if mv.tem_gestos():
+		mv.ativar_gestos()
+		for i in 60:
+			mv.animate(0.0, 0.05, true)
+		var base := mv._no_nuca.basis
+		var orelha0 := mv._orelhas[0].basis
+		mv.cabeca_alvo = Vector2(1.0, 0.0)
+		mv.orelhas_alvo = 1.0
+		for i in 80:
+			mv.animate(0.0, 0.05, true)
+		var baixa := mv._no_nuca.basis
+		var giro := base.get_rotation_quaternion().angle_to(baixa.get_rotation_quaternion())
+		ok = _check(giro > 0.6, "madrinha: a cabeça desce quando ela bebe (%.2f rad)" % giro) and ok
+		ok = _check(mv._orelhas[0].basis.get_rotation_quaternion().angle_to(orelha0.get_rotation_quaternion()) > 0.1, "madrinha: as orelhas sobem quando ela percebe algo") and ok
+		var osso0 := mv._skel.get_bone_pose(mv._osso_nuca).basis.get_rotation_quaternion()
+		mv.cabeca_alvo = Vector2.ZERO
+		mv.orelhas_alvo = 0.0
+		for i in 120:
+			mv.animate(0.0, 0.05, true)
+		var volta := mv._no_nuca.basis.get_rotation_quaternion().angle_to(base.get_rotation_quaternion())
+		ok = _check(volta < 0.08, "madrinha: soltando o gesto a cabeça volta e não acumula giro (%.3f rad)" % volta) and ok
+		ok = _check(mv._skel.get_bone_pose(mv._osso_nuca).basis.get_rotation_quaternion().angle_to(osso0) > 0.6, "madrinha: o osso do pescoço acompanha a cabeça (a malha do pescoço dobra)") and ok
+	mv.queue_free()
+	# --- Ela ao lado do jogador
+	var p0 := player.global_position
+	var longe := p0
+	for k in 12:
+		var a := TAU * float(k) / 12.0
+		var q := p0 + Vector3(cos(a), 0.0, sin(a)) * 22.0
+		if world.in_bounds(q.x, q.z, 10.0) and world.height_at(q.x, q.z) > world.water_level + 0.5 and world.normal_at(q.x, q.z).y > 0.93:
+			longe = q
+			break
+	if longe == p0:
+		return _check(false, "madrinha: não achei chão firme a 22 m do jogador para o teste") and ok
+	_spawn_mule(longe, p0 - longe)
+	montaria.quieta = false
+	montaria.vida_frac = 1.0
+	var soar := [0, 0, 0]
+	montaria.relinchou.connect(func() -> void: soar[0] += 1)
+	montaria.recusou.connect(func() -> void: soar[1] += 1)
+	montaria.afagada.connect(func(_n: int) -> void: soar[2] += 1)
+	montaria.segue = false
+	var d0 := montaria.mule.global_position.distance_to(p0)
+	for i in 60:
+		montaria._process(0.1)
+	ok = _check(absf(montaria.mule.global_position.distance_to(p0) - d0) < 0.5, "madrinha: antes da 3ª fenda ela fica onde foi deixada") and ok
+	montaria.com_madrinha(true)
+	for i in 400:
+		montaria._process(0.1)
+	var dseg := montaria.mule.global_position.distance_to(p0)
+	ok = _check(dseg < Montaria.SEGUE_PERTO + 2.0 and dseg > 1.2, "madrinha: com a 3ª fenda ela segue e para perto do Chico (%.1f m)" % dseg) and ok
+	ok = _check(soar[0] >= 1, "madrinha: ela relincha quando o Chico se afasta demais") and ok
+	# Chico machucado: ela chega mais perto.
+	montaria.place(longe, p0 - longe)
+	montaria.vida_frac = 0.2
+	for i in 400:
+		montaria._process(0.1)
+	var dferido := montaria.mule.global_position.distance_to(p0)
+	ok = _check(dferido < Montaria.SEGUE_PERTO - 0.8, "madrinha: com o Chico machucado ela se aproxima mais (%.1f m)" % dferido) and ok
+	montaria.vida_frac = 1.0
+	# O perigo: ela recusa e não atravessa.
+	montaria.perigo_em = func(_p: Vector3) -> bool: return true
+	montaria.place(longe, p0 - longe)
+	for i in 120:
+		montaria._process(0.1)
+	# Distância no plano: `longe` herda a altura do jogador e a mula pousa no chão do lugar.
+	var mp_plano := Vector2(montaria.mule.global_position.x, montaria.mule.global_position.z)
+	var longe_plano := Vector2(longe.x, longe.z)
+	ok = _check(soar[1] >= 1 and mp_plano.distance_to(longe_plano) < 3.0, "madrinha: diante de um perigo ela para e recusa em vez de seguir (recusou %d, a %.1f m, ação %s)" % [soar[1], mp_plano.distance_to(longe_plano), montaria._acao]) and ok
+	montaria.perigo_em = Callable()
+	# O afago.
+	var txt := montaria.afagar()
+	ok = _check(txt != "" and soar[2] == 1 and montaria._acao == "afago", "madrinha: aceita carinho (%s)" % txt) and ok
+	# O pouso: ela descansa.
+	if not ranchos.is_empty():
+		_ligar_madrinha()
+		var rc := ranchos[0].global_position
+		var perto := rc + Vector3(4, 0, 4)
+		player.global_position = Vector3(perto.x, world.height_at(perto.x, perto.z) + 0.1, perto.z)
+		montaria.place(perto + Vector3(3, 0, 0), Vector3.FORWARD)
+		montaria._acao = "livre"
+		montaria._ocioso = 0.0
+		for i in 30:
+			montaria._process(0.1)
+		ok = _check(montaria._acao == "descansar", "madrinha: no pouso ela descansa (%s)" % montaria._acao) and ok
+	player.global_position = p0
+	return ok
+
+
 func _test_musica() -> bool:
 	var ok := true
 	var m := Musica.new()
@@ -9847,6 +10129,10 @@ func _run_shot() -> void:
 		else:
 			var right := Vector3(-mf.z, 0, mf.x)
 			_spawn_mule(player.global_position + mf * float(_args.get("dist", "4.0")), right)
+			if _args.has("gesto"):
+				# --gesto=<cabeça desce>,<orelhas -1..1>[,<cabeça vira>]
+				var g := str(_args["gesto"]).split(",")
+				montaria.gesto_fixo = Vector3(float(g[0]), float(g[2]) if g.size() > 2 else 0.0, float(g[1]) if g.size() > 1 else 0.0)
 			_look_from(player.global_position, montaria.body_point() - Vector3(0, 0.4, 0))
 	if _args.has("view"):
 		var vi := int(_args["view"])
@@ -9979,7 +10265,8 @@ func _run_shot() -> void:
 		" rot=", cam.global_rotation, " proj=", cam.projection,
 		" fov=", cam.fov, " keep=", cam.keep_aspect, " near=", cam.near, " far=", cam.far)
 	var chao := Vector3(player.global_position.x, world.height_at(player.global_position.x, player.global_position.z), player.global_position.z)
-	print("DEBUGPROJ chao=", chao, " -> tela=", cam.unproject_position(chao),
+	var profundidade := (chao - cam.global_position).dot(cam.global_basis.z)
+	print("DEBUGPROJ chao=", chao, " -> tela=", cam.unproject_position(chao) if absf(profundidade) > 0.001 else Vector2.INF,
 		" frente=", cam.unproject_position(cam.global_position + cam.global_transform.basis.z * -10.0),
 		" atras=", cam.unproject_position(cam.global_position + cam.global_transform.basis.z * 10.0),
 		" atras_e_baixo=", cam.unproject_position(cam.global_position + cam.global_transform.basis.z * 10.0 - Vector3.UP * 10.0))

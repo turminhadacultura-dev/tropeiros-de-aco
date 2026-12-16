@@ -2094,3 +2094,66 @@ Decidido com o usuário (opção **C**, "o aviso e o gancho"): o Jones explica p
   não foi sincronizado.
 - **Fora desta etapa**: o `main.gd` tem outras mudanças sem commit de antes (`_build_paisagem`, `_build_ruinas`,
   `_build_pousos`, `_run_shot`); conferir com `git diff` antes de commitar.
+
+## Etapa 40 (16/12/2026 — a vida da madrinha e as falas do Chico)
+
+**O pedido (usuário):** dar vida ao Chico e à madrinha, sem virar obrigação de cuidar do animal. Decisões do usuário
+(16/12/2026): a **mula de sela do jogador vira a madrinha** (modelo `mula_v5_madrinha_castanha`, com cincerro; a madrinha
+já existia em 4 pelagens) e o Chico fala por **legenda + voz da narração** (TTS na falta da gravada).
+
+- **Blender (as orelhas):** o `.glb` da madrinha tinha só 14 ossos, sem cabeça nem orelhas soltas (as duas orelhas
+  viravam um bloco só no `_juntar_rigidas`). `Conteúdo/_tools/modelos/preparar_orelhas_madrinha.py` cria os pivôs
+  `Orelha E` e `Orelha D` (vazios na base de cada orelha, filhos do `Nuca`) nos **4** `Mula-V5-Madrinha*.blend`
+  (grava o `.blend`; rodar de novo não duplica). Reexportados com `exportar_nova_pasta.py -- mula_v5:<nome>`.
+  No Godot o osso do pescoço se chama **`Nuca_2`** (o importador renomeia por causa do nó `Nuca`, a cabeça rígida).
+- **`npc/mula_v5.gd` (os gestos):** `ativar_gestos()` passa o `AnimationPlayer` para o modo manual e `animate` avança
+  o passo à mão (`advance(dt*veloc + 0.0001)`: o tiquinho garante que a pose é reescrita todo quadro, então o gesto
+  por cima **não acumula**). Por cima: `cabeca_alvo` (x desce, y vira) gira o nó `Nuca` e o osso `Nuca_2` com a mesma
+  rotação; `orelhas_alvo` (-1 colada, 0 solta, 1 em pé) gira os dois pivôs. Só liga na mula do jogador (`gestos`),
+  as outras mulas andam como antes.
+- **`montaria.gd` (a madrinha):** `segue` (liga com `com_madrinha`, o item da 3ª fenda). Estados de vida: `seguir`
+  (vem quando o Chico passa de 10 m, para a 5 m; a 2,6 m se ele está com menos de 45% de vida), `beber` (parada e perto
+  de água, de vez em quando: vai à margem e baixa a cabeça), `descansar` (perto de um pouso: cabeça baixa, orelhas
+  soltas), `recusar` (a água funda, a ladeira brusca ou `perigo_em`, que o `main` liga ao trem: ela para, ergue a
+  cabeça e relincha), `afago`. Relincha a 19 m. Reaparece atrás do Chico a 85 m (salto, fenda). `alertar(s)`: as orelhas
+  sobem (o `main` liga isso à onça, ao vigia, ao assalto e à revoada de aves). `quieta` (o `main` liga em chefões,
+  desmaio e fora do jogo). Tudo isso **só vale com `segue`**; antes da 3ª fenda a mula fica onde foi deixada, como antes.
+  O **afago** é a tecla **[G]** diante da mula (a cada 3 afagos, de 4 em 4 min, o Chico oferece milho do embornal;
+  não há inventário de comida, então é o embornal do tropeiro).
+- **As falas (`falas_chico.gd` + `data/falas_chico.json`, 49 linhas):** uma a cada 2,5 a 4,5 min (a 1ª, 75 s depois de
+  carregar), cada uma **uma vez por partida** (`_flags["falas_ditas"]`, salvo), nunca em cena, luta, desmaio, salto ou
+  com a narração tocando. Cada fala traz `quando` (noite, dia, amanhecer, entardecer, chuva, mata, aberto, agua, pouso,
+  toca, ferido, madrinha, montado, a_pe), `fases`, `noites_min` (o `main` conta as manhãs em `_flags["noites"]`) e
+  `evento` (`susto` depois da onça/vigia/assalto; `salto` ao acordar na era nova). Quanto mais condições, mais a fala
+  pesa. A legenda é `ui.show_fala` (embaixo da tela); a voz é `audio/narração/chico/<id>.ogg|mp3|wav` se existir, senão
+  o TTS do sistema (`_say`). **As quatro falas do pedido estão lá** (`mata_quieta`, `viu_aquilo`, `marca_velho`,
+  `mais_uma_noite`).
+- **Sons que faltam** (o jogo já toca se o arquivo aparecer em `audio/efeitos/`): `relincho_mula`, `mula_bufo`,
+  `mula_bebendo` (B28 a B30 em `EFEITOS-SONOROS-TROPEIROS-DE-ACO.md`).
+- **Testes:** `--so=madrinha` (**22 checagens, TUDO OK**: as falas, a cabeça que desce e volta sem acumular, o osso do
+  pescoço, seguir, relinchar, o Chico machucado, a recusa, o afago e o descanso no pouso; entra também na suíte
+  completa) e `--so=mula` (o teste antigo da montaria, agora acessível sozinho; **`mula salva e recarregada (montado)`
+  falha isolado, e falha igual no HEAD limpo**: é artefato de rodar sozinho, na suíte completa passa).
+  `--shot=... --mula --dist=3.5 --gesto=<cabeça>,<orelhas>` captura a pose (conferidas: cabeça baixa e orelhas em pé).
+- **Validação (RTX 3060, `PC_QUARTO`, 16/12/2026, à noite):** autoteste completo **380 OK, TUDO OK, 0 falhas**; bench
+  **113,6 FPS médio**, 1% pior 85,9, pior quadro 72,2 ms (4546 quadros). A primeira rodada deu 375 OK / 5 falhas:
+  - **Irmãos Gatilho (4 falhas) — bug real, da Etapa 38/40:** `chefe_irmaos_gatilho.gd`, `_build_corpo`, tinha um `return`
+    quando os modelos `irmao_azul`/`irmao_vermelho` existem, e **pulava a criação dos 3 cartuchos e das falas** (o
+    chefão da Fase 8 ficava sem ponto fraco). Agora o `return` é um `else`: os cartuchos e as falas nascem com qualquer
+    corpo. Os outros chefões com `ChefeCorpo.novo` já usam o padrão seguro. `--so=irmaos_gatilho` isolado: TUDO OK.
+  - **Madrinha (1 falha) — erro do teste, não da mula:** "diante de um perigo ela para e recusa" media a distância em 3D
+    contra `longe`, que herda a altura do jogador, enquanto o `place()` põe a mula no chão do lugar; com 3 m de
+    desnível a mula parada "estava a 3,2 m". Agora o teste mede no plano (e a mensagem traz os valores).
+    **Só falhava na suíte completa** (o jogador está em outro ponto do mundo); isolada passava.
+  - **Armadilha confirmada:** duas rodadas deram a falha falsa "a fenda resolvida fica salva" porque **outro Godot rodava
+    ao mesmo tempo** (o hook do fim do turno dispara um autoteste próprio). Antes de rodar, `Get-Process Godot*` e
+    esperar acabar (`Wait-Process`); o número que vale é o da rodada sem concorrência.
+- **Pendente:** o espelho Android não foi sincronizado; os 3 sons acima; o texto das falas é rascunho meu e passa pela
+  sua revisão (tom, regionalismo). **O commit e a tag da Etapa 40 são do usuário** (comandos abaixo, no fim da conversa).
+
+## Etapas 41 a 44 (PLANEJADAS em 16/12/2026 — inventário, fome/sede, comida, roupa de inverno)
+
+Nada implementado. O plano completo, com os passos por etapa e as **4 decisões que faltam do usuário**, está em
+`Conteúdo/documentos/PLANO-INVENTARIO-FOME-SEDE.md`. Ordem: **41** inventário (itens que já existem, sem fome) →
+**42** fome, sede e cantil → **43** comida no mundo e cozinhar → **44** roupa de inverno e frio. A **Etapa 40** (a vida da
+madrinha) foi validada na 3060 em 16/12/2026 (380 OK, TUDO OK; bench 113,6 FPS) e só falta o commit + tag.
