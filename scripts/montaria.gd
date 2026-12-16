@@ -10,6 +10,10 @@ const MOUNT_REACH := 3.4
 ## Distância do assobio além da qual a mula "aparece" mais perto antes de vir.
 const FAR_CALL := 45.0
 
+## Com a mula madrinha (3ª fenda) a mula atende de mais longe e vem mais depressa.
+var come_speed := COME_SPEED
+var far_call := FAR_CALL
+
 var mule: Mule
 var world: WorldGen
 var player: Player
@@ -17,6 +21,12 @@ var estado := "parada"
 
 var _last_pos := Vector3.ZERO
 var _whistle: AudioStreamPlayer3D
+
+
+## A madrinha guia a mula do jogador.
+func com_madrinha(on: bool = true) -> void:
+	come_speed = COME_SPEED * (1.6 if on else 1.0)
+	far_call = FAR_CALL * (1.8 if on else 1.0)
 
 
 func setup(w: WorldGen, p: Player, sounds: Dictionary) -> void:
@@ -113,7 +123,7 @@ func call_to(target: Vector3, from_dir: Vector3) -> bool:
 	var d := Vector2(mule.global_position.x - target.x, mule.global_position.z - target.z).length()
 	if d < COME_STOP + 1.0:
 		return false
-	if d > FAR_CALL:
+	if d > far_call:
 		# Longe demais: ela "chega trotando" de trás do jogador.
 		var back := -from_dir
 		back.y = 0.0
@@ -149,7 +159,7 @@ func _process(delta: float) -> void:
 				estado = "parada"
 				mule.animate(0.0, delta, true)
 				return
-			var step := minf(COME_SPEED * delta, d - COME_STOP)
+			var step := minf(come_speed * delta, d - COME_STOP)
 			var dir := to / d
 			var np := mule.global_position + dir * step
 			np.y = world.height_at(np.x, np.z)

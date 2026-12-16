@@ -737,6 +737,7 @@ func _gerar_mundo(fase_id: int) -> bool:
 	ambience = Ambience.new()
 	add_child(ambience)
 	var has_save := _load_progress()
+	_aplicar_itens()
 	if has_save and bool(_get_flag("tela_cheia")) and not _args.has("shot") and not _args.has("bench"):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
 	_update_plumes()
@@ -3746,6 +3747,7 @@ func _spawn_mule(p: Vector3, facing: Vector3) -> void:
 		montaria.name = "Montaria"
 		add_child(montaria)
 		montaria.setup(world, player, _npc_sounds)
+		_aplicar_itens()
 	montaria.place(p, facing)
 
 
@@ -4451,9 +4453,24 @@ func _build_especial(pos: Vector3, rumo: Vector3) -> void:
 	var sorteio := Especial.sortear(_semente, _fase.id_atual)
 	if sorteio.is_empty():
 		return
+	# Longe da fenda (não colado nela): do lado do esconderijo, uns 11 m para o lado e 4 m
+	# para a trilha. Se o chão for água ou barranco, tenta mais perto (e do outro lado).
 	var lado := Vector3(-rumo.z, 0.0, rumo.x)
-	var p := pos + lado * 3.6 + rumo * 1.5
-	p.y = world.height_at(p.x, p.z)
+	var p := pos
+	var achou := false
+	for sinal in [1.0, -1.0]:
+		for dist in [11.0, 9.0, 7.0]:
+			var q: Vector3 = pos + lado * float(sinal) * float(dist) + rumo * 4.0
+			q.y = world.height_at(q.x, q.z)
+			if q.y > world.water_level + 0.5 and absf(q.y - pos.y) < 3.0:
+				p = q
+				achou = true
+				break
+		if achou:
+			break
+	if not achou:
+		p = pos + lado * 4.0 + rumo * 2.0
+		p.y = world.height_at(p.x, p.z)
 	_especial = Especial.new()
 	_especial.name = "Especial"
 	add_child(_especial)
@@ -4461,6 +4478,40 @@ func _build_especial(pos: Vector3, rumo: Vector3) -> void:
 	_especial.rotation.y = atan2(rumo.x, rumo.z)
 	_especial.player = player
 	_especial.build(sorteio, _semente * 3 + _fase.id_atual)
+	# O presente da fase: só depois de a fenda ser resolvida.
+	var fase_do_presente := _fase.id_atual
+	_especial.presente = Especial.presente_da(fase_do_presente)
+	_especial.resolvida = func() -> bool: return _fenda_resolvida(fase_do_presente)
+	_especial.ja_tem = func() -> bool:
+		return bool(_get_flag("item_" + str(_especial.presente.get("id", "")))) if _especial != null else true
+	_especial.entregou.connect(_on_especial_entregou)
+
+
+## O especial entregou o presente da fase: guarda no salvamento e liga o efeito.
+func _on_especial_entregou(id: String) -> void:
+	if id == "" or _especial == null:
+		return
+	_set_flag("item_" + id, true)
+	var nome := str(_especial.presente.get("nome", id))
+	var efeito := str(_especial.presente.get("efeito", ""))
+	ui.show_toast("Você ganhou: %s. %s" % [nome, efeito], 8.0)
+	_aplicar_itens()
+
+
+## Liga o efeito de cada item que o jogador já ganhou (borduna, botas, madrinha, facão).
+## Roda ao carregar o jogo, ao ganhar um item e quando a mula do jogador nasce.
+func _aplicar_itens() -> void:
+	if player != null:
+		player.botas = bool(_get_flag("item_botas"))
+	if montaria != null:
+		montaria.com_madrinha(bool(_get_flag("item_madrinha")))
+	if _combate != null:
+		var arma := "rebenque"
+		if bool(_get_flag("item_facao")):
+			arma = "facao"
+		elif bool(_get_flag("item_borduna")):
+			arma = "borduna"
+		_combate.equipar(arma)
 
 
 ## A fenda desta fase já foi resolvida?
@@ -9256,6 +9307,8 @@ func _run_shot() -> void:
 		ui.show_story("Acampamento %d de %d" % [si + 1, sites.size()], str(c.get("title", "")), str(c.get("narration", "")), str(chs.get("title", "")), str(chs.get("instruction", "")))
 		ui.story.visible = true
 	dangers_on = _args.has("perigo")
+	if _args.has("arma") and _combate != null:
+		_combate.equipar(str(_args["arma"]))   # --arma=rebenque|borduna|facao (só para capturas)
 	if _args.has("bicho"):
 		# --bicho=garca|curucaca|queroquero|ninho|jararaca|marimbondo|vigia|salteador|onca [--dist=m] [--n=i]
 		# (--onca=dorme|espreita escolhe a pose da onça)

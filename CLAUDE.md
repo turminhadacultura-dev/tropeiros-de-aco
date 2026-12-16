@@ -1873,3 +1873,27 @@ contam **só uma curiosidade** (nada de missão) e **cada fenda sorteia um deles
   E, como o especial fica ao lado da fenda, ele **entrega a posição dela** (decisão do usuário: "perto de onde haverá").
 - **Conferido**: captura `--fenda --dist=7` na Fase 1 (Dona Firmina ao lado do cocho de sal, com o balão). **Autoteste e
   bench não rodados** (o usuário mandou parar com o autoteste).
+
+### Etapa 35b (15/12/2026 — o especial longe da fenda e os 5 presentes)
+**Decisões do usuário**: o especial fica **mais longe** da fenda; e cada fenda **dá um presente** (quem estiver lá o
+entrega). Ordem das fendas = Fases 1, 3, 5, 7 e 9; o presente **só vem depois de a fenda ser resolvida**
+(o especial conta a curiosidade antes; ao chegar perto depois, entrega). A flag `item_<id>` fica no salvamento.
+- **Fase 1 — Borduna**: vira a **arma da mão nas lutas** (resolve de onde sai a arma que o Chico usa contra o chefão).
+  Sem ela, continua o rebenque de antes. `Combate.equipar("borduna")` troca as peças da mão (`_montar_arma`).
+- **Fase 3 — Botas de morro**: `Player.botas`: a subida cansa **bem menos** (o fator de cansaço cai a 35% e o piso da
+  velocidade sobe de 0,32 para 0,75).
+- **Fase 5 — Mula madrinha**: **decisão do usuário: a sua mula atende o assobio mais depressa e de mais longe**
+  (`Montaria.com_madrinha`: velocidade ×1,6 e alcance ×1,8). **Não aparece uma mula nova em cena.**
+- **Fase 7 — Arreio**: só o item (toast e flag). **É a arma que o usuário quer desenvolver depois**; hoje não faz nada.
+- **Fase 9 — Facão**: vira a arma da mão e dá **+1 de dano no golpe** (o golpe passa de 1 para 2), principalmente
+  para o **Comandante Corvo**, da Fase 10. O facão tem prioridade sobre a borduna.
+- **Código**: `main._on_especial_entregou()` (flag + toast "Você ganhou: ..."), `main._aplicar_itens()` (roda ao
+  carregar, ao ganhar e quando a mula do jogador nasce). Os textos dos presentes estão em `_presentes` do
+  `curiosidades_especiais.json` (**rascunho do Claude**). Captura de teste: `--arma=rebenque|borduna|facao`.
+- **Distância**: o especial fica uns **11 m ao lado** do esconderijo (e 4 m para a trilha); se o chão for água ou
+  barranco, tenta 9 e 7 m e depois o outro lado.
+- **Conferido**: o presente (cena mínima, sem a fenda → só a curiosidade; fenda resolvida → entrega uma vez;
+  já tem → volta à curiosidade); as armas na mão em captura (`--chefe=luta --arma=borduna|facao`); o especial
+  fora do quadro a 12 m. **Autoteste e bench não rodados** (o usuário mandou parar com o autoteste).
+- **Falta o olho do usuário**: o tamanho das armas na mão (a borduna e o facão ocupam bastante da tela), a
+  fala de cada presente e se a madrinha deve virar uma mula em cena.

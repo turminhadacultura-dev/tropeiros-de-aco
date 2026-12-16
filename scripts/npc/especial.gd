@@ -9,6 +9,8 @@ const DADOS := "res://data/curiosidades_especiais.json"
 const FALA_DE := 7.0       ## a que distância ele puxa conversa
 const OLHA_DE := 30.0      ## a que distância ele acompanha o jogador com a cabeça
 
+signal entregou(id: String)
+
 static var _cache := {}
 
 var tropeiro: Tropeiro
@@ -16,6 +18,11 @@ var player: Node3D
 var quem := ""
 var nome := ""
 var curiosidade := ""
+## O presente desta fase (id, nome, fala, efeito), vazio se não há.
+var presente := {}
+## Perguntas que o jogo responde: a fenda já foi resolvida? o item já é do jogador?
+var resolvida: Callable
+var ja_tem: Callable
 var _cd := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -56,6 +63,11 @@ static func sortear(semente: int, fase_id: int) -> Dictionary:
 	}
 
 
+## O presente que o especial da fase dá depois de a fenda ser resolvida.
+static func presente_da(fase_id: int) -> Dictionary:
+	return (dados().get("_presentes", {}) as Dictionary).get(str(fase_id), {}) as Dictionary
+
+
 func build(sorteio: Dictionary, seed_value: int) -> void:
 	quem = str(sorteio.get("quem", ""))
 	nome = str(sorteio.get("nome", ""))
@@ -85,5 +97,16 @@ func _process(dt: float) -> void:
 		rotation.y = lerp_angle(rotation.y, alvo, clampf(dt * 2.0, 0.0, 1.0))
 	_cd -= dt
 	if d < FALA_DE and _cd <= 0.0 and not tropeiro.is_speaking():
-		tropeiro.say("%s: %s" % [nome, curiosidade], 9.0)
+		if _hora_do_presente():
+			tropeiro.say("%s: %s" % [nome, str(presente.get("fala", ""))], 9.0)
+			entregou.emit(str(presente.get("id", "")))
+		else:
+			tropeiro.say("%s: %s" % [nome, curiosidade], 9.0)
 		_cd = 24.0
+
+
+## A fenda foi resolvida e o item ainda não é do jogador: é hora de entregar.
+func _hora_do_presente() -> bool:
+	if presente.is_empty() or not resolvida.is_valid() or not ja_tem.is_valid():
+		return false
+	return bool(resolvida.call()) and not bool(ja_tem.call())

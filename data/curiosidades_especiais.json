@@ -1,5 +1,37 @@
 {
-  "_leia": "RASCUNHO do Claude, ainda sem a revisão do usuário (fatos e tom). Cada fenda sorteia UM destes dois personagens e UMA das curiosidades dele (scripts/npc/especial.gd). Chave = nome do modelo em art/modelos/personagens/. Mantenha cada texto curto (cabe num balão).",
+  "_leia": "RASCUNHO do Claude, ainda sem a revisão do usuário (fatos e tom). Cada fenda sorteia UM destes dois personagens e UMA das curiosidades dele (scripts/npc/especial.gd). Chave = nome do modelo em art/modelos/personagens/. Depois que a fenda é resolvida, o especial entrega o presente da fase (\"_presentes\", chave = número da fase): vira a flag item_<id> no salvamento.",
+  "_presentes": {
+    "1": {
+      "id": "borduna",
+      "nome": "Borduna",
+      "fala": "Resolveu o enrosco, hein? Leva esta borduna: é boa de mão quando o caminho aperta.",
+      "efeito": "É a sua arma na luta com os chefões."
+    },
+    "3": {
+      "id": "botas",
+      "nome": "Botas de morro",
+      "fala": "Essas botas de sola grossa aguentam qualquer barranco. Toma, que tu vai precisar nos morros.",
+      "efeito": "Você sobe os morros bem mais depressa."
+    },
+    "5": {
+      "id": "madrinha",
+      "nome": "Mula madrinha",
+      "fala": "A madrinha guia a tropa pelo cincerro. Agora ela guia a tua mula também.",
+      "efeito": "A sua mula atende o assobio de mais longe e vem mais depressa."
+    },
+    "7": {
+      "id": "arreio",
+      "nome": "Arreio",
+      "fala": "Este arreio é de couro bom, feito para quem encara o que vem. Guarda, que um dia serve.",
+      "efeito": "Uma arma que ainda vamos desenvolver."
+    },
+    "9": {
+      "id": "facao",
+      "nome": "Facão",
+      "fala": "Leva este facão. O Comandante Corvo não espera por ninguém: tu precisa do ferro na mão.",
+      "efeito": "Seu golpe fica mais forte, principalmente contra o Comandante Corvo."
+    }
+  },
   "seu_bento": {
     "nome": "Seu Bento",
     "curiosidades": [

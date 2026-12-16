@@ -62,6 +62,8 @@ var _guarda_t := 0.0
 var _avisou_guarda := false
 var _dicas: Dictionary = {}
 var _rebenque: Node3D
+## Qual arma está na mão: "rebenque" (padrão), "borduna" (1ª fenda) ou "facao" (5ª fenda).
+var arma := "rebenque"
 var _sfx: AudioStreamPlayer
 var _snd := {}
 
@@ -320,6 +322,25 @@ func _build_rebenque() -> void:
 	_rebenque.rotation = Vector3(0.55, 0.0, -0.2)
 	_rebenque.visible = false
 	player.camera.add_child(_rebenque)
+	_montar_arma(arma)
+
+
+## Troca a arma da mão (o item da fenda). O nó e o balanço do golpe são os mesmos.
+func equipar(nome: String) -> void:
+	arma = nome
+	if _rebenque != null:
+		_montar_arma(nome)
+
+
+func _montar_arma(nome: String) -> void:
+	for c in _rebenque.get_children():
+		c.queue_free()
+	if nome == "borduna":
+		_arma_borduna()
+		return
+	if nome == "facao":
+		_arma_facao()
+		return
 	var cabo := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.018
@@ -345,6 +366,66 @@ func _build_rebenque() -> void:
 	tala.material_override = Rig.mat(Color(0.16, 0.1, 0.06), 0.7)
 	tala.position.y = 0.5
 	_rebenque.add_child(tala)
+
+
+## A borduna: um cacete de madeira escura, grosso na ponta, com nós.
+func _arma_borduna() -> void:
+	var corpo := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.055
+	cm.bottom_radius = 0.02
+	cm.height = 0.56
+	cm.radial_segments = 8
+	corpo.mesh = cm
+	corpo.material_override = Rig.mat(Color(0.26, 0.15, 0.08), 0.85)
+	corpo.position.y = 0.22
+	_rebenque.add_child(corpo)
+	for k in 3:
+		var no := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.02
+		sm.height = 0.04
+		no.mesh = sm
+		no.material_override = Rig.mat(Color(0.2, 0.11, 0.06), 0.9)
+		no.position = Vector3(0.05 * (1.0 if k % 2 == 0 else -1.0), 0.32 + k * 0.07, 0.03)
+		_rebenque.add_child(no)
+	var tira := MeshInstance3D.new()
+	var tm := CylinderMesh.new()
+	tm.top_radius = 0.024
+	tm.bottom_radius = 0.024
+	tm.height = 0.1
+	tira.mesh = tm
+	tira.material_override = Rig.mat(Color(0.55, 0.4, 0.22), 0.8)
+	tira.position.y = 0.02
+	_rebenque.add_child(tira)
+
+
+## O facão: lâmina larga de aço, guarda de latão e cabo de couro.
+func _arma_facao() -> void:
+	var cabo := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.02
+	cm.bottom_radius = 0.022
+	cm.height = 0.15
+	cm.radial_segments = 6
+	cabo.mesh = cm
+	cabo.material_override = Rig.mat(Color(0.2, 0.12, 0.07), 0.8)
+	cabo.position.y = 0.06
+	_rebenque.add_child(cabo)
+	var guarda := MeshInstance3D.new()
+	var gm := BoxMesh.new()
+	gm.size = Vector3(0.1, 0.02, 0.03)
+	guarda.mesh = gm
+	guarda.material_override = Rig.mat(Color(0.7, 0.55, 0.25), 0.4)
+	guarda.position.y = 0.14
+	_rebenque.add_child(guarda)
+	var lamina := MeshInstance3D.new()
+	var lm := BoxMesh.new()
+	lm.size = Vector3(0.055, 0.46, 0.012)
+	lamina.mesh = lm
+	lamina.material_override = Rig.mat(Color(0.7, 0.72, 0.76), 0.3)
+	lamina.position.y = 0.38
+	_rebenque.add_child(lamina)
 
 
 # ---------------------------------------------------------------- a luta
@@ -384,7 +465,7 @@ func golpear() -> String:
 		if sobram == 0 or vida <= 0:
 			_vencer()
 		return "fita"
-	vida = maxi(vida - int(dados.get("dano_golpe", 1)), 0)
+	vida = maxi(vida - int(dados.get("dano_golpe", 1)) - (1 if arma == "facao" else 0), 0)
 	_tocar("ferro")
 	_dica("golpe")
 	if vida <= 0:
