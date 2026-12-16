@@ -1853,3 +1853,23 @@ Cinco modelos novos do Blender (`Conteúdo/arte/personagens/`) entraram no jogo 
   --um <glb> <json> <png> <origem>`. A saída está em `Conteúdo/Modelos-Jogo/01-personagens/{bando_corvo,tropeiro_espera}/`.
 - **Falta** (os outros do pacote): Dona Firmina (8 versões), Seu Bento (3) e os 3 trajes (capa de couro, poncho de lã,
   lenço e guaiaca).
+
+## Etapa 35 (15/12/2026 — Seu Bento e Dona Firmina: os especiais da fenda)
+**Decisão do usuário**: o Seu Bento e a Dona Firmina são **especiais**: ficam **perto de onde haverá uma fenda**,
+contam **só uma curiosidade** (nada de missão) e **cada fenda sorteia um deles**.
+- **`scripts/npc/especial.gd` (novo, `class_name Especial`)**: um `Tropeiro` com o modelo da pessoa, parado a
+  3,6 m do esconderijo que **guarda a fenda** (a de verdade, não os 2 falsos). Acompanha o jogador com a cabeça
+  (30 m), vira o corpo para ele (12 m) e, a menos de 7 m, solta a curiosidade num balão (9 s, repete a cada 24 s).
+  `Especial.sortear(semente, fase)` escolhe **quem** e **qual curiosidade** só pela semente: o mesmo lugar, a
+  mesma pessoa. O `main.gd` chama `_build_especial()` dentro do `_build_fenda()` (aparece mesmo depois de a fenda
+  ser resolvida: é cenário).
+- **`data/curiosidades_especiais.json` (novo)**: 5 curiosidades do tropeirismo para cada um. **RASCUNHO do Claude,
+  sem a revisão do usuário** (fatos e tom). A chave do arquivo é o nome do modelo.
+- **Modelos** (`seu_bento.glb`, `dona_firmina.glb`): otimizados direto no Blender (o `.bat` ainda duplicaria as
+  pastas de `arte/personagens/`). Escolhi **a versão mais nova de cada**: `Seu-Bento-Caminhada.blend` e
+  `Dona-Firmina-Chapeu-com-Laco.blend`. **A Dona Firmina tem a mesma base da `tropeira_espera`** (27.974 triângulos e
+  1,22 × 0,9 × 1,74 m nas duas): as duas são o mesmo modelo.
+- **Cuidado**: a fenda só existe nas Fases 1, 3, 5, 7 e 9 (`FENDAS_SECRETAS`), então é só nelas que um especial aparece.
+  E, como o especial fica ao lado da fenda, ele **entrega a posição dela** (decisão do usuário: "perto de onde haverá").
+- **Conferido**: captura `--fenda --dist=7` na Fase 1 (Dona Firmina ao lado do cocho de sal, com o balão). **Autoteste e
+  bench não rodados** (o usuário mandou parar com o autoteste).

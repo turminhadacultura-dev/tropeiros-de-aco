@@ -1,0 +1,23 @@
+{
+  "_leia": "RASCUNHO do Claude, ainda sem a revisão do usuário (fatos e tom). Cada fenda sorteia UM destes dois personagens e UMA das curiosidades dele (scripts/npc/especial.gd). Chave = nome do modelo em art/modelos/personagens/. Mantenha cada texto curto (cabe num balão).",
+  "seu_bento": {
+    "nome": "Seu Bento",
+    "curiosidades": [
+      "A mula madrinha leva um cincerro no pescoço. As outras andam atrás do som, como quem segue uma voz conhecida.",
+      "Daqui as tropas levavam muares até a Feira de Sorocaba, em São Paulo. Era lá que as mulas mudavam de dono.",
+      "O pouso se escolhe pela água e pelo pasto. Mula sem capim não anda no dia seguinte.",
+      "Uma tropa grande tinha algumas centenas de mulas. Todo fim de tarde alguém contava as cabeças, uma por uma.",
+      "Sal, couro, erva-mate, tecido... o que a tropa levava e trazia dava um livro inteiro."
+    ]
+  },
+  "dona_firmina": {
+    "nome": "Dona Firmina",
+    "curiosidades": [
+      "Mula não é teimosa à toa: é esperta. Só pisa onde acha que o chão aguenta.",
+      "A carga se reparte igual dos dois lados da cangalha. Peso torto machuca o lombo e deixa a mula assustada.",
+      "Tropeiro que se preza olha o casco das mulas toda noite. Ferradura solta é um dia perdido.",
+      "Muita vila do Paraná nasceu de um pouso: a tropa parava para descansar e o rancho virava povoado.",
+      "O fogo é a primeira coisa que se acende no pouso e a última que se apaga."
+    ]
+  }
+}

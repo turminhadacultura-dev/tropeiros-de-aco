@@ -202,6 +202,7 @@ var _proximo_trem_quadro := -1
 var _fenda_lugares: Array = []
 var _esconderijos: Array[Node3D] = []
 var _fenda: Fenda
+var _especial: Especial
 var _dimensao: Dimensao
 ## A fenda está mudando de estado (entrando ou saindo): durante o clarão o
 ## [E] e o Esc não podem abrir uma segunda Dimensão.
@@ -4432,6 +4433,8 @@ func _build_fenda() -> void:
 		var rumo := l["rumo"] as Vector3
 		n.rotation.y = atan2(rumo.x, rumo.z)
 		_esconderijos.append(n)
+		if bool(l["tem_fenda"]):
+			_build_especial(pos, rumo)
 		if bool(l["tem_fenda"]) and not _fenda_resolvida(_fase.id_atual):
 			_fenda = Fenda.new()
 			_fenda.name = "Fenda"
@@ -4440,6 +4443,24 @@ func _build_fenda() -> void:
 			var atras := pos - rumo * 1.9
 			atras.y = world.height_at(atras.x, atras.z)
 			_fenda.global_position = atras
+
+
+## O Seu Bento ou a Dona Firmina (sorteado pela semente da fase) parado ao lado do
+## esconderijo que guarda a fenda: só conta uma curiosidade (`Especial`).
+func _build_especial(pos: Vector3, rumo: Vector3) -> void:
+	var sorteio := Especial.sortear(_semente, _fase.id_atual)
+	if sorteio.is_empty():
+		return
+	var lado := Vector3(-rumo.z, 0.0, rumo.x)
+	var p := pos + lado * 3.6 + rumo * 1.5
+	p.y = world.height_at(p.x, p.z)
+	_especial = Especial.new()
+	_especial.name = "Especial"
+	add_child(_especial)
+	_especial.global_position = p
+	_especial.rotation.y = atan2(rumo.x, rumo.z)
+	_especial.player = player
+	_especial.build(sorteio, _semente * 3 + _fase.id_atual)
 
 
 ## A fenda desta fase já foi resolvida?
