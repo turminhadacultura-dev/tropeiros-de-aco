@@ -4,7 +4,10 @@ Jogo em Godot 4.7.2 (GDScript), tudo gerado por código. O `LEIAME.md` descreve 
 O `README.md` é a vitrine do repositório no GitHub (as fotos dele estão em `docs/img/`).
 A pasta fica no OneDrive e é aberta em dois PCs (notebook RTX 3050 e desktop RTX 3060).
 
-## Rodar e testar (sempre depois de mudar código)
+## Rodar e testar (só quando o usuário pedir — decisão de 16/12/2026)
+
+Não rode autoteste, bench nem capturas por conta própria depois de mudar código: diga o que
+mudou e ofereça o teste. Os comandos abaixo valem quando o usuário pedir.
 
 O Godot vem do winget (`winget install GodotEngine.GodotEngine`). O console fica em
 `%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine...\Godot_v4.7.2-stable_win64_console.exe`.
@@ -2148,12 +2151,20 @@ já existia em 4 pelagens) e o Chico fala por **legenda + voz da narração** (T
   - **Armadilha confirmada:** duas rodadas deram a falha falsa "a fenda resolvida fica salva" porque **outro Godot rodava
     ao mesmo tempo** (o hook do fim do turno dispara um autoteste próprio). Antes de rodar, `Get-Process Godot*` e
     esperar acabar (`Wait-Process`); o número que vale é o da rodada sem concorrência.
-- **Pendente:** o espelho Android não foi sincronizado; os 3 sons acima; o texto das falas é rascunho meu e passa pela
-  sua revisão (tom, regionalismo). **O commit e a tag da Etapa 40 são do usuário** (comandos abaixo, no fim da conversa).
+- **Sons da mula (17/12/2026):** agora **sintetizados por código** em `audio.gd` (`make_relincho`, `make_bufo`, `make_bebendo`,
+  via `Ambience.efeito()`, que cai neles quando não há `.ogg`; um `.ogg` gravado em `audio/efeitos/` passa na frente).
+  Falta só ouvir e ajustar o gosto. Os textos das falas foram **aprovados pelo usuário** (17/12/2026).
+- **Pendente:** o espelho Android não foi sincronizado. **O commit e a tag da Etapa 40 são do usuário** (comandos abaixo, no fim da conversa).
 
-## Etapas 41 a 44 (PLANEJADAS em 16/12/2026 — inventário, fome/sede, comida, roupa de inverno)
+## Etapas 41 a 44 (17/12/2026 — inventário, fome/sede, frio e água fervida)
 
-Nada implementado. O plano completo, com os passos por etapa e as **4 decisões que faltam do usuário**, está em
-`Conteúdo/documentos/PLANO-INVENTARIO-FOME-SEDE.md`. Ordem: **41** inventário (itens que já existem, sem fome) →
-**42** fome, sede e cantil → **43** comida no mundo e cozinhar → **44** roupa de inverno e frio. A **Etapa 40** (a vida da
-madrinha) foi validada na 3060 em 16/12/2026 (380 OK, TUDO OK; bench 113,6 FPS) e só falta o commit + tag.
+Código em `inventario.gd`, `necessidades.gd`, `bolsa_ui.gd` e `main.gd` (`_atualizar_provisoes`, `_foco_provisoes`,
+`_test_provisoes`; `--so=inventario` ou `--so=necessidades`, **12 checagens, TUDO OK** no notebook, 17/12/2026).
+**Decisões do usuário (17/12/2026):**
+1. Fome/sede/frio em zero: **perde 1 de vida a cada 40 s, sem morrer** (para em 1 coração), sem regenerar e 18% mais lento.
+2. Medidores: fome 15 min, sede 12 min (correndo, 25% mais rápido).
+3. **Frio = terceiro medidor** ("Calor"): na Fase 9 sem o poncho cai em 14 min; perto do fogo ou fora da geada volta; com o
+   poncho não cai. A barra só aparece na Fase 9 ou quando o calor está baixo.
+4. **Água do rio é crua**: encher no rio dá cantil cru; o cantil cru não se bebe, **[E] perto do fogo ferve** (ou "Ferver" na
+   bruaca). A água do pouso já vem boa. Estado em `dados.crua`.
+Pendente: validação do autoteste completo e do bench na 3060; ícones são placeholders; commit e tag do usuário.

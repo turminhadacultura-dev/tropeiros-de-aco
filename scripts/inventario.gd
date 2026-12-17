@@ -12,6 +12,7 @@ func _init(flags: Dictionary) -> void:
 			"equipado": {"arma": "rebenque"}, "goles": 4, "coletas": {}
 		}
 	dados = flags["inventario"]
+	dados.merge({"crua": false})  # a água do cantil veio do rio e ainda não foi fervida
 	for id in ["botas", "borduna", "facao", "madrinha"]:
 		if flags.get("item_" + id, false) and contar(id) == 0:
 			adicionar(id)
@@ -51,6 +52,11 @@ func usar(id: String, perto_do_fogo: bool) -> String:
 	if id == "cantil":
 		if dados.goles <= 0:
 			return "Cantil vazio. Olhe para a água na margem e aperte E."
+		if dados.crua:
+			if perto_do_fogo:
+				dados.crua = false
+				return "Água fervida. Já pode beber."
+			return "Água do rio, crua. Ferva o cantil no fogo de uma toca ou pouso."
 		if dados.sede >= 0.99:
 			return "Chico já matou a sede."
 		dados.goles -= 1

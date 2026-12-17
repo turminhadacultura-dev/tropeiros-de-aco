@@ -4221,6 +4221,7 @@ func _prompt_text() -> String:
 		"pinhao": return "[E] Recolher pinhão"
 		"mantimentos": return "[E] Pegar mantimentos e encher o cantil"
 		"assar": return "[E] Assar pinhão"
+		"ferver": return "[E] Ferver a água do cantil"
 		"chefe":
 			return _chefe_prompt
 		"target":
@@ -4491,7 +4492,7 @@ func _interact() -> void:
 		"corda":
 			_via_corda()
 			return
-		"agua", "pinhao", "mantimentos", "assar":
+		"agua", "pinhao", "mantimentos", "assar", "ferver":
 			_coletar_provisao()
 			return
 		"target":
@@ -10507,10 +10508,18 @@ func _atualizar_provisoes(delta: float) -> void:
 	player.ritmo_viagem = 1.0
 	if not livre:
 		return
-	_necessidades.passar(delta, player.is_running())
+	_necessidades.passar(delta, player.is_running(), _fase.id_atual, _junto_ao_fogo(player.global_position))
 	player.ritmo_viagem = _necessidades.ritmo(_fase.id_atual)
 	_bruaca.barras.Fome.value = _bolsa.dados.fome
 	_bruaca.barras.Sede.value = _bolsa.dados.sede
+	_bruaca.barras.Frio.value = _bolsa.dados.frio
+	_bruaca.barras.Frio.get_parent().visible = _fase.id_atual == 9 or _bolsa.dados.frio < 0.99
+	if _necessidades.dreno(delta) and vida > 1:
+		vida -= 1
+		_since_hurt = 0.0
+		ui.set_vida(vida, VIDA_MAX)
+		ui.flash_hurt()
+		ui.show_toast("Chico está fraco de %s." % ("sede" if _bolsa.dados.sede <= 0 else ("fome" if _bolsa.dados.fome <= 0 else "frio")), 3.0)
 	if _bolsa.dados.fome < 0.2 and not _aviso_fome:
 		ui.show_toast("Estômago roncando. Abra a bruaca [I] e escolha o que comer.", 5)
 	if _bolsa.dados.sede < 0.2 and not _aviso_sede:
@@ -10520,6 +10529,13 @@ func _atualizar_provisoes(delta: float) -> void:
 	if _necessidades.frio(_fase.id_atual) and not _flags.has("avisou_geada"):
 		ui.show_toast("O frio pesa nas pernas. Abra a bruaca [I] e vista o poncho.", 7.0)
 		_flags.avisou_geada = true
+
+## A água do pouso é de poço guardado e já vem fervida; a do rio é crua.
+func _agua_do_pouso() -> bool:
+	for c in world.pouso_points:
+		if player.global_position.distance_squared_to(c) < 49:
+			return true
+	return false
 
 func _junto_ao_fogo(p: Vector3) -> bool:
 	for c in world.site_points:
@@ -10535,6 +10551,9 @@ func _foco_provisoes(p: Vector3, olhar: Vector3) -> void:
 		return
 	if _bolsa.contar("pinhao") and _junto_ao_fogo(p):
 		_focus_kind = "assar"
+		return
+	if _bolsa.dados.crua and _bolsa.dados.goles > 0 and _junto_ao_fogo(p):
+		_focus_kind = "ferver"
 		return
 	for i in world.pouso_points.size():
 		_coleta = "%d_p%d" % [_fase.id_atual, i]
@@ -10570,6 +10589,11 @@ func _coletar_provisao() -> void:
 		_focus_kind = ""
 		_usar_provisao("pinhao")
 		return
+	if _focus_kind == "ferver":
+		_focus_kind = ""
+		_usar_provisao("cantil")
+		return
+	var no_pouso := _focus_kind == "mantimentos" or (_focus_kind == "agua" and _agua_do_pouso())
 	if _focus_kind != "agua":
 		if _bolsa.dados.coletas.has(_coleta):
 			return
@@ -10577,7 +10601,9 @@ func _coletar_provisao() -> void:
 		_bolsa.adicionar("pinhao" if _focus_kind == "pinhao" else "charque")
 	if _focus_kind != "pinhao":
 		_bolsa.dados.goles = 4
-	ui.show_toast("Pinhão na bruaca. Asse perto do fogo." if _focus_kind == "pinhao" else "Cantil cheio. Use [B] para beber.", 3.0)
+		_bolsa.dados.crua = not no_pouso
+	var cheio := "Cantil cheio. Use [B] para beber." if no_pouso else "Cantil cheio de água crua. Ferva no fogo antes de beber."
+	ui.show_toast("Pinhão na bruaca. Asse perto do fogo." if _focus_kind == "pinhao" else cheio, 3.0)
 	_focus_kind = ""
 	_save_progress()
 
@@ -10604,6 +10630,26 @@ func _test_provisoes() -> bool:
 	copia.parse(cfg.encode_to_text())
 	var volta := Inventario.new(copia.get_value("progresso", "flags"))
 	ok = _check(volta.dados.goles == 3 and volta.dados.equipado.arma == "rebenque" and Necessidades.new(volta).ritmo(9) == 1.0, "poncho e equipamento persistem") and ok
+	# Frio e água crua (decisões de 17/12/2026)
+	var f2 := {}
+	var b2 := Inventario.new(f2)
+	var n2 := Necessidades.new(b2)
+	n2.passar(840, false, 9, false)
+	ok = _check(n2.fraco() and n2.dados.frio <= 0.001 and n2.dreno(41.0) and not n2.dreno(5.0), "frio zerado na geada drena vida") and ok
+	n2.passar(30, false, 9, true)
+	ok = _check(n2.dados.frio > 0.9, "o fogo esquenta") and ok
+	b2.dados.crua = true
+	var longe := b2.usar("cantil", false)
+	ok = _check(b2.dados.crua and b2.dados.goles == 4 and longe.contains("crua"), "água crua não se bebe") and ok
+	b2.usar("cantil", true)
+	b2.dados.sede = 0.2
+	b2.usar("cantil", false)
+	ok = _check(not b2.dados.crua and b2.dados.goles == 3 and b2.dados.sede > 0.5, "ferver no fogo e beber") and ok
+	var n3 := Necessidades.new(b2)
+	b2.adicionar("inverno")
+	b2.equipar("inverno")
+	n3.passar(840, false, 9, false)
+	ok = _check(n3.dados.frio > 0.99, "poncho segura o frio") and ok
 	return ok
 
 

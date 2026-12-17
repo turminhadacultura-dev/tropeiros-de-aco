@@ -58,7 +58,7 @@ func _ready() -> void:
 	add_child(painel)
 	painel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
 	painel.position += Vector2(22, -42)
-	for nome in ["Fome", "Sede"]:
+	for nome in ["Fome", "Sede", "Frio"]:
 		var linha := HBoxContainer.new()
 		painel.add_child(linha)
 		var texto := Label.new()
@@ -73,7 +73,7 @@ func _ready() -> void:
 		barra.step = 0.001
 		barra.show_percentage = false
 		var estilo := StyleBoxFlat.new()
-		estilo.bg_color = Color("edb969" if nome == "Fome" else "71cbea")
+		estilo.bg_color = Color("edb969" if nome == "Fome" else ("71cbea" if nome == "Sede" else "d9eef7"))
 		barra.add_theme_stylebox_override("fill", estilo)
 		linha.add_child(barra)
 		barras[nome] = barra
@@ -93,7 +93,7 @@ func _ready() -> void:
 
 func mostrar(b: Inventario, msg: String) -> void:
 	fundo.show()
-	resumo.text = "Saciedade %d%%     Hidratação %d%%     Cantil %d/4" % [100*b.dados.fome, 100*b.dados.sede, b.dados.goles]
+	resumo.text = "Saciedade %d%%     Hidratação %d%%     Calor %d%%     Cantil %d/4%s" % [100*b.dados.fome, 100*b.dados.sede, 100*b.dados.get("frio", 1.0), b.dados.goles, " (crua)" if b.dados.crua and b.dados.goles > 0 else ""]
 	aviso.text = msg
 	for filho in grade.get_children():
 		grade.remove_child(filho)
@@ -120,7 +120,7 @@ func mostrar(b: Inventario, msg: String) -> void:
 		elif item.empilha:
 			acao = ("Assar" if id == "pinhao" else "Comer") + "  × %d" % b.contar(id)
 		elif id == "cantil":
-			acao = "Beber"
+			acao = "Ferver" if b.dados.crua else "Beber"
 		elif id == "madrinha":
 			acao = "Na tropa"
 		botao.text = "%s  %s\n%s" % [item.icone, item.nome, acao]
