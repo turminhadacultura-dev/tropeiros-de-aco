@@ -1,0 +1,128 @@
+extends CanvasLayer
+
+signal escolhido(id: String)
+signal fechar
+signal abrir
+var fundo := ColorRect.new()
+var grade := GridContainer.new()
+var aviso := Label.new()
+var painel := VBoxContainer.new()
+var fraqueza := ColorRect.new()
+var barras := {}
+var resumo := Label.new()
+
+func _ready() -> void:
+	layer = 6
+	for tela in [fraqueza, fundo]:
+		add_child(tela)
+		tela.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tela.hide()
+	fraqueza.color = Color(0.36, 0.21, 0.1, 0.12)
+	fraqueza.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fundo.color = Color("0b1315de")
+	var centro := CenterContainer.new()
+	fundo.add_child(centro)
+	centro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var coluna := VBoxContainer.new()
+	coluna.add_theme_constant_override("separation", 14)
+	var moldura := PanelContainer.new()
+	var couro := StyleBoxFlat.new()
+	couro.bg_color = Color("202b29")
+	couro.border_color = Color("aa8150")
+	couro.set_border_width_all(2)
+	couro.set_corner_radius_all(12)
+	couro.set_content_margin_all(24)
+	moldura.add_theme_stylebox_override("panel", couro)
+	centro.add_child(moldura)
+	moldura.add_child(coluna)
+	var titulo := Label.new()
+	titulo.text = "BRUACA   /   Provisões e equipamento"
+	titulo.add_theme_font_size_override("font_size", 24)
+	titulo.modulate = Color("efcb89")
+	coluna.add_child(titulo)
+	coluna.add_child(resumo)
+	grade.columns = 3
+	grade.add_theme_constant_override("h_separation", 10)
+	grade.add_theme_constant_override("v_separation", 10)
+	resumo.modulate = Color("b3d9d0")
+	aviso.modulate = Color("ebcf9d")
+	for texto in [resumo, aviso]:
+		texto.add_theme_font_size_override("font_size", 18)
+	coluna.add_child(grade)
+	coluna.add_child(aviso)
+	var voltar := Button.new()
+	voltar.text = "Voltar à trilha   [I]"
+	voltar.custom_minimum_size.y = 46
+	voltar.pressed.connect(func(): fechar.emit())
+	coluna.add_child(voltar)
+	add_child(painel)
+	painel.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	painel.position += Vector2(22, -42)
+	for nome in ["Fome", "Sede"]:
+		var linha := HBoxContainer.new()
+		painel.add_child(linha)
+		var texto := Label.new()
+		texto.text = nome
+		texto.custom_minimum_size.x = 50
+		texto.add_theme_constant_override("outline_size", 5)
+		linha.add_child(texto)
+		var barra := ProgressBar.new()
+		barra.custom_minimum_size = Vector2(96, 10)
+		barra.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		barra.max_value = 1
+		barra.step = 0.001
+		barra.show_percentage = false
+		var estilo := StyleBoxFlat.new()
+		estilo.bg_color = Color("edb969" if nome == "Fome" else "71cbea")
+		barra.add_theme_stylebox_override("fill", estilo)
+		linha.add_child(barra)
+		barras[nome] = barra
+	painel.add_theme_constant_override("separation", 2)
+	var tecla := Label.new()
+	tecla.text = "[I] Bruaca  [B] Beber"
+	tecla.add_theme_constant_override("outline_size", 5)
+	painel.add_child(tecla)
+	if DisplayServer.is_touchscreen_available():
+		tecla.hide()
+		var abrir_btn := Button.new()
+		abrir_btn.text = "Bruaca"
+		abrir_btn.custom_minimum_size.y = 52
+		abrir_btn.pressed.connect(abrir.emit)
+		painel.add_child(abrir_btn)
+	painel.hide()
+
+func mostrar(b: Inventario, msg: String) -> void:
+	fundo.show()
+	resumo.text = "Saciedade %d%%     Hidratação %d%%     Cantil %d/4" % [100*b.dados.fome, 100*b.dados.sede, b.dados.goles]
+	aviso.text = msg
+	for filho in grade.get_children():
+		grade.remove_child(filho)
+		filho.queue_free()
+	for id in b.itens:
+		if not b.contar(id):
+			continue
+		var item: Dictionary = b.itens[id]
+		var botao := Button.new()
+		botao.custom_minimum_size = Vector2(221, 76)
+		botao.add_theme_font_size_override("font_size", 18)
+		var estilo := StyleBoxFlat.new()
+		estilo.bg_color = Color("364644")
+		estilo.set_corner_radius_all(6)
+		botao.add_theme_stylebox_override("normal", estilo)
+		var destaque := estilo.duplicate() as StyleBoxFlat
+		destaque.bg_color = Color("54645a")
+		botao.add_theme_stylebox_override("hover", destaque)
+		botao.add_theme_stylebox_override("pressed", destaque)
+		var acao := "Equipar"
+		if b.dados.equipado.get(item.tipo) == id:
+			acao = "Em uso"
+			botao.modulate = Color("f7d48b")
+		elif item.empilha:
+			acao = ("Assar" if id == "pinhao" else "Comer") + "  × %d" % b.contar(id)
+		elif id == "cantil":
+			acao = "Beber"
+		elif id == "madrinha":
+			acao = "Na tropa"
+		botao.text = "%s  %s\n%s" % [item.icone, item.nome, acao]
+		botao.pressed.connect(escolhido.emit.bind(id))
+		grade.add_child(botao)

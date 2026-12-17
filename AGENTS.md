@@ -6,6 +6,10 @@ A pasta fica no OneDrive e é aberta em dois PCs (notebook RTX 3050 e desktop RT
 
 ## Rodar e testar (sempre depois de mudar código)
 
+Em todas as dez fases há dois tipos de lugar. Os **pousos** são pontos de parada da trilha, com descanso e retorno após desmaio. Cada pouso deve ter identidade própria, baseada no lugar e na época da fase. Na era ferroviária, as estações cumprem essa função. As **tocas do Corvo** são esconderijos do bando, acessados pela picada. Nelas, Chico Léguas cumpre desafios e segue as pistas de Joaquim para encontrar a próxima toca. A última leva ao confronto e à pista final da fase.
+
+No código, pousos usam `Rancho` e `world.pouso_points`. Tocas usam `CampSite` e `world.site_points`.
+
 O Godot vem do winget (`winget install GodotEngine.GodotEngine`). O console fica em
 `%LOCALAPPDATA%\Microsoft\WinGet\Packages\GodotEngine...\Godot_v4.7.2-stable_win64_console.exe`.
 
@@ -1733,3 +1737,30 @@ Fase 4 eram **mudas**, e a chuva era um chiado sintetizado.
 - **Próxima**: os efeitos que o usuário baixar (`..\..\..\Conteúdo\_tools\audio\baixados\` →
   `efeito_para_ogg.py`), ligados pelo mesmo `Ambience.efeito()`.
 
+## Fase 6 — construções de Capão Alto (16/12/2026)
+
+- Os quatro pousos da trilha recebem anexos laterais em `ambiente_trilha.gd`.
+  A sequência é barracão, curral, casarão e galpão, com muros de taipa na
+  galeria existente e colisão pelas malhas. Os esconderijos do Corvo conservam
+  seu cenário original.
+- O portão da arena do Capataz conserva a largura, a passagem e os três alvos.
+- Autoteste e bench pendentes para a noite na RTX 3060.
+
+## Identidade dos quatro pousos de cada fase (16/12/2026)
+
+- A Fase 1 já usa quatro bases diferentes. Nas outras fases, as bases repetidas
+  recebem anexos ou marcos da era, fora do terreiro e do acesso à porta.
+- As capturas dos quatro pousos de uma fase são geradas com
+  `--fase=N --hour=12 --shot=build/pousos/fN.png --todos_pousos`.
+- Autoteste e bench solicitados ao PC_QUARTO pelo pedido 20261216-192400-867.
+
+
+## Terrenos e provisões (16/12/2026, em validação)
+
+- As fases usam `terreno.forma` de `data/fases.json`. O vale original continua na Fase 1. As outras formas em `worldgen.gd` seguem a trilha. A altura da picada é preparada antes dos canais, fendas e arena. `paisagem_eras.gd` monta quarteirões, marcos de relevo e escadas. O shader projeta rocha também nos planos verticais.
+- Pousos e estações oferecem charque uma vez e água à vontade. Cada toca vencida entrega comida. O fogo de pouso ou toca permite assar pinhão. As arenas conservam os chefões existentes. Durante a luta os medidores e as penalidades ficam suspensos.
+- Tocas 4, 7 e 9 do Guartelá ficam no alto. A pé, use E nos mourões vermelhos para subir ou descer. A travessia é assistida. Os núcleos das tocas 2, 4, 7 e 9 são ativados por aproximação e salvos. A arena está no fundo. Há dicas de busca após 150 segundos nas fases novas.
+- I abre a bruaca, B bebe um dos quatro goles, E coleta, enche ou assa. Fome em 15 minutos e sede em 12, gasto 25% maior correndo. Dormir custa 55 segundos de provisões. Sem comida ou água o ritmo cai e a vida não regenera. O poncho vem na bruaca na Fase 9 e precisa ser equipado para afastar a lentidão do frio. Os ícones são provisórios.
+- Inventário e necessidades viajam nas flags. O carregamento lê as flags antigas de botas, borduna, facão e madrinha. Para saves anteriores à mudança de relevo nas fases 2–10, a posição retorna ao trecho mais próximo da trilha mantendo o progresso.
+- Capturas com `--shot=build/f9.png --fase=9 --inventario` e `--shot=build/corda.png --fase=10 --corda=0` (ou com `--descer`). A opção `--bruaca` segue reservada ao puzzle da fenda.
+- Importação, parse, capturas das dez fases, medição da geometria e conferência isolada do ConfigFile realizadas no notebook. Faltam o percurso jogado, o autoteste e o bench na RTX 3060, a cargo do usuário. Filtros novos do autoteste: `--so=terreno` com `--fase=N`, `--so=inventario` e `--so=necessidades`. Não houve sincronização Android, commit ou tag.

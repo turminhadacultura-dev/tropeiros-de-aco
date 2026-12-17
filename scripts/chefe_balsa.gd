@@ -1,5 +1,5 @@
 class_name ChefeBalsa
-extends Chefe
+extends "res://scripts/chefe_ciclo.gd"
 ## A Balsa de Ferro (Etapa 20): chefe da Fase 5, nas Corredeiras do Rio Iapó.
 ##
 ## Três ataques: correnteza em faixa, rede lançada e redemoinho.
@@ -16,23 +16,9 @@ var balsa: Node3D
 var cabine: Node3D
 var motorista: Tropeiro
 var valvulas: Array[MeshInstance3D] = []
-var valvulas_fechadas := 0
-## Até onde o golpe alcança uma válvula (maior com o modelo do Blender: as válvulas ficam no alto).
-var _alcance := 2.5
-var _mat_aviso: StandardMaterial3D
 var _mat_valvula: StandardMaterial3D
 var _mat_valvula_fechada: StandardMaterial3D
-var _faixa: MeshInstance3D
-var _rede: MeshInstance3D
-var _anel: MeshInstance3D
 var _ancora: MeshInstance3D
-var _fala: Label3D
-var _fala_t := 0.0
-var _t := 0.0
-var _pausa := 1.5
-var _travado_t := 0.0
-var _angulo := 0.0
-var _alvo_rede := Vector3.ZERO
 
 
 func build(p_world: WorldGen, p_player: Player, p_dados: Dictionary, _sounds: Dictionary) -> void:
@@ -41,7 +27,6 @@ func build(p_world: WorldGen, p_player: Player, p_dados: Dictionary, _sounds: Di
 	dados = p_dados
 	recarga = {"correnteza": 2.0, "rede": 3.0, "redemoinho": 4.0}
 	_rng.seed = 1935
-	_mat_aviso = Chefe.mat_aviso()
 	_mat_valvula = StandardMaterial3D.new()
 	_mat_valvula.albedo_color = VALVULA
 	_mat_valvula.emission_enabled = true
@@ -49,8 +34,15 @@ func build(p_world: WorldGen, p_player: Player, p_dados: Dictionary, _sounds: Di
 	_mat_valvula.emission_energy_multiplier = 1.5
 	_mat_valvula_fechada = Rig.mat(FERRO_ESCURO, 0.9)
 	_build_corpo()
-	_build_avisos()
-	recolher()
+	_ancora = MeshInstance3D.new()
+	var ferro := CylinderMesh.new()
+	ferro.top_radius = 0.12
+	ferro.bottom_radius = 0.25
+	ferro.height = 1.4
+	_ancora.mesh = ferro
+	_ancora.material_override = Rig.mat(FERRO, 0.9)
+	add_child(_ancora)
+	configurar(valvulas, _mat_valvula_fechada, ["rede", "correnteza", "redemoinho"])
 
 
 func _build_corpo() -> void:
@@ -109,249 +101,38 @@ func _build_corpo() -> void:
 			if v != null:
 				v.material_override = _mat_valvula
 				valvulas.append(v)
-		_alcance = 4.5
 		motorista.position = Vector3(0.0, 1.0, 3.4)
 
-	_fala = Label3D.new()
-	_fala.name = "FalaDaBalsa"
-	_fala.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_fala.no_depth_test = true
-	_fala.font_size = 34
-	_fala.outline_size = 10
-	add_child(_fala)
+
+func _rondar() -> void:
+	var ang := _relogio * 0.18
+	balsa.global_position = _chao(centro + Vector3(cos(ang), 0, sin(ang)) * 5)
+	_olhar(balsa, centro)
 
 
-func _build_avisos() -> void:
-	_faixa = _mesh_aviso()
-	_faixa.scale = Vector3(15.0, 0.03, 1.2)
-	add_child(_faixa)
-	_faixa.visible = false
-
-	_rede = _mesh_aviso()
-	_rede.scale = Vector3(0.12, 2.5, 4.0)
-	add_child(_rede)
-	_rede.visible = false
-
-	_anel = _mesh_aviso()
-	_anel.scale = Vector3(4.0, 0.03, 4.0)
-	add_child(_anel)
-	_anel.visible = false
-
-	_ancora = MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.12
-	cyl.bottom_radius = 0.25
-	cyl.height = 1.4
-	cyl.radial_segments = 8
-	_ancora.mesh = cyl
-	_ancora.material_override = Rig.mat(FERRO, 0.9)
-	add_child(_ancora)
-	_ancora.visible = false
+func _preparar(alvo: Vector3) -> void:
+	if ataque == "correnteza":
+		var eixo := (alvo - centro).slide(Vector3.UP).normalized()
+		_marcar(centro - eixo * 14, centro + eixo * 14, 1.7)
+	else:
+		_marcar(alvo, alvo, 3.0 if ataque == "rede" else 4.0)
 
 
-func _mesh_aviso() -> MeshInstance3D:
-	var no := MeshInstance3D.new()
-	var mesh := PlaneMesh.new()
-	mesh.size = Vector2(1.0, 1.0)
-	no.mesh = mesh
-	no.material_override = _mat_aviso
-	no.visible = false
-	no.rotation.x = -PI * 0.5
-	return no
+func _abre(atingiu: bool) -> bool:
+	return ataque in ["rede", "redemoinho"] and not atingiu
 
 
-func recolher() -> void:
-	estado = "guarda"
-	_t = 0.0
-	_pausa = 1.5
-	_travado_t = 0.0
-	global_position = _chao(centro)
-	balsa.global_position = global_position
-	_faixa.visible = false
-	_rede.visible = false
-	_anel.visible = false
-	_ancora.visible = false
+func _expor(aberto: bool) -> void:
+	super(aberto)
+	_ancora.visible = aberto
+	if aberto:
+		_ancora.global_position = balsa.global_position + balsa.global_basis.x * 3 + Vector3.UP * 0.7
+
+
+func _corpos() -> Array[Node3D]:
+	return [balsa]
+
+
+func _finalizar() -> void:
 	if motorista:
-		motorista.visible = true
-
-
-func _chao(p: Vector3) -> Vector3:
-	return Vector3(p.x, world.height_at(p.x, p.z) if world else p.y, p.z)
-
-
-func comecar() -> void:
-	if estado == "guarda":
-		estado = "rondando"
-		_t = 0.0
-
-
-func forcar(a: String, alvo: Vector3) -> void:
-	ataque = a
-	_alvo_rede = alvo
-	match a:
-		"correnteza":
-			_iniciar_correnteza()
-		"rede":
-			_iniciar_rede(alvo)
-		"redemoinho":
-			_iniciar_redemoinho(alvo)
-		"travado":
-			_estado_travado()
-		"vitoria":
-			derrotar()
-
-
-func _process(delta: float) -> void:
-	if world == null:
-		return
-	_descontar_recargas(delta)
-	if balsa == null:
-		return
-	_angulo += delta * 0.18
-	if estado in ["rondando", "guarda"]:
-		var p := centro + Vector3(cos(_angulo), 0.0, sin(_angulo)) * 6.0
-		balsa.global_position = _chao(p) + Vector3(0, 1.0, 0)
-		balsa.look_at(_chao(player.global_position), Vector3.UP)
-		return
-	if pausado:
-		return
-	_fala_t = maxf(_fala_t - delta, 0.0)
-	if _fala_t <= 0.0:
-		_fala.visible = false
-	_t -= delta
-	match estado:
-		"correnteza":
-			if _t <= 0.0:
-				_aplicar_correnteza()
-				estado = "rondando"
-				_faixa.visible = false
-		"rede":
-			if _t <= 0.0:
-				if Vector2(player.global_position.x - _alvo_rede.x, player.global_position.z - _alvo_rede.z).length() < 3.0:
-					acertou.emit("rede", (player.global_position - _alvo_rede).normalized() * 3.0)
-				estado = "rondando"
-				_rede.visible = false
-		"redemoinho":
-			if _t <= 0.0:
-				if Vector2(player.global_position.x - _alvo_rede.x, player.global_position.z - _alvo_rede.z).length() < 4.2:
-					acertou.emit("redemoinho", (player.global_position - _alvo_rede).normalized() * 4.5)
-				estado = "rondando"
-				_anel.visible = false
-		"travado":
-			_travado_t -= delta
-			if _travado_t <= 0.0:
-				estado = "rondando"
-				_ancora.visible = false
-				for v in valvulas:
-					v.material_override = _mat_valvula
-
-	if ia and estado == "rondando":
-		_pausa -= delta
-		if _pausa <= 0.0:
-			_pausa = _rng.randf_range(2.5, 4.5)
-			var opcoes := []
-			for k in recarga:
-				if float(recarga[k]) <= 0.0:
-					opcoes.append(k)
-			if not opcoes.is_empty():
-				var a := str(opcoes[_rng.randi() % opcoes.size()])
-				forcar(a, player.global_position)
-
-
-func _iniciar_correnteza() -> void:
-	estado = "correnteza"
-	ataque = "correnteza"
-	_t = _ataque("correnteza", "aviso", 1.4)
-	recarga["correnteza"] = _ataque("correnteza", "recarga", 5.0)
-	_faixa.visible = true
-	_faixa.global_position = _chao(centro) + Vector3(0, 0.12, 0)
-	_faixa.look_at(_chao(player.global_position), Vector3.UP)
-	_dizer("luta")
-
-
-func _aplicar_correnteza() -> void:
-	var meio := (_faixa.global_position - centro).normalized()
-	var lado := player.global_position - centro
-	if absf(lado.dot(meio) - 0.0) < 3.0:
-		acertou.emit("correnteza", meio * 5.0)
-
-
-func _iniciar_rede(alvo: Vector3) -> void:
-	estado = "rede"
-	ataque = "rede"
-	_t = _ataque("rede", "aviso", 1.2)
-	recarga["rede"] = _ataque("rede", "recarga", 5.5)
-	_alvo_rede = _chao(alvo)
-	_rede.visible = true
-	_rede.global_position = _alvo_rede + Vector3(0, 2.0, 0)
-	_rede.look_at(_chao(balsa.global_position), Vector3.UP)
-	_dizer("luta")
-
-
-func _iniciar_redemoinho(alvo: Vector3) -> void:
-	estado = "redemoinho"
-	ataque = "redemoinho"
-	_t = _ataque("redemoinho", "aviso", 1.5)
-	recarga["redemoinho"] = _ataque("redemoinho", "recarga", 6.0)
-	_alvo_rede = _chao(alvo)
-	_anel.visible = true
-	_anel.global_position = _alvo_rede + Vector3(0, 0.15, 0)
-	_dizer("luta")
-
-
-func _estado_travado() -> void:
-	estado = "travado"
-	_travado_t = 4.5
-	_ancora.visible = true
-	_ancora.global_position = _chao(player.global_position) + Vector3(0, 0.7, 0)
-	for v in valvulas:
-		v.material_override = _mat_valvula
-	_dizer("travado")
-
-
-func vulneravel() -> bool:
-	return estado == "travado"
-
-
-func alvo_do_golpe(p: Vector3, fwd: Vector3) -> String:
-	if not vulneravel():
-		return "corpo"
-	var melhor := INF
-	for v in valvulas:
-		if v.material_override == _mat_valvula_fechada:
-			continue
-		melhor = minf(melhor, v.global_position.distance_to(p))
-	if melhor < _alcance:
-		return "ponto_fraco"
-	return "corpo"
-
-
-func pontos_restantes() -> int:
-	return int(dados.get("pontos", 3)) - valvulas_fechadas
-
-
-func acertar_ponto_fraco() -> int:
-	if not vulneravel():
-		return pontos_restantes()
-	for i in valvulas.size():
-		var v := valvulas[i]
-		if v.material_override != _mat_valvula_fechada:
-			v.material_override = _mat_valvula_fechada
-			valvulas_fechadas += 1
-			break
-	if valvulas_fechadas >= int(dados.get("pontos", 3)):
-		derrotar()
-	return maxf(int(dados.get("pontos", 3)) - valvulas_fechadas, 0)
-
-
-func derrotar() -> void:
-	estado = "vencido"
-	_faixa.visible = false
-	_rede.visible = false
-	_anel.visible = false
-	_ancora.visible = false
-	for v in valvulas:
-		v.material_override = _mat_valvula_fechada
-	if motorista:
-		motorista.visible = false
-	valvulas_fechadas = int(dados.get("pontos", 3))
+		motorista.hide()

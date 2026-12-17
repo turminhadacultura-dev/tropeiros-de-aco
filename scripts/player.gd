@@ -35,6 +35,7 @@ var steps: Dictionary = {}
 var riding := false
 var crouching := false
 ## Multiplica a velocidade (o veneno da jararaca deixa o passo lento).
+var ritmo_viagem := 1.0
 var speed_mult := 1.0
 ## As botas de morro (3ª fenda): a subida cansa bem menos.
 var botas := false
@@ -225,7 +226,7 @@ func _physics_process(delta: float) -> void:
 					cansaco *= 0.35
 					piso = 0.75
 				speed *= clampf(1.0 - (subida - 0.06) * cansaco, piso, 1.0)
-	speed *= speed_mult
+	speed *= speed_mult * ritmo_viagem
 	_running = running and input.length() > 0.1 and not crouching
 	var dir := (transform.basis * Vector3(input.x, 0.0, input.y))
 	dir.y = 0.0
@@ -236,6 +237,8 @@ func _physics_process(delta: float) -> void:
 	if nado:
 		alvo += correnteza
 	var accel := 10.0 if is_on_floor() else 3.0
+	if world != null and world.forma == "bosque_gelo" and global_position.y < world.water_level + 0.3 and is_on_floor() and not crouching:
+		accel = 1.65
 	if nado:
 		# A água arrasta: o corpo entra devagar na velocidade nova.
 		accel = 2.5

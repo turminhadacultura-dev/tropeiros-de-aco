@@ -278,7 +278,7 @@ func _build_title() -> void:
 	music_slider = title_sliders["musica"]
 	effects_slider = title_sliders["efeitos"]
 	narration_slider = title_sliders["narracao"]
-	var keys := _label("WASD  andar      Shift  correr      Espaço  pular      C  agachar      E  interagir\nF  lanterna      R  assobiar para a mula      Tab  diário do tropeiro      Esc  pausa      F11  tela cheia", 18, Color(0.75, 0.7, 0.62), HORIZONTAL_ALIGNMENT_LEFT)
+	var keys := _label("WASD  andar      Shift  correr      Espaço  pular      C  agachar      E  interagir\nF  lanterna    R  assobiar    I  bruaca    B  beber    Tab  diário    Esc  pausa    F11  tela cheia", 18, Color(0.75, 0.7, 0.62), HORIZONTAL_ALIGNMENT_LEFT)
 	keys.position = Vector2(110, 0)
 	keys.anchor_top = 1.0
 	keys.anchor_bottom = 1.0

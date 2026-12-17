@@ -1,5 +1,5 @@
 extends Node3D
-## Decoração sem colisão. Semente própria para não deslocar pistas ou NPCs.
+## Decoração da trilha e construções laterais dos pousos. Semente própria para não deslocar pistas ou NPCs.
 var dia: DayCycle
 var mundo: WorldGen
 var poeira: Array[GPUParticles3D] = []
@@ -16,12 +16,15 @@ func montar(w: WorldGen, fase: int, semente: int, pousos: Array[Rancho], caravan
 	rng.seed = semente + 8317
 	_margens(fase)
 	_marcos_naturais(fase)
-	for r in pousos:
+	for i in pousos.size():
+		var r := pousos[i]
 		_chamine(r, fogo)
+		_marcar_pouso(r, fase, i)
 		if fase == 8:
 			_comercio(r)
 		elif fase == 6:
 			_galeria(r)
+			_anexo_fazenda(r, i)
 		if not r.estacao and fase in [1, 6, 8, 9]:
 			_porteira(r, fase)
 	for tropa in caravanas:
@@ -86,10 +89,53 @@ func _marcos_naturais(fase: int) -> void:
 		_cenario(self, pecas[fase], p - Vector3.UP * (2.2 if grande else 0.18), atan2(lado.x, lado.z), escala)
 
 
+# A quarta parada reutiliza a base de abrigo da primeira. O terreno e o
+# anexo dão outra silhueta ao conjunto, longe da porta e do terreiro.
+const MARCOS_POUSO := {
+	2: ["poste_sinal", "rancho_galpao"],
+	3: ["toca_pedra", "cerca"],
+	4: ["tronco_cristal", "toca_pedra"],
+	5: ["cerca", "balsa_ferro"],
+	7: ["arenito_pilar", "arenito_taca"],
+	8: ["poste_gas", "vitrine_loja"],
+	9: ["arvore_nevada_1", "rancho_galpao"],
+	10: ["parede_canion", "tronco_cristal"],
+}
+
+
+func _marcar_pouso(r: Rancho, fase: int, indice: int) -> void:
+	# Na fase ferroviária, as estações de Castro e Jaguariaíva compartilham a base.
+	var primeiro := 1 if fase == 2 else 0
+	if indice != primeiro and indice != 3 or not MARCOS_POUSO.has(fase):
+		return
+	var modelo: String = MARCOS_POUSO[fase][int(indice == 3)]
+	if modelo.is_empty():
+		return
+	var local := Vector3(-10, 0, 5) if fase == 2 else Vector3(10, 0, 5)
+	var pos := r.to_global(local)
+	pos.y = mundo.height_at(pos.x, pos.z) - 0.15
+	_cenario(r, modelo, r.to_local(pos), PI / 2, 0.7)
+
+
+func _anexo_fazenda(r: Rancho, indice: int) -> void:
+	const ANEXOS := ["barracao_fazenda", "curral_porteira", "casarao_fazenda", "rancho_galpao"]
+	var anexo := Modelos.criar("cenario/" + ANEXOS[indice % ANEXOS.size()], true)
+	if anexo == null:
+		return
+	# Mesmo lado do galpão tradicional, com a fachada voltada para o terreiro.
+	anexo.position = Vector3(-9.5, -0.12, 3.5)
+	anexo.rotation.y = -PI / 2
+	r.add_child(anexo)
+
+
 func _galeria(r: Rancho) -> void:
 	# Alpendre aberto, encostado no muro de taipa. A porta da casa fica livre.
 	for i in 3:
-		_cenario(r, "muro_taipa", Vector3(8.5, -0.2, -6 + i * 4), PI / 2)
+		var muro := Modelos.criar("cenario/muro_taipa", true)
+		if muro != null:
+			muro.position = Vector3(8.5, -0.2, -6 + i * 4)
+			muro.rotation.y = PI / 2
+			r.add_child(muro)
 	var b := MeshBuf.new()
 	for i in 4:
 		b.box(Vector3(5.35, 1.04, -6 + i * 2), Vector3(0.11, 1.19, 0.11), Basis(), Color("59402f"))

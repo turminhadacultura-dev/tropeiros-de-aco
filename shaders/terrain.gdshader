@@ -99,8 +99,32 @@ void fragment() {
 		col *= 1.0 - 0.36 * shore;
 	}
 
+	if (era == 10 || era == 7 || era == 4) {
+		vec3 peso = pow(abs(wnorm), vec3(4.0));
+		peso /= max(dot(peso, vec3(1.0)), 0.001);
+		float veio = dot(peso, vec3(texture(noise_tex, wpos.zy * 0.19).r, n3, texture(noise_tex, wpos.xy * 0.19).r));
+		float camada = sin(wpos.y * 2.7 + veio * 4.0 + n1 * 9.0);
+		col = mix(col, rock * (0.57 + veio + 0.16 * camada), 1.0 - smoothstep(0.35, 0.76, wnorm.y));
+	}
+	if (era != 1 && COLOR.g > 0.05 && COLOR.g < 0.51) {
+		col = mix(col, dirt * (0.85 + n3 * 0.3), COLOR.g);
+	}
+	if (era == 8 && COLOR.g > 0.08) {
+		col = mix(dirt, vec3(0.24,0.19,0.14), n3);
+	}
+	if (era == 8 && (trail > 0.2 || COLOR.g > 0.29)) {
+		vec2 rua = wpos.xz * vec2(2.2, 3.5);
+		rua.x += mod(floor(rua.y), 2.0) * 0.5;
+		vec2 canto = abs(fract(rua) - 0.5);
+		col = vec3(0.19,0.17,0.15) * (0.7 + n3 * 0.5) * (1.0 - 0.55 * smoothstep(0.39, 0.49, max(canto.x, canto.y)));
+	}
 	ALBEDO = col;
 	ROUGHNESS = mix(0.95, 0.35, shore);
+	if (era == 9 && wpos.y < water_level + 0.32) {
+		float rachadura = 1.0 - smoothstep(0.003, 0.018, abs(n2 + n3 * 0.17 - 0.55));
+		ALBEDO = mix(vec3(0.21, 0.39, 0.48), vec3(0.7,0.86,0.95), n3 * 0.35 + rachadura * 0.55);
+		ROUGHNESS = 0.12;
+	}
 	if (era == 4) {
 		ROUGHNESS = mix(0.68, 0.12, n2);
 		EMISSION = vec3(0.09, 0.028, 0.19) * smoothstep(0.64, 0.83, n3) * (1.0 - trail);
