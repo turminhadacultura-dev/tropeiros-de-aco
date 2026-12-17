@@ -445,12 +445,17 @@ func _build_hud() -> void:
 	grav_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	grav_label.visible = false
 	hud.add_child(grav_label)
-	toast = _label("", 28, ACCENT)
+	toast = _label("", 21, INK)
+	var aviso := StyleBoxFlat.new()
+	aviso.bg_color = Color("121d1cdb")
+	aviso.set_corner_radius_all(6)
+	aviso.set_content_margin_all(10)
+	toast.add_theme_stylebox_override("normal", aviso)
 	toast.anchor_left = 0.5
 	toast.anchor_right = 0.5
-	toast.anchor_top = 0.25
-	toast.offset_left = -500
-	toast.offset_right = 500
+	toast.anchor_top = 0.16
+	toast.offset_left = -300
+	toast.offset_right = 300
 	toast.modulate.a = 0.0
 	toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud.add_child(toast)
@@ -479,7 +484,9 @@ func _build_hud() -> void:
 
 	objective = PanelContainer.new()
 	var osb := StyleBoxFlat.new()
-	osb.bg_color = Color(0.06, 0.045, 0.03, 0.55)
+	osb.bg_color = Color("151e1de3")
+	osb.border_width_left = 4
+	osb.border_color = Color("df9a50")
 	osb.set_corner_radius_all(6)
 	osb.set_content_margin_all(14)
 	objective.add_theme_stylebox_override("panel", osb)
@@ -489,9 +496,9 @@ func _build_hud() -> void:
 	var ov := VBoxContainer.new()
 	ov.add_theme_constant_override("separation", 6)
 	objective.add_child(ov)
-	_obj_title = _label("", 22, ACCENT, HORIZONTAL_ALIGNMENT_LEFT)
+	_obj_title = _label("", 18, Color("ffcb83"), HORIZONTAL_ALIGNMENT_LEFT)
 	ov.add_child(_obj_title)
-	_obj_lines = _label("", 21, INK, HORIZONTAL_ALIGNMENT_LEFT)
+	_obj_lines = _label("", 20, INK, HORIZONTAL_ALIGNMENT_LEFT)
 	_obj_lines.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_obj_lines.custom_minimum_size = Vector2(412, 0)
 	ov.add_child(_obj_lines)
@@ -555,10 +562,15 @@ func _build_hud() -> void:
 
 
 func set_objective(title_text: String, lines: Array[String]) -> void:
-	objective.visible = title_text != "" or lines.size() > 0
+	var corpo := "\n".join(lines)
+	var mostrar := title_text != "" or not lines.is_empty()
+	if objective.visible == mostrar and _obj_title.text == title_text and _obj_lines.text == corpo:
+		return
+	objective.visible = mostrar
 	_obj_title.text = title_text
 	_obj_title.visible = title_text != ""
-	_obj_lines.text = "\n".join(PackedStringArray(lines))
+	_obj_lines.text = corpo
+	objective.reset_size()
 
 
 ## O estado do ciclo da gravidade (a Fase 4): o texto e a cor do ar.

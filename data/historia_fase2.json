@@ -121,10 +121,10 @@
     {
       "id": 3,
       "title": "A Água da Caldeira",
-      "narration": "A toca fica ao lado de um açude de ferrovia, onde a locomotiva vem encher o tanque. A água tem um brilho de óleo na beirada. O Joaquim dizia que bicho é o melhor químico: onde ele vive, a água ainda presta.",
+      "narration": "A toca fica ao lado de um açude de ferrovia, onde a locomotiva vem encher o tanque. A água tem um brilho de óleo na beirada. Lembrei do Joaquim agachado na beira do Iapó, esperando o primeiro sapo cantar. Será que ainda tem bicho por aqui?",
       "challenge": {
-        "title": "Água Boa, Água de Ferro",
-        "instruction": "Confirme se a água do açude ainda presta: encontre o sapo na margem, a libélula e o peixe.",
+        "title": "À sombra da caldeira",
+        "instruction": "Investigue o açude da estação. Encontre o sapo na margem, a libélula e o peixe.",
         "type": "find_animals",
         "required_animals": [
           "sapo",
@@ -141,7 +141,7 @@
         },
         "educational_page": {
           "title": "A locomotiva bebe",
-          "text": "Uma locomotiva a vapor é uma caldeira sobre rodas: queima-se lenha ou carvão para esquentar a água do tanque até virar vapor, e o vapor empurra os pistões. Por isso as estações têm caixa d'água ao lado da linha, e muitos trechos foram traçados perto de rio. Sapos, libélulas e peixes mostram se a água ainda é limpa, e os biólogos usam esses bichos como indicadores até hoje."
+          "text": "Uma locomotiva a vapor é uma caldeira sobre rodas: queima-se lenha ou carvão para esquentar a água do tanque até virar vapor, e o vapor empurra os pistões. Por isso as estações têm caixa d'água ao lado da linha, e muitos trechos foram traçados perto de rio. Encontrar animais no açude não garante que a água sirva para beber."
         }
       },
       "diario": {

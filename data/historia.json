@@ -71,8 +71,8 @@
       "title": "Rio Acima",
       "narration": "A toca fica rio acima, escondida pelo barulho do Iapó. Bom lugar para se esconder, ruim para perceber quem chega. O Joaquim dizia que um rio conta como está a própria saúde para quem sabe olhar.",
       "challenge": {
-        "title": "Água Boa",
-        "instruction": "Confirme se a água é boa: encontre o sapo na margem, a libélula e o peixe no rio.",
+        "title": "Vida na margem",
+        "instruction": "Procure três sinais de vida no Iapó. Ache o sapo na margem, a libélula e o peixe no rio.",
         "type": "find_animals",
         "required_animals": [
           "sapo",
@@ -80,7 +80,7 @@
           "peixe"
         ]
       },
-      "completion_text": "Sapo, libélula e peixe: a água é limpa. Os tropeiros que pousam em Santana do Iapó ficaram sabendo que você procura o Joaquim, e mandaram ajuda para a busca.",
+      "completion_text": "O sapo saltou, a libélula passou rente à água e o peixe sumiu na sombra. Tem vida no rio. Dá pra beber? Só de olhar, ninguém sabe. Em Santana do Iapó, os tropeiros já espalharam a notícia da busca por Joaquim.",
       "reward": {
         "badge": {
           "id": "guardiao_aguas",
@@ -89,7 +89,7 @@
         },
         "educational_page": {
           "title": "Santana do Iapó",
-          "text": "Na beira do rio Iapó havia um pouso de tropeiros, parada certa no Caminho de Viamão. No século XVIII o lugar virou a freguesia de Sant'Ana do Iapó, que deu origem à cidade de Castro, no Paraná. Quando o rio enchia, as tropas tinham de esperar a água baixar, e o pouso se enchia de gente."
+          "text": "Imagine uma tropa inteira parada na barranca, à espera de que o rio baixe. Onde dar descanso às mulas? À margem do Iapó, no caminho de Viamão a Sorocaba, uma dessas paradas ficou conhecida como Pouso do Iapó. Ali nasceu Castro, no Paraná."
         }
       },
       "diario": {

@@ -223,6 +223,9 @@ var esperas: Array[Espera] = []
 var _flood_warn_t := 0.0
 ## Quanto tempo o jogador está procurando o esconderijo da pista atual.
 var _search_t := 0.0
+var _leitura := preload("res://scripts/leitura_rastro.gd").new()
+var _reler_em := 0.0
+var _trecho_atual := 0
 var _search_for := -1
 var _search_hint_given := false
 ## A folha de rota já foi acesa? (a abertura: o clique no título acende a folha)
@@ -1535,7 +1538,7 @@ func _build_fauna() -> void:
 	fauna.revoada.connect(func(kind: String, _p: Vector3) -> void:
 		if kind == "curucaca" and state == State.PLAYING and not bool(_get_flag("dica_curucaca")):
 			_set_flag("dica_curucaca", true)
-			ui.show_toast("Curucacá! Curucacá!\nAs curucacas levantam voo gritando e avisam o campo inteiro que chegou gente.", 5.0))
+			ui.show_toast("Curucacá! O bando deu o alarme.", 5.0))
 	perigos = Perigos.new()
 	perigos.name = "Perigos"
 	add_child(perigos)
@@ -3264,10 +3267,16 @@ func _build_pista_final() -> void:
 ## A marca da entrada da picada, como a era a chama: a estaca com fita
 ## vermelha dos tropeiros ou a pedra com a mão aberta do Peabiru.
 func _place_entrada(pos: Vector3, into: Vector3) -> Node3D:
-	var marca := Props.entrada(str(_vocab().get("entrada", "fita")))
+	var id := str(_vocab().get("entrada", "fita"))
+	var marca := Props.entrada(id)
 	add_child(marca)
 	marca.global_position = pos
 	into.y = 0.0
+	if id != "fita":
+		# A face com o desenho fica de frente para quem vem pela trilha.
+		var k := world.nearest_trail_index(pos)
+		var antes := _trail_index_at(maxf(0.0, world.trail_cum[k] - 7.0))
+		into = pos - world.trail[antes]
 	marca.rotation.y = atan2(into.x, into.z)
 	_entradas.append(marca)
 	return marca
@@ -3390,6 +3399,8 @@ func _build_clues() -> void:
 			_place_marca(p, into, decoys.size() * 7 + m)
 	# Rastro verdadeiro: marcas de facão ao longo da linha do esconderijo.
 	for i in sites.size():
+		_leitura.entradas.append(world.site_gate[i])
+		var sinais := PackedVector3Array()
 		var path := world.site_path[i]
 		var walked := 0.0
 		var step := clampf((_path_len(i) - 18.0) / 4.0, 7.0, 12.0)
@@ -3403,9 +3414,12 @@ func _build_clues() -> void:
 				var fwd := path[mini(k + 1, path.size() - 1)] - path[k - 1]
 				fwd.y = 0.0
 				var off := Vector3(-fwd.z, 0, fwd.x).normalized() * (1.1 if n_m % 2 == 0 else -1.1)
-				_place_marca(path[k] + off, fwd, i * 31 + n_m)
+				var marca := _place_marca(path[k] + off, fwd, i * 31 + n_m)
+				if marca != null:
+					sinais.append(marca.global_position)
 				n_m += 1
 				next_at = walked + step
+		_leitura.rastros.append(sinais)
 		marcas_por_pouso.append(n_m)
 
 
@@ -3413,9 +3427,9 @@ var marcas: Array[Node3D] = []
 var marcas_por_pouso: Array[int] = []
 
 
-func _place_marca(p: Vector3, facing: Vector3, seed_value: int) -> void:
+func _place_marca(p: Vector3, facing: Vector3, seed_value: int) -> Node3D:
 	if not world.in_bounds(p.x, p.z, 20.0):
-		return
+		return null
 	var m := Props.rastro(str(_vocab().get("rastro", "marca_facao")), seed_value)
 	add_child(m)
 	m.global_position = Vector3(p.x, world.height_at(p.x, p.z), p.z)
@@ -3423,6 +3437,7 @@ func _place_marca(p: Vector3, facing: Vector3, seed_value: int) -> void:
 	if facing.length() > 0.01:
 		m.rotation.y = atan2(-facing.x, -facing.z)
 	marcas.append(m)
+	return m
 
 
 ## O acampamento i já tem pista: o 1º pela carta, os outros pela página anterior.
@@ -3532,25 +3547,43 @@ func _clue_long(i: int) -> String:
 	return "A entrada do próximo esconderijo fica %s, do lado do %s: %s. Dali, %s %s, uns %d passos, seguindo %s." % [onde, p["lado"], str(v.get("entrada_nome", "")), _acesso_narrado(i), rumo, p["passos"], str(v.get("rastro_nome", ""))]
 
 
-## A pista no painel do HUD: uma linha só, com a origem entre parênteses e o
-## verbo primeiro — o formato da nota do KRZ (roteiro §6.3).
-func _clue_lines(i: int) -> Array[String]:
+## A carta e o diário conservam o texto completo. Na trilha, ler um sinal
+## muda a pergunta de "onde entrar?" para "como seguir?".
+func _mostrar_busca(i: int) -> void:
 	var p := _clue_parts(i)
-	var onde := str(p["trecho"])
-	if str(p["vau"]) != "":
-		onde += ", " + str(p["vau"])
-	var rumo := ""
-	if _clue_mode(i) == "bussola" or (_search_for == i and _search_t > 300.0):
-		# A bússola, e também quando o jogador já está há muito tempo procurando.
-		rumo = "rumo ao %s (%s)" % [p["rumo"], p["rumo_curto"]]
-	else:
-		match _clue_mode(i):
-			"sol":
-				rumo = "%s (sem olhar a bússola)" % _rumo_curto(i)
-			"estrela":
-				rumo = _rumo_curto(i)
 	var v := _vocab()
-	return ["(%s) Procure %s %s, do lado do %s; %s %s, uns %d passos, e siga %s." % [_fonte_pista(i), str(v.get("entrada_curta", "")), onde, p["lado"], _acesso_narrado(i), rumo, p["passos"], str(v.get("rastro_curto", ""))]]
+	var sinal := str(v.get("entrada_curta", "a marca"))
+	var rastro := str(v.get("rastro_curto", "os sinais"))
+	var titulo := "CARTA DE JOAQUIM" if i == 0 else "DIÁRIO   /   PÁGINA %02d" % i
+	var linhas: Array[String] = []
+	if _leitura.pista == i and _leitura.na_picada:
+		var rumo := "Rumo ao %s (%s)" % [p.rumo, p.rumo_curto]
+		if _clue_mode(i) != "bussola" and _search_t <= 300.0:
+			rumo = _inicial_maiuscula(_rumo_curto(i))
+		if _leitura.perdeu:
+			titulo = "RASTRO PERDIDO"
+			linhas.append("Volte à última marca e procure %s." % rastro)
+		elif _leitura.ultima >= 0:
+			titulo = "NO RASTRO   /   MARCA %02d" % (_leitura.ultima + 1)
+			linhas.append("Siga %s." % rastro)
+		else:
+			titulo = "ENTRADA ENCONTRADA"
+			linhas.append("%s. Siga %s." % [_inicial_maiuscula(_acesso_narrado(i)), rastro])
+		linhas.append("%s · cerca de %d passos desde a entrada." % [rumo, p.passos])
+	else:
+		if _leitura.pista == i and _leitura.engano:
+			titulo = "PISTA FALSA"
+			linhas.append("A marca não bate com a pista.")
+		elif _trecho_atual > int(p.a) and _search_t > 20.0:
+			titulo = "PASSOU DO TRECHO"
+			linhas.append("Volte pela trilha até o marco %d." % (int(p.a) + 1))
+		linhas.append("Procure %s %s." % [sinal, p.trecho])
+		linhas.append("Lado do %s%s." % [p.lado, " · " + str(p.vau) if p.vau else ""])
+	ui.set_objective(titulo, linhas)
+
+
+func _inicial_maiuscula(frase: String) -> String:
+	return frase.left(1).to_upper() + frase.substr(1)
 
 
 ## De onde veio a pista (a fonte entre parênteses, como no diário).
@@ -3586,13 +3619,20 @@ func _update_search(delta: float, flood_block: bool) -> void:
 	if state != State.PLAYING:
 		return
 	var k := _next_clue()
+	_reler_em -= delta
+	if k != _search_for or _reler_em <= 0.0:
+		_leitura.observar(k, player.global_position, decoys)
+		if k >= 0 and not _leitura.na_picada:
+			var indice := world.nearest_trail_index(player.global_position)
+			_trecho_atual = int(world.trail_cum[indice] / MARCO_STEP)
+		_reler_em = 0.25
 	if k != _search_for:
 		_search_for = k
 		_search_t = 0.0
 		_search_hint_given = false
 	elif k >= 0:
 		_search_t += delta
-		if _search_t > 150.0 and not _search_hint_given and world.forma != "vale":
+		if _search_t > 150.0 and not _search_hint_given and not _leitura.na_picada:
 			_search_hint_given = true
 			var portao := world.site_gate[k]
 			var lado := str(_clue_parts(k)["lado_curto"])
@@ -3601,10 +3641,6 @@ func _update_search(delta: float, flood_block: bool) -> void:
 				ui.show_toast("Joaquim anotou: procure %s a %s. Depois, %s." % [sinal, lado, _acesso_narrado(k)], 7.0)
 			else:
 				ui.show_toast(_dica_de_perto(k), 7.0)
-		if _search_t > 600.0 and not _search_hint_given:
-			_search_hint_given = true
-			var v := _vocab()
-			ui.show_toast("Releia a pista do diário [Tab]: conte os marcos de pedra,\nache %s do lado certo e siga %s.\nOs tropeiros da trilha também sabem das coisas." % [str(v.get("entrada_curta", "")), str(v.get("rastro_curto", ""))], 8.0)
 	_flood_warn_t -= delta
 	if flood_block and _flood_warn_t <= 0.0 and enchente.player_dist() < 22.0:
 		_flood_warn_t = 12.0
@@ -4103,6 +4139,9 @@ func _update_clues() -> void:
 	for k in _entradas.size():
 		var rib := _entradas[k].get_node_or_null("Fita") as Node3D
 		if rib:
+			# A estaca não tem colisão. Oculte-a quando a câmera atravessa o pano.
+			var local := _entradas[k].to_local(player.camera.global_position)
+			_entradas[k].visible = absf(local.x) > 0.28 or local.z < -0.96 or local.z > 0.96 or local.y > 2.15
 			rib.rotation = Vector3(sin(t * 2.3 + k) * 0.25, sin(t * 1.7 + k * 2.0) * 0.5, 0.0)
 
 
@@ -4160,7 +4199,7 @@ func _update_objective() -> void:
 	if _current < 0 or _current >= sites.size() or stage[_current] >= 3:
 		var k := _next_clue()
 		if k >= 0:
-			ui.set_objective("", _clue_lines(k))
+			_mostrar_busca(k)
 		else:
 			ui.set_objective("", [])
 		return
@@ -7304,6 +7343,21 @@ func _story_labels_text() -> String:
 ## trecho certo, e as fitas falsas nunca ocupam o trecho e o lado de uma verdadeira.
 func _test_clues() -> bool:
 	var ok := true
+	var leitura := preload("res://scripts/leitura_rastro.gd").new()
+	leitura.entradas = _leitura.entradas
+	leitura.rastros = _leitura.rastros
+	if leitura.rastros[0].is_empty() or decoys.is_empty():
+		return _check(false, "há sinais e pistas falsas para testar")
+	leitura.observar(0, world.site_gate[0], decoys)
+	ok = _check(leitura.na_picada and leitura.ultima == -1, "reconhece a entrada da carta") and ok
+	leitura.observar(0, leitura.rastros[0][0], decoys)
+	ok = _check(leitura.ultima == 0, "lê o primeiro sinal da picada") and ok
+	leitura.observar(0, leitura.rastros[0][0] + Vector3.UP * 22, decoys)
+	ok = _check(leitura.perdeu, "avisa quando perde o rastro") and ok
+	leitura.observar(0, decoys[0], decoys)
+	ok = _check(leitura.engano and not leitura.na_picada, "distingue a pista falsa de perto") and ok
+	leitura.observar(1, world.site_gate[0], decoys)
+	ok = _check(not leitura.engano and not leitura.na_picada, "página nova esquece o rastro anterior") and ok
 	var expected := int((world.trail_length() - 20.0) / MARCO_STEP)
 	var cums: Array[float] = []
 	var marcos_ok := marcos.size() == expected
@@ -10132,6 +10186,16 @@ func _run_shot() -> void:
 		var fin := historia.get("final_completion", {}) as Dictionary
 		ui.show_certificate(str(fin.get("title", "")), str(fin.get("message", "")), _badges())
 		ui.ending.visible = true
+	if _args.has("busca"):
+		_flags["carta_lida"] = true
+		_reler_em = 0.0
+		if _args.has("marca"):
+			var j := int(_args["marca"])
+			var pos := _leitura.rastros[0][j]
+			var cp := pos.move_toward(world.site_gate[0], 3.0)
+			cp.y = world.height_at(cp.x, cp.z)
+			player.global_position = cp
+			_look_from(cp, pos + Vector3.UP)
 	if _args.has("picada"):
 		# Em pé na fita, olhando picada adentro.
 		var pi := int(_args["picada"])
@@ -10289,6 +10353,8 @@ func _run_shot() -> void:
 		var destino: Vector3 = world.site_points[_corda.toca] if not _descendo else world.site_gate[_corda.toca]
 		_look_from(player.global_position, destino + Vector3.UP)
 	if _args.has("inventario"):
+		if _args.has("viagem"):
+			_necessidades.passar(480.0, false, _fase.id_atual)
 		_set_state(State.INVENTARIO)
 		_bruaca.mostrar(_bolsa, "Assar pinhão requer fogo. Na geada, equipe o poncho.")
 	if _args.has("journal"):

@@ -62,8 +62,8 @@ func _ready() -> void:
 		var linha := HBoxContainer.new()
 		painel.add_child(linha)
 		var texto := Label.new()
-		texto.text = nome
-		texto.custom_minimum_size.x = 50
+		texto.text = {"Fome":"Saciedade", "Sede":"Hidratação", "Frio":"Calor"}[nome]
+		texto.custom_minimum_size.x = 94
 		texto.add_theme_constant_override("outline_size", 5)
 		linha.add_child(texto)
 		var barra := ProgressBar.new()
@@ -103,7 +103,7 @@ func mostrar(b: Inventario, msg: String) -> void:
 			continue
 		var item: Dictionary = b.itens[id]
 		var botao := Button.new()
-		botao.custom_minimum_size = Vector2(221, 76)
+		botao.custom_minimum_size = Vector2(258, 84)
 		botao.add_theme_font_size_override("font_size", 18)
 		var estilo := StyleBoxFlat.new()
 		estilo.bg_color = Color("364644")
@@ -123,6 +123,37 @@ func mostrar(b: Inventario, msg: String) -> void:
 			acao = "Ferver" if b.dados.crua else "Beber"
 		elif id == "madrinha":
 			acao = "Na tropa"
-		botao.text = "%s  %s\n%s" % [item.icone, item.nome, acao]
+		if item.tipo == "comida":
+			acao += "   ·   " + _ganho(b.dados.fome, item.efeito)
+		elif id == "cantil":
+			if b.dados.goles == 0:
+				acao = "Vazio"
+			elif not b.dados.crua:
+				acao += "   ·   " + _ganho(b.dados.sede, item.efeito)
+		var linha := HBoxContainer.new()
+		linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		botao.add_child(linha)
+		linha.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
+		linha.add_theme_constant_override("separation", 12)
+		linha.add_child(preload("res://scripts/icone_bruaca.gd").new(id))
+		var textos := VBoxContainer.new()
+		textos.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		textos.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		linha.add_child(textos)
+		for t in [item.nome, acao]:
+			var rotulo := Label.new()
+			rotulo.text = t
+			rotulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			rotulo.add_theme_font_size_override("font_size", 18 if t == item.nome else 15)
+			rotulo.modulate = Color("fff0d2") if t == item.nome else Color("aedbd1")
+			textos.add_child(rotulo)
+		botao.accessibility_name = "%s, %s" % [item.nome, acao]
 		botao.pressed.connect(escolhido.emit.bind(id))
 		grade.add_child(botao)
+
+
+## Mostra só a parte aproveitável de cada porção.
+func _ganho(atual: float, efeito: float) -> String:
+	if atual >= 0.99:
+		return "Já está cheio"
+	return "+%d%%" % roundi(100.0 * minf(1.0 - atual, efeito))
