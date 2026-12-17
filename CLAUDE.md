@@ -2170,3 +2170,12 @@ Código em `inventario.gd`, `necessidades.gd`, `bolsa_ui.gd` e `main.gd` (`_atua
 Pendente: validação do autoteste completo e do bench na 3060; ícones são placeholders; commit e tag do usuário.
 
 **Nome do inventário (17/12/2026, decisão do usuário):** o inventário do jogador se chama **bocó** (bolsa a tiracolo, de boca aberta, sem tampa), não mais "bruaca". Mudou só o que o jogador vê (tela, tecla [I], toasts) e `_bruaca` virou `_boco` no `main.gd`; `icone_bruaca.gd` virou `icone_boco.gd`. As **bruacas da mula de carga** e o puzzle "Equilíbrio da Bruaca" (`enigma_bruaca.gd`, `fendas.json`) continuam com esse nome: são bruacas de verdade. Os arquivos `bolsa_*` e as variáveis `_bolsa` seguem com o nome antigo.
+
+## Etapa 41 (17/12/2026 — o final secreto descobrível: os sinais de longe e a conta das engrenagens)
+Primeiras duas partes do plano de descoberta (Documento do Jogo §6.1, §9.2, §9.3; roteiro §8.2, §10.2.2):
+1. **Sinais de longe:** `Fenda.sinal_de_longe()` (vaga-lumes de ré, bolinhas macias de 0,4 m, visíveis a 60 m ou mais) nos
+   **3 esconderijos**, tenha ou não a fenda. Tique-taque (45 m) e faíscas (30 m) ficam **só na fenda de verdade**. Resolvida a
+   fenda, `Fenda.apagar_sinal` apaga os 3 (`_sinais_fenda` no `main.gd`). Fenda já resolvida ao carregar: não nascem.
+2. **Bordo:** o cartão de cada fenda resolvida abre com "Engrenagem N de 5 · ".
+Não rodado: autoteste, bench, captura (distância/aparência dos vaga-lumes a conferir no jogo). Faltam: aviso no certificado e
+o Mapa das Eras.

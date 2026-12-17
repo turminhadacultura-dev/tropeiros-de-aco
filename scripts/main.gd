@@ -210,6 +210,8 @@ var _proximo_trem_quadro := -1
 var _fenda_lugares: Array = []
 var _esconderijos: Array[Node3D] = []
 var _fenda: Fenda
+## Os vaga-lumes de ré dos 3 esconderijos, vistos de longe; se apagam quando a fenda é resolvida.
+var _sinais_fenda: Array[GPUParticles3D] = []
 ## O pouso escondido do Seu Bento e da Dona Firmina (nas fases com fenda): onde fica ({} = não há).
 var _pouso_fendas_lugar: Dictionary = {}
 var _dimensao: Dimensao
