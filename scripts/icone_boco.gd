@@ -25,19 +25,19 @@ func _traco(x: float, y: float, u: float, v: float, cor: Color, largura := 2.0) 
 func _draw() -> void:
 	draw_circle(Vector2(24,24), 23, SOMBRA, true, -1, true)
 	match item:
-		"cantil":
+		"cantil", "degelo", "couro":
 			draw_arc(Vector2(24,21), 15, PI, TAU, 24, MEL, 2, true)
 			draw_rect(Rect2(20,9,8,10), COURO)
 			draw_circle(Vector2(24,28), 12, MEL)
 			draw_circle(Vector2(24,28), 9, AZUL)
 			_traco(16,31,31,24, SOMBRA, 3)
 			_traco(20,10,28,10, LINHO, 3)
-		"charque":
+		"charque", "curado":
 			_forma([7,29,14,15,33,11,40,24,32,35,14,37], COURO)
 			_forma([7,29,14,32,34,29,40,24,32,35,14,37], MEL)
 			for j in 3:
 				_traco(14+j*7,25-j,19+j*7,17-j, LINHO)
-		"rapadura":
+		"rapadura", "fazenda":
 			_forma([8,20,28,12,40,18,20,27], MEL)
 			_forma([8,20,20,27,40,18,40,29,20,38,8,31], COURO)
 			_traco(20,27,20,38, SOMBRA)
@@ -53,7 +53,7 @@ func _draw() -> void:
 			for h in [23,28]:
 				_traco(11,h,24,h+7, MEL)
 				_traco(24,h+7,37,h, MEL)
-		"botas":
+		"botas", "alpargatas":
 			_forma([12,10,28,10,26,26,38,31,39,37,12,37], COURO)
 			_traco(12,13,28,13, MEL, 4)
 			_traco(12,36,39,36, LINHO, 3)
@@ -70,6 +70,28 @@ func _draw() -> void:
 			_traco(11,38,31,17, MEL, 5)
 			_forma([20,19,28,8,36,9,40,17,29,27], COURO)
 			_traco(23,16,32,24, LINHO)
+		"laco", "arreio":
+			for r in [11, 15]:
+				draw_arc(Vector2(24,21), r, 0, TAU, 40, MEL, 2, true)
+			_traco(21,30,34,42, COURO, 4)
+		"manta":
+			draw_rect(Rect2(9,12,30,23), COURO)
+			for y in [16,21,30]:
+				_traco(9,y,39,y, MEL)
+		"capacete":
+			draw_arc(Vector2(24,28), 12, PI, TAU, 20, MEL, 6)
+			_traco(6,29,42,29, LINHO, 4)
+		"cuia":
+			draw_circle(Vector2(22,29), 11, COURO)
+			_traco(12,20,32,20, MEL, 4)
+			_traco(24,21,35,6, LINHO, 3)
+		"sal":
+			_forma([16,9,33,9,29,16,39,34,32,39,13,39,9,33,20,16], LINHO)
+			_traco(16,16,33,16, COURO, 4)
+		"lenha":
+			for x in [9,16,23]:
+				_traco(x,35,x+13,12, COURO, 6)
+			_traco(14,19,32,29, MEL, 3)
 		"rebenque":
 			draw_arc(Vector2(27,21), 11, PI*.7, PI*2.6, 32, MEL, 3, true)
 			_traco(10,39,24,24, COURO, 5)

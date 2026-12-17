@@ -20,7 +20,7 @@ func passar(segundos: float, correndo: bool, fase := 0, fogo := false) -> void:
 	if fogo:
 		dados.frio = minf(1.0, dados.frio + segundos / 25.0)
 	elif frio(fase):
-		dados.frio = maxf(0.0, dados.frio - tempo / 840.0)
+		dados.frio = maxf(0.0, dados.frio - tempo / 840.0 * (1.0 - float(Inventario.premios.manta.efeito.reducao) if dados.bolsa.get("manta", 0) else 1.0))
 	else:
 		dados.frio = minf(1.0, dados.frio + segundos / 90.0)
 

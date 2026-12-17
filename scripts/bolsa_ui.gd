@@ -51,7 +51,11 @@ func _ready() -> void:
 	aviso.modulate = Color("ebcf9d")
 	for texto in [resumo, aviso]:
 		texto.add_theme_font_size_override("font_size", 18)
-	coluna.add_child(grade)
+	var rolagem := ScrollContainer.new()
+	rolagem.custom_minimum_size = Vector2(830, 280)
+	rolagem.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	coluna.add_child(rolagem)
+	rolagem.add_child(grade)
 	coluna.add_child(aviso)
 	oferta.custom_minimum_size.y = 58
 	oferta.add_theme_font_size_override("font_size", 17)
@@ -109,8 +113,10 @@ func mostrar(b: Inventario, msg: String, no_pouso := false, avisado := false) ->
 	elif oferta.disabled:
 		oferta.text = "Sem charque para dividir no pouso."
 	fundo.show()
-	resumo.text = "Saciedade %d%%     Hidratação %d%%     Calor %d%%     Cantil %d/4%s" % [100*b.dados.fome, 100*b.dados.sede, 100*b.dados.get("frio", 1.0), b.dados.goles, " (crua)" if b.dados.crua and b.dados.goles > 0 else ""]
+	resumo.text = "Saciedade %d%%     Hidratação %d%%     Calor %d%%     Cantil %d/%d%s" % [100*b.dados.fome, 100*b.dados.sede, 100*b.dados.get("frio", 1.0), b.dados.goles, b.capacidade(), " (crua)" if b.dados.crua and b.dados.goles > 0 else ""]
 	aviso.text = msg
+	if b.dados.preparo != "":
+		aviso.text += "\nArena · " + b.descricao(b.dados.preparo)
 	for filho in grade.get_children():
 		grade.remove_child(filho)
 		filho.queue_free()
@@ -133,6 +139,8 @@ func mostrar(b: Inventario, msg: String, no_pouso := false, avisado := false) ->
 		if b.dados.equipado.get(item.tipo) == id:
 			acao = "Em uso"
 			botao.modulate = Color("f7d48b")
+		elif b.premios.has(id) and not b.catalogo.has(id) and not b.LUGARES.has(id):
+			acao = b.descricao(id) + (" ×%d" % b.contar(id) if item.empilha else "")
 		elif item.empilha:
 			acao = ("Assar" if id == "pinhao" else "Comer") + "  × %d" % b.contar(id)
 		elif id == "cantil":

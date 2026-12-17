@@ -399,6 +399,9 @@ func _ready() -> void:
 	add_child(_boco)
 	_boco.fechar.connect(_fechar_bolsa)
 	_boco.abrir.connect(_abrir_bolsa)
+	add_child(_cinto)
+	_cinto.usar.connect(_usar_cinto)
+	_cinto.alternar.connect(_alternar_cinto)
 	_boco.escolhido.connect(_usar_provisao)
 	_boco.partilhar.connect(_partilhar_charque)
 	_narration_player = AudioStreamPlayer.new()
@@ -1728,6 +1731,11 @@ func _chefe_vencido() -> bool:
 func _ferir_chefe(n: int, causa: String) -> bool:
 	if state != State.PLAYING or _fainting or _invuln > 0.0:
 		return false
+	if _protecao > 0:
+		_protecao -= 1
+		_invuln = Combate.INVULN
+		ui.show_toast("O capacete segurou o golpe!", 2.0)
+		return true
 	var antes := vida
 	var d := dangers_on
 	dangers_on = true   # o chefão fere mesmo com os perigos do mato desligados
@@ -1757,8 +1765,12 @@ func _on_chefe_intro() -> void:
 
 ## Na luta, os vigias do mato ficam parados (o combate é um jogo à parte).
 func _on_chefe_comecou() -> void:
+	_iniciar_preparo()
 	_combate.chefe.avisado = _bolsa.recebeu_conselho(_combate.fase_id)
-	if _combate.chefe.avisado:
+	if _combate.chefe.aviso_mate > 0:
+		var extra := minf(0.8, _combate.chefe.aviso_mate + (0.5 if _combate.chefe.avisado else 0.0))
+		ui.show_toast("Mate preparado · +%.1f s para reagir" % extra, 3.5)
+	elif _combate.chefe.avisado:
 		ui.show_toast("Valeu a prosa no pouso. Reconheço os ataques meio segundo antes.", 3.5)
 	if perigos != null:
 		perigos.calm_down()
@@ -1812,6 +1824,7 @@ func _on_chefe_vencido() -> void:
 	if _combate.fase_id == 10:
 		_set_flag("final_secreto_elegivel", _todas_fendas_resolvidas())
 	_set_flag("chefe_%d" % _combate.fase_id, true)
+	var espolio := _bolsa.reconciliar(_flags)
 	stage[i] = 3
 	collected[i] = true
 	_bolsa.adicionar("charque" if i % 2 else "rapadura")
@@ -1820,7 +1833,7 @@ func _on_chefe_vencido() -> void:
 	_play(_fanfare)
 	musica.fanfarra("vitoria", 15.0)
 	var v := _combate.dados.get("vitoria", {}) as Dictionary
-	ui.show_reward("🐴", str(v.get("titulo", "Vitória")), str(v.get("texto", "")), {}, str(v.get("proximo", "")))
+	_mostrar_espolio(v, espolio, _combate.fase_id)
 	_set_state(State.REWARD)
 	_say(str(v.get("texto", "")))
 
@@ -4446,6 +4459,13 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
 		var ke := event as InputEventKey
+		if state == State.PLAYING and _cinto.visible and ke.keycode in [KEY_T, KEY_U]:
+			if ke.keycode == KEY_T:
+				_alternar_cinto()
+			else:
+				_usar_cinto()
+			get_viewport().set_input_as_handled()
+			return
 		if ke.keycode == KEY_F11 or (ke.keycode == KEY_ENTER and ke.alt_pressed):
 			_alternar_tela_cheia()
 			get_viewport().set_input_as_handled()
@@ -4667,6 +4687,12 @@ func _bordo_lista() -> Array:
 			out.append(ent)
 	if _bolsa.recebeu_conselho(_fase.id_atual):
 		out.append({"titulo": "Uma prosa no pouso", "texto": "Dividi o charque no pouso. Ganhei meio segundo para reagir. O conselho que ouvi foi este.\n" + _conselho_do_pouso()})
+	for id in _bolsa.dados.recebidos:
+		if Inventario.premios.has(id):
+			var r: Dictionary = Inventario.premios[id]
+			out.append({"titulo": r.nome, "texto": r.texto_diario})
+	if _bolsa.dados.preparo != "":
+		out.append({"titulo":"Preparo da arena", "texto":_bolsa.descricao(_bolsa.dados.preparo)})
 	# Os cartões de curiosidade das fendas resolvidas.
 	for f in _fendas_resolvidas():
 		var cartao := Fenda.dados(f).get("cartao", {}) as Dictionary
@@ -4832,7 +4858,9 @@ func _aplicar_itens() -> void:
 	if _fase.id_atual == 9:
 		_bolsa.adicionar("inverno")
 	if player != null:
-		player.botas = _bolsa.dados.equipado.has("calçado")
+		player.botas = _bolsa.dados.equipado.get("calçado") == "botas"
+	if perigos != null:
+		perigos.ruido_passos = float(Inventario.premios.alpargatas.efeito.ruido) if _bolsa.dados.equipado.get("calçado") == "alpargatas" else 1.0
 	if montaria != null:
 		montaria.com_madrinha(bool(_get_flag("item_madrinha")))
 	if _combate != null and _combate.arma != _bolsa.dados.equipado.arma:
@@ -4923,6 +4951,9 @@ func _sair_fenda(resolveu: bool, rapido: bool = false) -> void:
 
 func _on_fenda_resolvida() -> void:
 	_set_flag("fenda_%d" % _fase.id_atual, true)
+	var bonus := _bolsa.reconciliar(_flags)
+	if not bonus.is_empty():
+		ui.show_toast("Bônus da fenda · " + ", ".join(bonus), 5.0)
 	_play(_chime)
 	_save_progress()
 	if _args.has("shot"):
@@ -5788,6 +5819,8 @@ func _run_selftest() -> void:
 			"fenda": r = await _test_fenda()
 			"musica": r = _test_musica()
 			"terreno": r = _test_terreno()
+			"recompensas": r = _test_recompensas()
+			"ferramentas": r = _test_ferramentas()
 			"inventario", "necessidades": r = _test_provisoes()
 			"madrinha": r = _test_madrinha()
 			"mula": r = await _test_mule()
@@ -6102,6 +6135,7 @@ func _run_selftest() -> void:
 	all_ok = await _test_fenda() and all_ok
 	all_ok = _test_musica() and all_ok
 	all_ok = _test_terreno() and all_ok
+	all_ok = _test_recompensas() and _test_ferramentas() and all_ok
 	all_ok = _test_provisoes() and all_ok
 	all_ok = _test_madrinha() and all_ok
 	all_ok = _test_efeitos() and all_ok
@@ -10376,7 +10410,21 @@ func _run_shot() -> void:
 		player.enabled = false
 		var destino: Vector3 = world.site_points[_corda.toca] if not _descendo else world.site_gate[_corda.toca]
 		_look_from(player.global_position, destino + Vector3.UP)
+	if _args.has("premios"):
+		for f in ["chefe_1", "chefe_2", "chefe_3", "chefe_5", "chefe_6", "chefe_8", "chefe_9", "fenda_1", "fenda_3", "fenda_7", "fenda_9"]:
+			_flags[f] = true
+		_aplicar_itens()
+		_cinto.visible = true
+		_cinto.atualizar(0, player.camera, perigos)
+		if _args.has("espolio"):
+			_cinto.hide()
+			_mostrar_espolio(_combate.dados.vitoria, [Inventario.premios.laco.nome], 1)
+			ui.reward.visible = true
+		if _args.has("compacto"):
+			get_window().mode = Window.MODE_WINDOWED
+			get_window().size = Vector2i(960, 540)
 	if _args.has("inventario"):
+		_cinto.hide()
 		if _args.has("partilha"):
 			player.global_position = world.pouso_points[0]
 		if _args.has("viagem"):
@@ -10565,6 +10613,9 @@ func _run_shot() -> void:
 
 var _bolsa: Inventario
 var _necessidades: Necessidades
+var _cinto := preload("res://scripts/cinto.gd").new()
+var _protecao := 0
+var _corrida := 0.0
 var _boco := preload("res://scripts/bolsa_ui.gd").new()
 var _coleta := ""
 var _aviso_fome := false
@@ -10603,7 +10654,21 @@ func _fechar_bolsa() -> void:
 	_set_state(State.PLAYING)
 
 func _usar_provisao(id: String) -> void:
-	var mensagem := _bolsa.usar(id, _junto_ao_fogo(player.global_position))
+	var mensagem: String
+	var fogo := _junto_ao_fogo(player.global_position)
+	if id in ["cuia", "fazenda", "degelo"]:
+		mensagem = _bolsa.preparar(id, _fase.id_atual, fogo and _agua_do_pouso() and not _chefe_vencido() and not (_combate != null and _combate.em_luta()))
+	elif id in ["capacete", "alpargatas", "botas", "laco"] and not _agua_do_pouso():
+		mensagem = "Troque o equipamento num pouso ou estação."
+	elif id == "laco":
+		if _bolsa.dados.cinto.has(id):
+			_bolsa.dados.cinto.erase(id)
+			_bolsa.dados.selecionada = 0
+			mensagem = "Laço guardado no bocó."
+		else:
+			mensagem = "Laço no cinto." if _bolsa.guardar(id) else "Cinto cheio."
+	else:
+		mensagem = _bolsa.usar(id, fogo)
 	if _bolsa.itens[id].tipo in ["arma", "calçado"]:
 		_aplicar_itens()
 	_save_progress()
@@ -10618,7 +10683,13 @@ func _atualizar_provisoes(delta: float) -> void:
 			and not (_combate != null and _combate.em_luta())
 	_boco.painel.visible = livre
 	_boco.fraqueza.visible = livre and _necessidades.fraco()
+	_cinto.visible = (livre or (_args.has("shot") and _args.has("premios") and not _args.has("inventario") and not _args.has("espolio"))) and not _bolsa.dados.cinto.is_empty()
+	if _cinto.visible:
+		_cinto.atualizar(delta, player.camera, perigos)
 	player.ritmo_viagem = 1.0
+	if state == State.PLAYING and _combate != null and _combate.em_luta() and _corrida > 0:
+		_corrida = maxf(0, _corrida - delta)
+		player.ritmo_viagem += float(Inventario.premios.fazenda.efeito.velocidade)
 	if not livre:
 		return
 	_necessidades.passar(delta, player.is_running(), _fase.id_atual, _junto_ao_fogo(player.global_position))
@@ -10674,10 +10745,10 @@ func _foco_provisoes(p: Vector3, olhar: Vector3) -> void:
 			if not _bolsa.dados.coletas.has(_coleta):
 				_focus_kind = "mantimentos"
 				return
-			if _bolsa.dados.goles < 4:
+			if _bolsa.dados.goles < _bolsa.capacidade():
 				_focus_kind = "agua"
 				return
-	if _bolsa.dados.goles < 4 and absf(p.y - world.water_level) < 2.5 and _fase.id_atual != 9:
+	if _bolsa.dados.goles < _bolsa.capacidade() and absf(p.y - world.water_level) < 2.5 and _fase.id_atual != 9:
 		for passo in [1, 2, 3]:
 			var q := p + olhar * float(passo)
 			if world.height_at(q.x, q.z) <= world.water_level:
@@ -10713,7 +10784,7 @@ func _coletar_provisao() -> void:
 		_bolsa.dados.coletas[_coleta] = true
 		_bolsa.adicionar("pinhao" if _focus_kind == "pinhao" else "charque")
 	if _focus_kind != "pinhao":
-		_bolsa.dados.goles = 4
+		_bolsa.dados.goles = _bolsa.capacidade()
 		_bolsa.dados.crua = not no_pouso
 	var cheio := "Cantil cheio. Use [B] para beber." if no_pouso else "Cantil cheio de água crua. Ferva no fogo antes de beber."
 	if _focus_kind == "mantimentos" and not _bolsa.recebeu_conselho(_fase.id_atual) and not _chefe_vencido():
@@ -10864,3 +10935,91 @@ func _test_terreno() -> bool:
 		for c in world.cordas:
 			ok = _check(c.topo.y - c.base.y >= 80 and _clue_long(c.toca).contains("corda"), "a pista orienta a subida até a toca %d" % (c.toca+1)) and ok
 	return ok
+
+
+func _mostrar_espolio(v: Dictionary, nomes: Array[String], fase: int) -> void:
+	var linhas := PackedStringArray()
+	if not nomes.is_empty():
+		linhas.append("No bocó · " + ", ".join(nomes))
+	for r in Inventario.premios.values():
+		if r.origem == "fenda_%d" % fase and _bolsa.dados.recebidos.has(r.id) and not Inventario.catalogo.has(r.id):
+			linhas.append("Bônus da fenda · " + r.nome)
+	var texto := str(v.get("texto", ""))
+	if not linhas.is_empty():
+		texto += "\n" + "\n".join(linhas)
+	ui.show_reward("🐴", str(v.get("titulo", "Vitória")), texto, {}, str(v.get("proximo", "")))
+
+
+func _iniciar_preparo() -> void:
+	var d := _bolsa.dados
+	_protecao = int(Inventario.premios.capacete.efeito.golpes) if d.equipado.get("cabeça") == "capacete" else 0
+	_corrida = 0.0
+	_combate.chefe.aviso_mate = 0.0
+	if d.preparo == "" or d.get("fase_preparo") != _combate.fase_id:
+		return
+	var e: Dictionary = Inventario.premios[d.preparo].efeito
+	match d.preparo:
+		"cuia":
+			_combate.chefe.aviso_mate = e.aviso
+			d.frio = minf(1, d.frio + e.calor)
+		"fazenda":
+			_corrida = e.segundos
+			d.fome = minf(1, d.fome + e.fome)
+		"degelo":
+			d.frio = e.calor
+			d.sede = e.sede
+			vida = mini(VIDA_MAX, vida + roundi(VIDA_MAX * e.vida))
+			ui.set_vida(vida, VIDA_MAX)
+	d.preparo = ""
+	_save_progress()
+
+
+func _alternar_cinto() -> void:
+	var d := _bolsa.dados
+	if not d.cinto.is_empty():
+		d.selecionada = (d.selecionada + 1) % d.cinto.size()
+		ui.show_toast(Inventario.premios[d.cinto[d.selecionada]].nome, 1.5)
+
+
+func _usar_cinto() -> void:
+	if state != State.PLAYING or not _cinto.visible or _bolsa.dados.cinto.is_empty():
+		return
+	if _bolsa.dados.cinto[_bolsa.dados.selecionada] != "laco":
+		return
+	var msg := _cinto.puxar(player, perigos, world)
+	if msg != "":
+		ui.show_toast(msg, 2.0)
+
+
+func _test_recompensas() -> bool:
+	var flags := {"fenda_1":true, "fenda_3":true, "chefe_1":true, "chefe_3":true}
+	var b := Inventario.new(flags)
+	var ok := _check(b.contar("sal") == 3 and b.capacidade() == 6 and b.contar("laco") == 1, "prêmios retroativos")
+	b.remover("sal", 3)
+	ok = _check(Inventario.new(flags).contar("sal") == 0, "sal consumido não volta") and ok
+	var chefes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/chefoes.json"))
+	var vistos := {}
+	for r in Inventario.premios.values():
+		var chave: String = r.origem + "/" + r.id
+		ok = _check(not vistos.has(chave) and r.id in Inventario.premios and r.ajuda_em.all(func(n): return chefes.has(str(int(n)))), chave) and ok
+		vistos[chave] = true
+	b.preparar("cuia", 4, true)
+	b.preparar("cuia", 4, true)
+	ok = _check(b.dados.goles == 3 and b.contar("cuia") == 4, "uma dose por luta") and ok
+	var chefe := Chefe.new()
+	chefe.avisado = true
+	chefe.aviso_mate = 0.9
+	ok = _check(is_equal_approx(chefe._ataque("", "aviso", 1.0), 1.8), "teto do conselho e mate") and ok
+	chefe.free()
+	return ok
+
+
+func _test_ferramentas() -> bool:
+	var b := Inventario.new({"chefe_1":true})
+	for id in ["a", "b", "c"]:
+		b.itens[id] = {"tipo":"ferramenta", "empilha":false}
+		b.adicionar(id)
+		b.guardar(id)
+	var ok := _check(b.dados.cinto == ["laco", "a", "b"], "três ferramentas no cinto")
+	var f := Vector3.FORWARD
+	return _check(_cinto.aceita("vigia", f*8, f) and not _cinto.aceita("vigia", f*9, f) and not _cinto.aceita("pedra", f, f), "alvos e alcance do laço") and ok

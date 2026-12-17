@@ -24,6 +24,7 @@ var dados: Dictionary = {}
 var ia := true
 ## Chico ouviu no pouso como reconhecer o começo dos ataques desta era.
 var avisado := false
+var aviso_mate := 0.0
 ## Relógio do estado atual. A interface lê o próprio tempo da simulação.
 var _t := 0.0
 ## O jogo está em outra tela (diário, pausa): o chefe espera.
@@ -108,7 +109,7 @@ func pronto(a: String) -> float:
 func _ataque(a: String, k: String, padrao: float) -> float:
 	var ats := dados.get("ataques", {}) as Dictionary
 	var valor := float((ats.get(a, {}) as Dictionary).get(k, padrao))
-	return valor + 0.5 if avisado and k == "aviso" else valor
+	return valor + minf(0.8, aviso_mate + (0.5 if avisado else 0.0)) if k == "aviso" else valor
 
 
 const REACOES := {

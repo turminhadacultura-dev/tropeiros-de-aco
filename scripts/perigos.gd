@@ -40,6 +40,7 @@ var vegetation: Vegetation
 var enabled := true
 var cobras: Array[Dictionary] = []
 var ninhos: Array[Dictionary] = []
+var ruido_passos := 1.0
 var vigias: Array[Dictionary] = []
 var oncas: Array[Dictionary] = []
 ## Maior desconfiança entre os vigias (0..1), para o HUD.
@@ -509,7 +510,7 @@ func _vigias(dt: float, pp: Vector3) -> void:
 			var hit := space.intersect_ray(q)
 			seen = hit.is_empty() and not (vegetation != null and vegetation.bush_blocks(eye, head))
 		# Ouve? (correndo perto, ou esbarrando nele)
-		var heard := enabled and ((player.is_running() and d < 8.0) or (not player.crouching and d < 2.5))
+		var heard := enabled and ((player.is_running() and d < 8.0 * ruido_passos) or (not player.crouching and d < 2.5 * ruido_passos))
 		v["seen"] = seen
 		var m := float(v["meter"])
 		var road := v.has("road")

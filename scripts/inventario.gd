@@ -2,7 +2,9 @@ class_name Inventario
 extends RefCounted
 
 static var catalogo: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/itens.json"))
-var itens := catalogo
+static var premios: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/recompensas.json"))
+var itens := catalogo.duplicate()
+const LUGARES := {"capacete":"cabeça", "alpargatas":"calçado"}
 var dados: Dictionary
 
 func _init(flags: Dictionary) -> void:
@@ -12,11 +14,20 @@ func _init(flags: Dictionary) -> void:
 			"equipado": {"arma": "rebenque"}, "goles": 4, "coletas": {}
 		}
 	dados = flags["inventario"]
+	dados.merge({"recebidos": {}, "cinto": [], "preparo": "", "selecionada": 0})
+	for r in premios.values():
+		if not r.implementado or itens.has(r.id):
+			continue
+		var item: Dictionary = r.duplicate()
+		item.tipo = LUGARES.get(r.id, r.tipo)
+		item.empilha = r.efeito.has("quantidade") or r.id == "degelo"
+		itens[r.id] = item
 	dados.merge({"crua": false})  # a água do cantil veio do rio e ainda não foi fervida
 	for id in ["botas", "borduna", "facao", "madrinha"]:
 		if flags.get("item_" + id, false) and contar(id) == 0:
 			adicionar(id)
 			equipar(id)
+	reconciliar(flags)
 
 func contar(id: String) -> int:
 	return int(dados.bolsa.get(id, 0))
@@ -32,7 +43,7 @@ func remover(id: String, qtd := 1) -> bool:
 	return true
 
 func equipar(id: String) -> bool:
-	if contar(id) == 0 or itens[id].tipo not in ["arma", "roupa", "calçado"]:
+	if contar(id) == 0 or itens[id].tipo not in ["arma", "roupa", "calçado", "cabeça"]:
 		return false
 	dados.equipado[itens[id].tipo] = id
 	return true
@@ -61,7 +72,15 @@ func usar(id: String, perto_do_fogo: bool) -> String:
 			return "Chico já matou a sede."
 		dados.goles -= 1
 		dados.sede = minf(1.0, dados.sede + item.efeito)
-		return "Restam %d de 4 goles." % dados.goles
+		return "Restam %d de %d goles." % [dados.goles, capacidade()]
+	if id == "curado":
+		if dados.fome >= 0.99:
+			return "Chico está satisfeito."
+		remover(id)
+		dados.fome = item.efeito.fome
+		return "O charque curado matou a fome."
+	if premios.has(id):
+		return premios[id].texto_diario
 	if item.tipo == "comida":
 		if dados.fome >= 0.99:
 			return "Chico está satisfeito."
@@ -83,3 +102,64 @@ func partilhar_charque(fase: int) -> bool:
 		dados.conselhos = []
 	dados.conselhos.append(fase)
 	return true
+
+
+# O recibo sobrevive ao consumo. Presentes originais continuam com o viajante da fenda.
+func reconciliar(flags: Dictionary) -> Array[String]:
+	var novos: Array[String] = []
+	for r in premios.values():
+		var id: String = r.id
+		if not r.implementado or dados.recebidos.has(id):
+			continue
+		if catalogo.has(id) or id == "arreio":
+			if not flags.get("item_" + id, false):
+				continue
+		elif not flags.get(r.origem, false):
+			continue
+		dados.recebidos[id] = true
+		adicionar(id, int(r.efeito.get("quantidade", 1)))
+		if r.tipo == "ferramenta":
+			guardar(id)
+		novos.append(r.nome)
+	return novos
+
+
+func guardar(id: String) -> bool:
+	if contar(id) == 0 or itens[id].tipo != "ferramenta" or dados.cinto.has(id) or dados.cinto.size() >= 3:
+		return false
+	dados.cinto.append(id)
+	return true
+
+
+func capacidade() -> int:
+	return 4 + contar("couro") * int(premios.couro.efeito.extra)
+
+
+func preparar(id: String, fase: int, no_fogo: bool) -> String:
+	if not no_fogo:
+		return "Prepare junto ao fogo do pouso antes da arena."
+	if dados.preparo != "":
+		return "Já há uma provisão para a próxima luta."
+	var custo := int(premios[id].efeito.get("goles", 0))
+	if custo > 0 and (dados.crua or dados.goles < custo):
+		return "Falta água fervida para o mate."
+	if not remover(id):
+		return "Sem provisão."
+	dados.goles -= custo
+	dados.preparo = id
+	dados.fase_preparo = fase
+	return "Para a arena · " + descricao(id)
+
+
+func descricao(id: String) -> String:
+	var e: Dictionary = premios[id].efeito
+	match id:
+		"cuia": return "%d gole · +%.1f s de aviso" % [e.goles, e.aviso]
+		"fazenda": return "+%d%% corrida · %d s" % [100*e.velocidade, e.segundos]
+		"degelo": return "Água, calor e +%d%% vida" % (100*e.vida)
+		"curado": return "Saciar a fome"
+		"arreio": return "Para a torre"
+		"couro": return "+%d goles" % e.extra
+		"manta": return "Conserva o calor"
+		"laco": return "No cinto · %d m" % e.alcance if dados.cinto.has(id) else "Pôr no cinto"
+	return "Material"
