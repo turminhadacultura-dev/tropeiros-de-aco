@@ -71,7 +71,7 @@ func usar(id: String, perto_do_fogo: bool) -> String:
 	return "A madrinha acompanha a tropa."
 
 
-## O conselho acompanha a bruaca no salvamento. Cada era tem seus próprios sinais.
+## O conselho acompanha o bocó no salvamento. Cada era tem seus próprios sinais.
 func recebeu_conselho(fase: int) -> bool:
 	return dados.get("conselhos", []).has(fase)
 

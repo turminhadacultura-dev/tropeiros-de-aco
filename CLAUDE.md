@@ -2168,3 +2168,5 @@ Código em `inventario.gd`, `necessidades.gd`, `bolsa_ui.gd` e `main.gd` (`_atua
 4. **Água do rio é crua**: encher no rio dá cantil cru; o cantil cru não se bebe, **[E] perto do fogo ferve** (ou "Ferver" na
    bruaca). A água do pouso já vem boa. Estado em `dados.crua`.
 Pendente: validação do autoteste completo e do bench na 3060; ícones são placeholders; commit e tag do usuário.
+
+**Nome do inventário (17/12/2026, decisão do usuário):** o inventário do jogador se chama **bocó** (bolsa a tiracolo, de boca aberta, sem tampa), não mais "bruaca". Mudou só o que o jogador vê (tela, tecla [I], toasts) e `_bruaca` virou `_boco` no `main.gd`; `icone_bruaca.gd` virou `icone_boco.gd`. As **bruacas da mula de carga** e o puzzle "Equilíbrio da Bruaca" (`enigma_bruaca.gd`, `fendas.json`) continuam com esse nome: são bruacas de verdade. Os arquivos `bolsa_*` e as variáveis `_bolsa` seguem com o nome antigo.

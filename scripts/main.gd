@@ -396,11 +396,11 @@ func _ready() -> void:
 	_setup_input()
 	ui = GameUI.new()
 	add_child(ui)
-	add_child(_bruaca)
-	_bruaca.fechar.connect(_fechar_bolsa)
-	_bruaca.abrir.connect(_abrir_bolsa)
-	_bruaca.escolhido.connect(_usar_provisao)
-	_bruaca.partilhar.connect(_partilhar_charque)
+	add_child(_boco)
+	_boco.fechar.connect(_fechar_bolsa)
+	_boco.abrir.connect(_abrir_bolsa)
+	_boco.escolhido.connect(_usar_provisao)
+	_boco.partilhar.connect(_partilhar_charque)
 	_narration_player = AudioStreamPlayer.new()
 	_narration_player.bus = "Narração"
 	_narration_player.finished.connect(_on_narration_finished)
@@ -7106,7 +7106,7 @@ func _test_fenda() -> bool:
 	if _fenda == null or not is_instance_valid(_fenda):
 		return false
 
-	# A regra da bruaca, sozinha.
+	# A regra da bruaca (o puzzle da fenda), sozinha.
 	var eb := EnigmaBruaca.new()
 	add_child(eb)
 	await _frames(2)
@@ -10565,13 +10565,13 @@ func _run_shot() -> void:
 
 var _bolsa: Inventario
 var _necessidades: Necessidades
-var _bruaca := preload("res://scripts/bolsa_ui.gd").new()
+var _boco := preload("res://scripts/bolsa_ui.gd").new()
 var _coleta := ""
 var _aviso_fome := false
 var _aviso_sede := false
 
 func _mostrar_bolsa(mensagem: String) -> void:
-	_bruaca.mostrar(_bolsa, mensagem, _agua_do_pouso() and not _chefe_vencido(), _bolsa.recebeu_conselho(_fase.id_atual))
+	_boco.mostrar(_bolsa, mensagem, _agua_do_pouso() and not _chefe_vencido(), _bolsa.recebeu_conselho(_fase.id_atual))
 
 
 func _conselho_do_pouso() -> String:
@@ -10599,7 +10599,7 @@ func _abrir_bolsa() -> void:
 	_mostrar_bolsa("Assar pinhão requer fogo. Na geada, equipe o poncho.")
 
 func _fechar_bolsa() -> void:
-	_bruaca.fundo.hide()
+	_boco.fundo.hide()
 	_set_state(State.PLAYING)
 
 func _usar_provisao(id: String) -> void:
@@ -10616,17 +10616,17 @@ func _atualizar_provisoes(delta: float) -> void:
 	var livre := state == State.PLAYING and player.enabled and not player.frozen and dangers_on \
 			and not _fainting and not _salto_rodando and _active_narration_key.is_empty() \
 			and not (_combate != null and _combate.em_luta())
-	_bruaca.painel.visible = livre
-	_bruaca.fraqueza.visible = livre and _necessidades.fraco()
+	_boco.painel.visible = livre
+	_boco.fraqueza.visible = livre and _necessidades.fraco()
 	player.ritmo_viagem = 1.0
 	if not livre:
 		return
 	_necessidades.passar(delta, player.is_running(), _fase.id_atual, _junto_ao_fogo(player.global_position))
 	player.ritmo_viagem = _necessidades.ritmo(_fase.id_atual)
-	_bruaca.barras.Fome.value = _bolsa.dados.fome
-	_bruaca.barras.Sede.value = _bolsa.dados.sede
-	_bruaca.barras.Frio.value = _bolsa.dados.frio
-	_bruaca.barras.Frio.get_parent().visible = _fase.id_atual == 9 or _bolsa.dados.frio < 0.99
+	_boco.barras.Fome.value = _bolsa.dados.fome
+	_boco.barras.Sede.value = _bolsa.dados.sede
+	_boco.barras.Frio.value = _bolsa.dados.frio
+	_boco.barras.Frio.get_parent().visible = _fase.id_atual == 9 or _bolsa.dados.frio < 0.99
 	if _necessidades.dreno(delta) and vida > 1:
 		vida -= 1
 		_since_hurt = 0.0
@@ -10634,13 +10634,13 @@ func _atualizar_provisoes(delta: float) -> void:
 		ui.flash_hurt()
 		ui.show_toast("Chico está fraco de %s." % ("sede" if _bolsa.dados.sede <= 0 else ("fome" if _bolsa.dados.fome <= 0 else "frio")), 3.0)
 	if _bolsa.dados.fome < 0.2 and not _aviso_fome:
-		ui.show_toast("Estômago roncando. Abra a bruaca [I] e escolha o que comer.", 5)
+		ui.show_toast("Estômago roncando. Abra o bocó [I] e escolha o que comer.", 5)
 	if _bolsa.dados.sede < 0.2 and not _aviso_sede:
 		ui.show_toast("Um gole ajuda. Beba com [B] ou encha o cantil no pouso [E].", 5)
 	_aviso_fome = _bolsa.dados.fome < 0.2
 	_aviso_sede = _bolsa.dados.sede < 0.2
 	if _necessidades.frio(_fase.id_atual) and not _flags.has("avisou_geada"):
-		ui.show_toast("O frio pesa nas pernas. Abra a bruaca [I] e vista o poncho.", 7.0)
+		ui.show_toast("O frio pesa nas pernas. Abra o bocó [I] e vista o poncho.", 7.0)
 		_flags.avisou_geada = true
 
 ## A água do pouso é de poço guardado e já vem fervida; a do rio é crua.
@@ -10717,8 +10717,8 @@ func _coletar_provisao() -> void:
 		_bolsa.dados.crua = not no_pouso
 	var cheio := "Cantil cheio. Use [B] para beber." if no_pouso else "Cantil cheio de água crua. Ferva no fogo antes de beber."
 	if _focus_kind == "mantimentos" and not _bolsa.recebeu_conselho(_fase.id_atual) and not _chefe_vencido():
-		cheio = "Cantil cheio e charque na bruaca. Aqui no pouso, abra [I] para dividir a comida e ouvir um conselho."
-	ui.show_toast("Pinhão na bruaca. Asse perto do fogo." if _focus_kind == "pinhao" else cheio, 3.0)
+		cheio = "Cantil cheio e charque no bocó. Aqui no pouso, abra [I] para dividir a comida e ouvir um conselho."
+	ui.show_toast("Pinhão no bocó. Asse perto do fogo." if _focus_kind == "pinhao" else cheio, 3.0)
 	_focus_kind = ""
 	_save_progress()
 
@@ -10726,7 +10726,7 @@ func _test_provisoes() -> bool:
 	var flags := {"item_botas": true, "item_facao": true}
 	var b := Inventario.new(flags)
 	var n := Necessidades.new(b)
-	var ok := _check(b.dados.equipado.arma == "facao" and b.contar("botas") == 1, "migração da bruaca")
+	var ok := _check(b.dados.equipado.arma == "facao" and b.contar("botas") == 1, "migração do bocó")
 	b.adicionar("pinhao", 2)
 	b.usar("pinhao", false)
 	b.usar("pinhao", true)
@@ -10779,8 +10779,8 @@ var _corda := {}
 
 func _via_corda() -> void:
 	_escalando = true
-	_bruaca.painel.hide()
-	_bruaca.fraqueza.hide()
+	_boco.painel.hide()
+	_boco.fraqueza.hide()
 	_invuln = maxf(_invuln, 1.5)
 	player.frozen = true
 	player.enabled = false

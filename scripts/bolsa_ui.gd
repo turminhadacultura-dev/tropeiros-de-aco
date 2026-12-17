@@ -39,7 +39,7 @@ func _ready() -> void:
 	centro.add_child(moldura)
 	moldura.add_child(coluna)
 	var titulo := Label.new()
-	titulo.text = "BRUACA   /   Provisões e equipamento"
+	titulo.text = "BOCÓ   /   Provisões e equipamento"
 	titulo.add_theme_font_size_override("font_size", 24)
 	titulo.modulate = Color("efcb89")
 	coluna.add_child(titulo)
@@ -88,13 +88,13 @@ func _ready() -> void:
 		barras[nome] = barra
 	painel.add_theme_constant_override("separation", 2)
 	var tecla := Label.new()
-	tecla.text = "[I] Bruaca  [B] Beber"
+	tecla.text = "[I] Bocó  [B] Beber"
 	tecla.add_theme_constant_override("outline_size", 5)
 	painel.add_child(tecla)
 	if DisplayServer.is_touchscreen_available():
 		tecla.hide()
 		var abrir_btn := Button.new()
-		abrir_btn.text = "Bruaca"
+		abrir_btn.text = "Bocó"
 		abrir_btn.custom_minimum_size.y = 52
 		abrir_btn.pressed.connect(abrir.emit)
 		painel.add_child(abrir_btn)
@@ -151,7 +151,7 @@ func mostrar(b: Inventario, msg: String, no_pouso := false, avisado := false) ->
 		botao.add_child(linha)
 		linha.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
 		linha.add_theme_constant_override("separation", 12)
-		linha.add_child(preload("res://scripts/icone_bruaca.gd").new(id))
+		linha.add_child(preload("res://scripts/icone_boco.gd").new(id))
 		var textos := VBoxContainer.new()
 		textos.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		textos.size_flags_vertical = Control.SIZE_SHRINK_CENTER
