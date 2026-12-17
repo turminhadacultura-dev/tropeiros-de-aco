@@ -400,6 +400,7 @@ func _ready() -> void:
 	_bruaca.fechar.connect(_fechar_bolsa)
 	_bruaca.abrir.connect(_abrir_bolsa)
 	_bruaca.escolhido.connect(_usar_provisao)
+	_bruaca.partilhar.connect(_partilhar_charque)
 	_narration_player = AudioStreamPlayer.new()
 	_narration_player.bus = "Narração"
 	_narration_player.finished.connect(_on_narration_finished)
@@ -1756,6 +1757,9 @@ func _on_chefe_intro() -> void:
 
 ## Na luta, os vigias do mato ficam parados (o combate é um jogo à parte).
 func _on_chefe_comecou() -> void:
+	_combate.chefe.avisado = _bolsa.recebeu_conselho(_combate.fase_id)
+	if _combate.chefe.avisado:
+		ui.show_toast("Valeu a prosa no pouso. Reconheço os ataques meio segundo antes.", 3.5)
 	if perigos != null:
 		perigos.calm_down()
 		perigos.process_mode = Node.PROCESS_MODE_DISABLED
@@ -2065,7 +2069,7 @@ salteadores vigiam a beira da estrada. Ande agachado [C] perto deles, ou dê a v
 		if si == sites.size() - 1 and _tem_chefe():
 			ativo = false
 		perigos.set_vigia_active(si, ativo)
-	ui.set_detect(perigos.detect if state == State.PLAYING else 0.0)
+	ui.set_detect(perigos.detect if state == State.PLAYING else 0.0, perigos.investigando)
 
 
 ## Observar bichos (aves, cobra, casa de marimbondo) para o caderno de campo.
@@ -4178,8 +4182,13 @@ func _update_objective() -> void:
 	if state == State.LOADING:
 		ui.set_objective("", [])
 		return
-	if _tem_chefe() and _combate.em_luta():
-		ui.set_objective(str(_combate.dados.get("nome", "Chefão")), _combate.objetivo())
+	var em_luta := _tem_chefe() and _combate.em_luta()
+	ui.toast.anchor_top = 0.72 if em_luta else 0.16
+	if em_luta:
+		var sinal := _combate.chefe.leitura_luta()
+		if sinal.is_empty():
+			sinal = "Conselho do pouso  ·  +0,5 s" if _combate.chefe.avisado else str(_combate.dados.get("nome", "Chefão"))
+		ui.set_objective(sinal, _combate.objetivo())
 		return
 	if _escort and not _escort_done:
 		var goal := _escort_rancho()
@@ -4656,6 +4665,8 @@ func _bordo_lista() -> Array:
 			mostrar = paginas >= int(quando.substr(8))
 		if mostrar:
 			out.append(ent)
+	if _bolsa.recebeu_conselho(_fase.id_atual):
+		out.append({"titulo": "Uma prosa no pouso", "texto": "Dividi o charque no pouso. Ganhei meio segundo para reagir. O conselho que ouvi foi este.\n" + _conselho_do_pouso()})
 	# Os cartões de curiosidade das fendas resolvidas.
 	for f in _fendas_resolvidas():
 		var cartao := Fenda.dados(f).get("cartao", {}) as Dictionary
@@ -8463,6 +8474,9 @@ func _test_balsa() -> bool:
 	_golpear_ponto_fraco(ch)
 	ok = _check(ch.pontos_restantes() == 2,
 		"a primeira válvula fecha") and ok
+	var passo := ch._prever("correnteza", Vector3.ZERO, Vector3.RIGHT * 12.0)
+	ok = _check(is_equal_approx(passo.x, 2.5) and ch._prever("rede", Vector3.ZERO, Vector3.RIGHT) == Vector3.ZERO,
+		"a correnteza antecipa o passo sem deslocar a rede") and ok
 	_golpear_ponto_fraco(ch)
 	ok = _check(ch.pontos_restantes() == 1,
 		"a segunda válvula fecha") and ok
@@ -8774,6 +8788,26 @@ func _test_comandante_corvo() -> bool:
 	ok = _check(ch.nucleos.size() == 4 and ch.pontos_restantes() == 4,
 		"a máquina tem 4 núcleos") and ok
 	ch.ia = false
+	var inicio := player.global_position
+	var alvo := ch._chao(ch.centro + Vector3.RIGHT * 5)
+	ok = _check(c._vida_apos_golpe(1) == 1 and c._vida_apos_golpe(4) < 4, "armadura permite desgaste mas exige finalização no ponto fraco") and ok
+	var normal := ch._ataque("pulso", "aviso", 1.5)
+	ch.avisado = true
+	ch.forcar("pulso", alvo)
+	ok = _check(is_equal_approx(ch._t, normal + 0.5), "o conselho estende o aviso do pulso") and ok
+	ch.avisado = false
+	player.global_position = alvo + Vector3.UP
+	ch._process(ch._t + 0.01)
+	ok = _check(ch.vulneravel() and ch._t == 8.0, "salto dentro do pulso abre oito segundos") and ok
+	player.global_position = alvo + Vector3.RIGHT * 5
+	ch.forcar("pulso", alvo)
+	ch._process(ch._t + 0.01)
+	ok = _check(ch._t == 6.0, "esquiva por fora dá seis segundos") and ok
+	player.global_position = alvo
+	ch.forcar("pulso", alvo)
+	ch._process(ch._t + 0.01)
+	ok = _check(ch._t == 3.5, "receber o pulso encurta a oportunidade sem bloqueá-la") and ok
+	player.global_position = inicio
 	ch.forcar("travado", player.global_position)
 	ok = _check(ch.vulneravel(),
 		"o pulso expõe os núcleos da máquina") and ok
@@ -9049,6 +9083,12 @@ func _test_perigos() -> bool:
 	day.running = false
 	day.hour = 12.0
 	day.apply()
+	var memoria := {}
+	perigos._lembrar(memoria, false, true, Vector3.RIGHT, 0.1)
+	perigos._lembrar(memoria, false, false, Vector3.LEFT, 0.5)
+	ok = _check(memoria.ultimo == Vector3.RIGHT and memoria.busca > 0, "ao perder Chico o vigia só conhece o último ruído") and ok
+	perigos._lembrar(memoria, false, false, Vector3.LEFT, 3.0)
+	ok = _check(memoria.busca == 0.0, "depois da busca o vigia volta à ronda") and ok
 	var n_road := 0
 	var road_ok := true
 	var fcum := world.trail_cum[world.ford_index()]
@@ -9731,31 +9771,15 @@ func _run_shot() -> void:
 				ch.set("_t", 0.0)
 			"tonto":
 				ch.estado = "tonto"
-				ch.set("_t", 30.0)
+				ch._t = ChefeZeEspora.TONTO_TEMPO
 				(ch as ChefeZeEspora)._estrelas.visible = true
 			"travado":
-				ch.estado = "travado"
-				ch.set("_t", 30.0)
 				if cal != null:
+					ch.estado = "travado"
+					ch._t = ChefeCaldeira.TRAVADO_TEMPO
 					cal._vazamento.emitting = true
-				var balsa := ch as ChefeBalsa
-				if balsa != null:
-					balsa.forcar("travado", player.global_position)
-				var capataz := ch as ChefeCapataz
-				if capataz != null:
-					capataz.forcar("travado", player.global_position)
-				var corvo := ch as ChefeCorvoAco
-				if corvo != null:
-					corvo.forcar("travado", player.global_position)
-				var gatilhos := ch as ChefeIrmaosGatilho
-				if gatilhos != null:
-					gatilhos.forcar("travado", player.global_position)
-				var lobo := ch as ChefeLoboCerracao
-				if lobo != null:
-					lobo.forcar("travado", player.global_position)
-				var comandante := ch as ChefeComandanteCorvo
-				if comandante != null:
-					comandante.forcar("travado", player.global_position)
+				elif c.fase_id >= 5:
+					ch.forcar("travado", player.global_position)
 			"vitoria":
 				ch.derrotar()
 		if modo in ["soco", "atordoado"]:
@@ -9768,13 +9792,13 @@ func _run_shot() -> void:
 			cam.y = world.height_at(cam.x, cam.z) + float(_args.get("alto", "1"))
 			player.global_position = cam
 			_look_from(cam, meio + Vector3(0, 1.6, 0))
+		# Monte também a faixa das primeiras arenas antes de congelar o relógio.
+		if ataques.has(modo) or modo in ["soco", "tonto", "travado"]:
+			ch.call("_process", 0.0)
+			ch.set_process(false)
 		for f in int(_args.get("espera", "50")):
-			if ataques.has(modo):
-				ch.set("_t", 99.0)   # o aviso fica parado no ar, para a foto
-			if modo in ["tonto", "travado"] or (modo == "atordoado" and ch.estado == "atordoado"):
-				ch.set("_t", 30.0)
-			if modo == "soco":
-				ch.set("_t", 99.0)
+			if modo == "atordoado" and ch.estado == "atordoado":
+				ch.set_process(false)
 			if modo in ["aberto", "flutuacao"]:
 				# O Reflexo fica parado no ar (o peito aberto / a flutuação).
 				var rf3 := ch as ChefeReflexo
@@ -10353,10 +10377,14 @@ func _run_shot() -> void:
 		var destino: Vector3 = world.site_points[_corda.toca] if not _descendo else world.site_gate[_corda.toca]
 		_look_from(player.global_position, destino + Vector3.UP)
 	if _args.has("inventario"):
+		if _args.has("partilha"):
+			player.global_position = world.pouso_points[0]
 		if _args.has("viagem"):
 			_necessidades.passar(480.0, false, _fase.id_atual)
 		_set_state(State.INVENTARIO)
-		_bruaca.mostrar(_bolsa, "Assar pinhão requer fogo. Na geada, equipe o poncho.")
+		_mostrar_bolsa("Assar pinhão requer fogo. Na geada, equipe o poncho.")
+		if _args.get("partilha", "") == "sim":
+			_partilhar_charque()
 	if _args.has("journal"):
 		for i in collected.size():
 			collected[i] = i % 3 != 2
@@ -10542,6 +10570,25 @@ var _coleta := ""
 var _aviso_fome := false
 var _aviso_sede := false
 
+func _mostrar_bolsa(mensagem: String) -> void:
+	_bruaca.mostrar(_bolsa, mensagem, _agua_do_pouso() and not _chefe_vencido(), _bolsa.recebeu_conselho(_fase.id_atual))
+
+
+func _conselho_do_pouso() -> String:
+	if _combate == null:
+		return "Agora reconheço os ataques meio segundo antes."
+	var linhas := _combate.dados.get("objetivo", []) as Array
+	return str(linhas[1]) if linhas.size() > 1 else "Já sei como reconhecer o ataque."
+
+
+func _partilhar_charque() -> void:
+	if state != State.INVENTARIO or not _agua_do_pouso() or _chefe_vencido():
+		return
+	if _bolsa.partilhar_charque(_fase.id_atual):
+		_save_progress()
+		_mostrar_bolsa(_conselho_do_pouso())
+
+
 func _abrir_bolsa() -> void:
 	if state != State.PLAYING or not player.enabled or _escalando or _fainting:
 		return
@@ -10549,7 +10596,7 @@ func _abrir_bolsa() -> void:
 		return
 	_set_state(State.INVENTARIO)
 	player.correnteza = Vector3.ZERO
-	_bruaca.mostrar(_bolsa, "Assar pinhão requer fogo. Na geada, equipe o poncho.")
+	_mostrar_bolsa("Assar pinhão requer fogo. Na geada, equipe o poncho.")
 
 func _fechar_bolsa() -> void:
 	_bruaca.fundo.hide()
@@ -10561,7 +10608,7 @@ func _usar_provisao(id: String) -> void:
 		_aplicar_itens()
 	_save_progress()
 	if state == State.INVENTARIO:
-		_bruaca.mostrar(_bolsa, mensagem)
+		_mostrar_bolsa(mensagem)
 	else:
 		ui.show_toast(mensagem, 3.0)
 
@@ -10669,6 +10716,8 @@ func _coletar_provisao() -> void:
 		_bolsa.dados.goles = 4
 		_bolsa.dados.crua = not no_pouso
 	var cheio := "Cantil cheio. Use [B] para beber." if no_pouso else "Cantil cheio de água crua. Ferva no fogo antes de beber."
+	if _focus_kind == "mantimentos" and not _bolsa.recebeu_conselho(_fase.id_atual) and not _chefe_vencido():
+		cheio = "Cantil cheio e charque na bruaca. Aqui no pouso, abra [I] para dividir a comida e ouvir um conselho."
 	ui.show_toast("Pinhão na bruaca. Asse perto do fogo." if _focus_kind == "pinhao" else cheio, 3.0)
 	_focus_kind = ""
 	_save_progress()
@@ -10690,11 +10739,16 @@ func _test_provisoes() -> bool:
 	b.adicionar("inverno")
 	b.equipar("inverno")
 	b.equipar("rebenque")
+	ok = _check(b.partilhar_charque(1) and b.contar("charque") == 0, "partilhar custa uma porção") and ok
+	ok = _check(not b.partilhar_charque(2) and not b.recebeu_conselho(2), "sem charque não se compra o aviso") and ok
+	b.adicionar("charque")
+	ok = _check(not b.partilhar_charque(1) and b.contar("charque") == 1, "o mesmo conselho não cobra de novo") and ok
 	var cfg := ConfigFile.new()
 	cfg.set_value("progresso", "flags", flags)
 	var copia := ConfigFile.new()
 	copia.parse(cfg.encode_to_text())
 	var volta := Inventario.new(copia.get_value("progresso", "flags"))
+	ok = _check(volta.recebeu_conselho(1) and not volta.recebeu_conselho(2), "conselho persiste e vale só na própria fase") and ok
 	ok = _check(volta.dados.goles == 3 and volta.dados.equipado.arma == "rebenque" and Necessidades.new(volta).ritmo(9) == 1.0, "poncho e equipamento persistem") and ok
 	# Frio e água crua (decisões de 17/12/2026)
 	var f2 := {}

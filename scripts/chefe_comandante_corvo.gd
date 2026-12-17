@@ -112,6 +112,20 @@ func _atingiu() -> bool:
 	return super()
 
 
+func _janela(atingiu: bool) -> float:
+	if ataque != "pulso":
+		return super(atingiu)
+	if atingiu:
+		_resposta = "Pulso recebido"
+		return 3.5
+	if super._atingiu():
+		# Estava dentro do disco, mas acima da onda no instante do impacto.
+		_resposta = "Salto preciso"
+		return 8.0
+	_resposta = "Pulso evitado"
+	return 6.0
+
+
 func _abre(_atingiu_jogador: bool) -> bool:
 	return ataque == "pulso"
 

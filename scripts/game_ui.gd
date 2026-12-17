@@ -597,11 +597,13 @@ func set_poison(a: float) -> void:
 
 
 ## Desconfiança do vigia mais atento (0..1).
-func set_detect(m: float) -> void:
+func set_detect(m: float, investigando := false) -> void:
 	if m < 0.08:
 		eye_label.text = ""
 		return
 	eye_label.text = "👁  " + ("Um vigia do Corvo está olhando para cá!" if m > 0.35 else "Cuidado: um vigia por perto...")
+	if investigando:
+		eye_label.text = "Procurando seu rastro. Mude de lugar agachado [C]."
 	eye_label.modulate = Color(1.0, lerpf(0.9, 0.2, m), lerpf(0.4, 0.1, m), clampf(m * 2.5, 0.3, 1.0))
 
 

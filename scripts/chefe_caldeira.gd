@@ -66,7 +66,6 @@ var _jatos: Array[GPUParticles3D] = []
 var _vazamento: GPUParticles3D
 var _snd: AudioStreamPlayer3D
 var _snd_vapor: AudioStreamPlayer3D
-var _t := 0.0
 var _pausa := 1.5
 var _acertou_nesta := false
 var _fala_t := 5.0

@@ -5,7 +5,9 @@ var alvos: Array[MeshInstance3D] = []
 var _inativo: Material
 var _ordem: Array[String] = []
 var _passo := 0
-var _tempo := 0.0
+var _antecipou := false
+var _resposta := ""
+const ATAQUES_DE_CORTE := ["correnteza", "chicote", "luz", "plumas", "turbina", "linha", "nevasca", "fissura", "espelho"]
 var _relogio := 0.0
 var _mirado: MeshInstance3D
 var _origem := Vector3.ZERO
@@ -47,7 +49,7 @@ func recolher() -> void:
 	estado = "guarda"
 	ataque = ""
 	_passo = 0
-	_tempo = 1.8
+	_t = 1.8
 	_relogio = 0.0
 	_mirado = null
 	_zona.hide()
@@ -61,28 +63,46 @@ func _process(delta: float) -> void:
 		return
 	_descontar_recargas(delta)
 	_relogio += delta
-	_tempo -= delta
+	_t -= delta
 	match estado:
 		"rondando":
 			_rondar()
-			if ia and _tempo <= 0 and recarga[_ordem[_passo]] <= 0:
+			if ia and _t <= 0 and recarga[_ordem[_passo]] <= 0:
 				var proximo := _ordem[_passo]
 				_passo = (_passo + 1) % _ordem.size()
-				forcar(proximo, player.global_position)
+				var alvo := _prever(proximo, player.global_position, player.velocity)
+				forcar(proximo, alvo)
+				_antecipou = alvo.distance_squared_to(player.global_position) > 0.04
 		"aviso":
-			if _tempo <= 0:
+			if _t <= 0:
 				_zona.hide()
 				var atingiu := _atingiu()
 				if atingiu:
 					var dir := (player.global_position - _origem).slide(Vector3.UP).normalized()
 					acertou.emit(ataque, dir * 4.0)
 				if _abre(atingiu):
-					_travar()
+					_travar(atingiu)
 				else:
 					_retomar()
 		"travado":
-			if _tempo <= 0:
+			if _t <= 0:
 				_retomar()
+
+
+## Só antecipa ataques secundários depois que o jogador acertou um ponto.
+## A mira congela ao anunciar. Inverter o passo engana o adversário.
+func _prever(a: String, pos: Vector3, velocidade: Vector3) -> Vector3:
+	if a not in ATAQUES_DE_CORTE or pontos_restantes() == alvos.size():
+		return pos
+	return pos + (velocidade.slide(Vector3.UP) * 0.45).limit_length(2.5)
+
+
+func leitura_luta() -> String:
+	if estado == "travado":
+		return _contagem(_resposta + "  [Q]")
+	if estado == "aviso" and _antecipou:
+		return _contagem("Mude de direção")
+	return super()
 
 
 func forcar(a: String, alvo: Vector3) -> void:
@@ -94,9 +114,10 @@ func forcar(a: String, alvo: Vector3) -> void:
 		return
 	if not recarga.has(a):
 		return
+	_antecipou = false
 	ataque = a
 	estado = "aviso"
-	_tempo = _ataque(a, "aviso", 1.5)
+	_t = _ataque(a, "aviso", 1.5)
 	recarga[a] = _ataque(a, "recarga", 5.0)
 	_zona.material_override = _perigo
 	_preparar(_chao(alvo))
@@ -136,17 +157,24 @@ func _atingiu() -> bool:
 	return t >= 0 and t <= 1 and (d - eixo * t).length() < _largura
 
 
-func _travar() -> void:
+func _janela(_atingiu_jogador: bool) -> float:
+	_resposta = "Acerte o ponto fraco"
+	return 6.0
+
+
+func _travar(atingiu := false) -> void:
 	_zona.hide()
 	estado = "travado"
-	_tempo = 6.0
+	_t = _janela(atingiu)
 	_expor(true)
 	_chamada.text = "Golpeie agora [Q]"
 	_chamada.modulate = Color("ffdb69")
+	var menor := INF
 	for ponto in alvos:
-		if ponto.material_override != _inativo:
+		var distancia := ponto.global_position.distance_squared_to(player.global_position)
+		if ponto.visible and ponto.material_override != _inativo and distancia < menor:
+			menor = distancia
 			_chamada.global_position = ponto.global_position + Vector3.UP * 1.15
-			break
 	_chamada.show()
 	travou.emit(-1)
 	_dizer("travado")
@@ -154,7 +182,7 @@ func _travar() -> void:
 
 func _retomar() -> void:
 	estado = "rondando"
-	_tempo = 2.2
+	_t = 2.2
 	ataque = ""
 	_mirado = null
 	_chamada.hide()

@@ -22,6 +22,10 @@ var dados: Dictionary = {}
 
 ## Ligado na luta; o autoteste desliga e força os ataques.
 var ia := true
+## Chico ouviu no pouso como reconhecer o começo dos ataques desta era.
+var avisado := false
+## Relógio do estado atual. A interface lê o próprio tempo da simulação.
+var _t := 0.0
 ## O jogo está em outra tela (diário, pausa): o chefe espera.
 var pausado := false
 ## guarda, rondando, aviso, <ataques>, <travado>, caindo, vencido
@@ -103,7 +107,30 @@ func pronto(a: String) -> float:
 
 func _ataque(a: String, k: String, padrao: float) -> float:
 	var ats := dados.get("ataques", {}) as Dictionary
-	return float((ats.get(a, {}) as Dictionary).get(k, padrao))
+	var valor := float((ats.get(a, {}) as Dictionary).get(k, padrao))
+	return valor + 0.5 if avisado and k == "aviso" else valor
+
+
+const REACOES := {
+	"investida": "Atraia a mula ao mourão", "laco": "Agache [C]", "coice": "Saia da garupa",
+	"arrancada": "Saia do trilho", "vapor": "Afaste-se da caldeira", "sucata": "Saia dos círculos",
+	"tremor": "Pule no impacto", "raizes": "Saia da linha", "pedra": "Saia do círculo",
+	"soco": "Afaste-se do pilar", "copia": "Desvie de lado", "estilhaco": "Saia dos círculos",
+	"flutuacao": "Afaste-se da sombra", "vigia": "Agache no portão [C]", "reunir": "Entre no círculo verde",
+	"pulso": "Salte no impacto", "mergulho": "Saia de perto do cristal", "investida_gelo": "Desvie junto à pedra"
+}
+
+
+func _contagem(texto: String) -> String:
+	return "%s  ·  %s s" % [texto, ("%.1f" % (ceilf(maxf(_t, 0.0) * 10.0) / 10.0)).replace(".", ",")]
+
+
+func leitura_luta() -> String:
+	if estado == "aviso":
+		return _contagem(str(REACOES.get(ataque, "Saia da área vermelha")))
+	if vulneravel():
+		return _contagem("Golpeie agora [Q]") if estado in ["tonto", "travado", "atordoado"] else "Golpeie no ar [Q]"
+	return ""
 
 
 func _dizer(tipo: String) -> void:

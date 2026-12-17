@@ -69,3 +69,17 @@ func usar(id: String, perto_do_fogo: bool) -> String:
 		dados.fome = minf(1.0, dados.fome + item.efeito)
 		return "Chico comeu " + item.nome.to_lower() + "."
 	return "A madrinha acompanha a tropa."
+
+
+## O conselho acompanha a bruaca no salvamento. Cada era tem seus próprios sinais.
+func recebeu_conselho(fase: int) -> bool:
+	return dados.get("conselhos", []).has(fase)
+
+
+func partilhar_charque(fase: int) -> bool:
+	if recebeu_conselho(fase) or not remover("charque"):
+		return false
+	if not dados.has("conselhos"):
+		dados.conselhos = []
+	dados.conselhos.append(fase)
+	return true

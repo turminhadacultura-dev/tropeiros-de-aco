@@ -73,7 +73,6 @@ var _anel_pedra: MeshInstance3D
 var _pedra_alvo := Vector3.ZERO
 var _bloco: Node3D
 
-var _t := 0.0
 var _passo := 0.0
 var _pausa := 1.5
 var _acertou_nesta := false

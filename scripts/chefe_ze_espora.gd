@@ -35,7 +35,6 @@ var rider: Tropeiro
 var fitas: Array[MeshInstance3D] = []
 var _chapas: Array[MeshInstance3D] = []
 var _corpo: AnimatableBody3D
-var _t := 0.0
 var _pausa := 1.5
 var _lado := 1.0
 var _lado_t := 0.0
@@ -635,13 +634,13 @@ func _avisar(delta: float) -> void:
 		"investida":
 			# Segue o jogador até 70% do aviso; depois trava a mira (quem pula
 			# para o lado na hora certa escapa).
-			if ia and player and _t > total * 0.3:
+			if ia and player and _t > total * 0.3 + (0.35 if avisado else 0.0):
 				_alvo = player.global_position
 				_mirar(_alvo)
 			mule.body.rotation.x = sin(_t * 18.0) * 0.05 - 0.06
 			_desenhar_faixa()
 		"laco":
-			if ia and player and _t > total * 0.3:
+			if ia and player and _t > total * 0.3 + (0.35 if avisado else 0.0):
 				_alvo = player.global_position
 			_olhar_jogador(delta, 4.0)
 			_laco_cabeca.rotation.y += delta * 14.0

@@ -1,5 +1,8 @@
 extends CanvasLayer
 
+signal partilhar
+var oferta := Button.new()
+
 signal escolhido(id: String)
 signal fechar
 signal abrir
@@ -50,6 +53,12 @@ func _ready() -> void:
 		texto.add_theme_font_size_override("font_size", 18)
 	coluna.add_child(grade)
 	coluna.add_child(aviso)
+	oferta.custom_minimum_size.y = 58
+	oferta.add_theme_font_size_override("font_size", 17)
+	oferta.modulate = Color("fbd18b")
+	oferta.add_theme_color_override("font_disabled_color", Color("efe7cb"))
+	oferta.pressed.connect(func(): partilhar.emit())
+	coluna.add_child(oferta)
 	var voltar := Button.new()
 	voltar.text = "Voltar à trilha   [I]"
 	voltar.custom_minimum_size.y = 46
@@ -91,7 +100,14 @@ func _ready() -> void:
 		painel.add_child(abrir_btn)
 	painel.hide()
 
-func mostrar(b: Inventario, msg: String) -> void:
+func mostrar(b: Inventario, msg: String, no_pouso := false, avisado := false) -> void:
+	oferta.visible = no_pouso
+	oferta.disabled = avisado or b.contar("charque") == 0
+	oferta.text = "Dividir 1 charque no pouso\nReconheça cada ataque do chefe desta fase 0,5 s antes."
+	if avisado:
+		oferta.text = "Conselho recebido  ·  +0,5 s de aviso na arena desta fase"
+	elif oferta.disabled:
+		oferta.text = "Sem charque para dividir no pouso."
 	fundo.show()
 	resumo.text = "Saciedade %d%%     Hidratação %d%%     Calor %d%%     Cantil %d/4%s" % [100*b.dados.fome, 100*b.dados.sede, 100*b.dados.get("frio", 1.0), b.dados.goles, " (crua)" if b.dados.crua and b.dados.goles > 0 else ""]
 	aviso.text = msg

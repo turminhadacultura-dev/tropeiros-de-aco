@@ -44,6 +44,7 @@ var vigias: Array[Dictionary] = []
 var oncas: Array[Dictionary] = []
 ## Maior desconfiança entre os vigias (0..1), para o HUD.
 var detect := 0.0
+var investigando := false
 var _rng := RandomNumberGenerator.new()
 var _hiss: AudioStreamWAV
 var _buzz: AudioStreamWAV
@@ -439,6 +440,9 @@ func set_vigia_active(site: int, on: bool) -> void:
 	for v in vigias:
 		if int(v["site"]) == site and bool(v["active"]) != on:
 			v["active"] = on
+			v["busca"] = 0.0
+			v["meter"] = 0.0
+			v["said"] = false
 			var t: Tropeiro = v["n"]
 			if on:
 				t.visible = true
@@ -446,7 +450,9 @@ func set_vigia_active(site: int, on: bool) -> void:
 				t.say("Eita! Vou avisar o Corvo!", 2.0)
 				var tw := t.create_tween()
 				tw.tween_interval(2.0)
-				tw.tween_callback(func() -> void: t.visible = false)
+				tw.tween_callback(func() -> void:
+					if not v["active"]:
+						t.visible = false)
 
 
 ## Raio em que o vigia enxerga o jogador agora.
@@ -461,8 +467,19 @@ func vigia_range() -> float:
 	return r
 
 
+## O ouvido dá uma direção, mas só uma confirmação visual permite capturar.
+## Ao perder o contato, o vigia varre o último setor em vez de seguir Chico.
+func _lembrar(v: Dictionary, visto: bool, ouvido: bool, pos: Vector3, dt: float) -> void:
+	if visto or ouvido:
+		v["ultimo"] = pos
+		v["busca"] = 2.6
+	else:
+		v["busca"] = maxf(0.0, float(v.get("busca", 0.0)) - dt)
+
+
 func _vigias(dt: float, pp: Vector3) -> void:
 	detect = 0.0
+	investigando = false
 	var head := player.camera.global_position
 	var space := get_world_3d().direct_space_state
 	for v in vigias:
@@ -473,6 +490,11 @@ func _vigias(dt: float, pp: Vector3) -> void:
 		var d := tp.distance_to(pp)
 		t.set_lantern(day != null and day.night > 0.5)
 		if d > 70.0:
+			v["busca"] = 0.0
+			v["meter"] = 0.0
+			v["said"] = false
+			v["seen"] = false
+			v["cool"] = maxf(0.0, float(v.get("cool", 0.0)) - dt)
 			t.animate(0.0, dt, false)
 			continue
 		# Vê? (dentro do cone, do alcance e sem árvore no meio)
@@ -493,18 +515,24 @@ func _vigias(dt: float, pp: Vector3) -> void:
 		var road := v.has("road")
 		var cool := maxf(float(v.get("cool", 0.0)) - dt, 0.0)
 		v["cool"] = cool
+		if cool > 0.0 or not enabled:
+			v["busca"] = 0.0
+		else:
+			_lembrar(v, seen, heard, pp, dt)
 		var rate := 0.6 if road else 1.0
 		if cool > 0.0:
 			m -= dt * 0.5
 		elif seen:
 			m += dt * (0.55 + 1.6 * (1.0 - to.length() / rng)) * rate
 		elif heard:
-			m += dt * 0.9 * rate
+			m = maxf(m, minf(0.72, m + dt * 0.9 * rate))
 		else:
 			m -= dt * 0.3
 		m = clampf(m, 0.0, 1.0)
 		v["meter"] = m
-		detect = maxf(detect, m)
+		if m > detect:
+			detect = m
+			investigando = not seen and float(v.get("busca", 0.0)) > 0.0
 		if m >= 1.0:
 			v["meter"] = 0.0
 			v["said"] = false
@@ -522,11 +550,15 @@ func _vigias(dt: float, pp: Vector3) -> void:
 				pego.emit(int(v["site"]))
 			continue
 		var moved := 0.0
-		if m > 0.3 or heard:
-			# Desconfiado: para e vira para o jogador.
-			var dir := pp - tp
-			t.rotation.y = lerp_angle(t.rotation.y, atan2(-dir.x, -dir.z), clampf(dt * (3.0 if seen else 1.5), 0.0, 1.0))
-			t.look_at_world(head, true)
+		var busca := float(v.get("busca", 0.0))
+		if busca > 0.0 and (m > 0.3 or heard or (not seen and bool(v["said"]))):
+			var ultimo: Vector3 = v["ultimo"]
+			var dir := ultimo - tp
+			var yaw := atan2(-dir.x, -dir.z)
+			if not seen and not heard:
+				yaw += 0.75 * sin((2.6 - busca) * 3.0)
+			t.rotation.y = lerp_angle(t.rotation.y, yaw, clampf(dt * (3.0 if seen else 1.5), 0.0, 1.0))
+			t.look_at_world(ultimo + Vector3.UP * 1.4, seen or heard)
 			if not bool(v["said"]) and m > 0.35:
 				v["said"] = true
 				if road:
@@ -954,6 +986,8 @@ func calm_down() -> void:
 	for v in vigias:
 		v["meter"] = 0.0
 		v["said"] = false
+		v["busca"] = 0.0
+		v["seen"] = false
 	for o in oncas:
 		if o["state"] == "espreita" or o["state"] == "bote":
 			_onca_flee(o, 120.0)

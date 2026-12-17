@@ -465,12 +465,19 @@ func golpear() -> String:
 		if sobram == 0 or vida <= 0:
 			_vencer()
 		return "fita"
-	vida = maxi(vida - int(dados.get("dano_golpe", 1)) - (1 if arma == "facao" else 0), 0)
+	# Na segunda metade da campanha a armadura resiste ao golpe final.
+	# O corpo ainda pode ser desgastado, mas é preciso aproveitar uma abertura.
+	vida = _vida_apos_golpe(vida)
 	_tocar("ferro")
 	_dica("golpe")
 	if vida <= 0:
 		_vencer()
 	return "golpe"
+
+
+func _vida_apos_golpe(atual: int) -> int:
+	var dano := int(dados.get("dano_golpe", 1)) + (1 if arma == "facao" else 0)
+	return maxi(atual - dano, 1 if fase_id >= 5 else 0)
 
 
 func _balancar() -> void:
@@ -531,6 +538,8 @@ func _restaurar_jogador() -> void:
 ## As linhas do painel de objetivo durante a luta.
 func objetivo() -> Array[String]:
 	var out: Array[String] = []
+	if fase_id >= 5 and vida == 1 and not chefe.vulneravel():
+		out.append("Armadura resistente. Finalize no ponto fraco.")
 	for l in dados.get("objetivo", []) as Array:
 		out.append(str(l).replace("{faltam}", str(chefe.pontos_restantes())).replace("{total}", str(_total_pontos())))
 	return out

@@ -73,7 +73,6 @@ var _anel_flutua: MeshInstance3D
 # O movimento.
 var _alt := 0.0      # a altura acima do chão
 var _vy := 0.0       # a velocidade vertical
-var _t := 0.0
 var _pausa := 1.5
 var _andou := 0.0
 var _acertou_nesta := false
@@ -706,7 +705,7 @@ func _avisar(delta: float) -> void:
 	match ataque:
 		"copia":
 			# Segue o jogador até 70% do aviso; depois trava a mira.
-			if ia and player and _t > total * 0.3:
+			if ia and player and _t > total * 0.3 + (0.35 if avisado else 0.0):
 				_alvo = player.global_position
 				_mirar(_alvo)
 			corpo.position.y = -0.12 * u
