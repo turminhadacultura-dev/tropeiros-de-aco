@@ -18,6 +18,11 @@ signal reward_closed
 signal sort_done
 signal voice_toggled(on: bool)
 signal ending_closed
+## O jogador quer voltar às eras (o aviso do certificado ou o botão da pausa).
+signal eras_pressed
+## Escolheu uma era no Mapa das Eras (0 = voltar à era final).
+signal era_escolhida(fase_id: int)
+signal mapa_fechado
 signal quality_changed(nivel: String)
 signal folha_closed
 
@@ -58,6 +63,8 @@ var viewer_num: Label
 var journal: Control
 var journal_grid: GridContainer
 var pause: Control
+var conforto := CheckButton.new()
+var mestre := CheckButton.new()
 var sens_slider: HSlider
 var music_slider: HSlider
 var effects_slider: HSlider
@@ -91,6 +98,11 @@ var _fala_tw: Tween
 var _story_labels := {}
 var _reward_labels := {}
 var _cert_labels := {}
+var _cert_eras_btn: Button
+## O Mapa das Eras (Documento do Jogo §9.3) e o botão da pausa que o abre.
+var mapa: Control
+var pause_eras_btn: Button
+var _mapa_lista: VBoxContainer
 var _folha_labels := {}
 var _journal_tabs: Array[Button] = []
 var _journal_pages := {}
@@ -135,6 +147,7 @@ func _ready() -> void:
 	_build_journal()
 	_build_pause()
 	_build_ending()
+	_build_mapa()
 	_build_story()
 	_build_reward()
 	_build_sorter()
@@ -900,12 +913,16 @@ func _build_pause() -> void:
 	box.set_anchors_preset(Control.PRESET_CENTER)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	box.add_theme_constant_override("separation", 16)
+	box.add_theme_constant_override("separation", 9)
 	pause.add_child(box)
 	box.add_child(_label("Pausa", 52, ACCENT))
 	var cont := _button("Continuar")
 	cont.pressed.connect(func() -> void: resume_pressed.emit())
 	box.add_child(cont)
+	pause_eras_btn = _button("Mapa das Eras")
+	pause_eras_btn.pressed.connect(func() -> void: eras_pressed.emit())
+	pause_eras_btn.visible = false
+	box.add_child(pause_eras_btn)
 	box.add_child(_label("Sensibilidade do mouse", 18))
 	sens_slider = HSlider.new()
 	sens_slider.min_value = 0.0005
@@ -922,6 +939,15 @@ func _build_pause() -> void:
 	voice_check.add_theme_color_override("font_color", INK)
 	voice_check.toggled.connect(func(on: bool) -> void: voice_toggled.emit(on))
 	box.add_child(voice_check)
+	conforto.text = "Reduzir tremor e desligar câmera lenta"
+	conforto.add_theme_font_size_override("font_size", 18)
+	conforto.add_theme_color_override("font_color", INK)
+	box.add_child(conforto)
+	mestre.text = "Tropeiro Mestre · sem faixas vermelhas"
+	mestre.add_theme_font_size_override("font_size", 18)
+	mestre.add_theme_color_override("font_color", INK)
+	box.add_child(mestre)
+	mestre.hide()
 	box.add_child(_label("Qualidade dos gráficos", 18))
 	var qrow := HBoxContainer.new()
 	qrow.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -961,10 +987,50 @@ func _build_ending() -> void:
 	box.add_child(_cert_labels["badges"])
 	_cert_labels["date"] = _paper_label("", 20, PAPER_ACCENT)
 	box.add_child(_cert_labels["date"])
+	# O aviso das engrenagens que faltam (só aparece se faltar alguma).
+	_cert_labels["aviso"] = _paper_label("", 22, PAPER_ACCENT)
+	box.add_child(_cert_labels["aviso"])
+	_cert_eras_btn = _button("Voltar às eras")
+	_cert_eras_btn.pressed.connect(func() -> void: eras_pressed.emit())
+	_cert_eras_btn.visible = false
+	box.add_child(_cert_eras_btn)
+	_cert_eras_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var b := _button("Continuar explorando   [E]")
 	b.pressed.connect(func() -> void: ending_closed.emit())
 	box.add_child(b)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+
+
+## O Mapa das Eras: a lista das eras já vencidas a que falta uma engrenagem.
+func _build_mapa() -> void:
+	mapa = _full(Control.new())
+	mapa.add_child(_dim(0.8))
+	var box := _paper_panel(mapa, 900)
+	box.add_child(_paper_label("M A P A   D A S   E R A S", 26, PAPER_ACCENT))
+	box.add_child(_paper_label("Escolha a era onde falta uma engrenagem.", 22, PAPER_INK))
+	_mapa_lista = VBoxContainer.new()
+	_mapa_lista.add_theme_constant_override("separation", 8)
+	box.add_child(_mapa_lista)
+
+
+## Mostra o mapa. `itens`: [{"fase", "titulo"}]; `visitando`: já está numa era revisitada
+## (então há o botão de voltar à era final).
+func show_mapa(itens: Array, visitando: bool) -> void:
+	for c in _mapa_lista.get_children():
+		c.queue_free()
+	for it in itens:
+		var d := it as Dictionary
+		var fase_id := int(d.get("fase", 0))
+		var b := _button("( ) %s" % str(d.get("titulo", "")))
+		b.pressed.connect(func() -> void: era_escolhida.emit(fase_id))
+		_mapa_lista.add_child(b)
+	if visitando:
+		var v := _button("Voltar à era final")
+		v.pressed.connect(func() -> void: era_escolhida.emit(0))
+		_mapa_lista.add_child(v)
+	var f := _button("Fechar   [Esc]")
+	f.pressed.connect(func() -> void: mapa_fechado.emit())
+	_mapa_lista.add_child(f)
 
 
 ## Marca no menu de pausa qual perfil de qualidade está em uso.
@@ -977,7 +1043,10 @@ func set_qualidade(nivel: String) -> void:
 		b.modulate = Color(1, 1, 1) if escolhido else Color(0.7, 0.7, 0.7)
 
 
-func show_certificate(title_text: String, msg: String, badges: Array[String]) -> void:
+func show_certificate(title_text: String, msg: String, badges: Array[String], aviso: String = "") -> void:
+	(_cert_labels["aviso"] as Label).text = aviso
+	(_cert_labels["aviso"] as Label).visible = aviso != ""
+	_cert_eras_btn.visible = aviso != ""
 	(_cert_labels["title"] as Label).text = title_text
 	(_cert_labels["msg"] as Label).text = msg
 	(_cert_labels["badges"] as Label).text = " ".join(PackedStringArray(badges))

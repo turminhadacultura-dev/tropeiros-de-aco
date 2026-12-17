@@ -2177,5 +2177,14 @@ Primeiras duas partes do plano de descoberta (Documento do Jogo §6.1, §9.2, §
    **3 esconderijos**, tenha ou não a fenda. Tique-taque (45 m) e faíscas (30 m) ficam **só na fenda de verdade**. Resolvida a
    fenda, `Fenda.apagar_sinal` apaga os 3 (`_sinais_fenda` no `main.gd`). Fenda já resolvida ao carregar: não nascem.
 2. **Bordo:** o cartão de cada fenda resolvida abre com "Engrenagem N de 5 · ".
-Não rodado: autoteste, bench, captura (distância/aparência dos vaga-lumes a conferir no jogo). Faltam: aviso no certificado e
-o Mapa das Eras.
+3. **Aviso no certificado** (só na Fase 10, se faltar engrenagem): "A máquina zumbe fora de compasso... Faltam N engrenagens: ( ) fase"
+   e o botão "Voltar às eras" (`_aviso_engrenagens`, `ui.show_certificate(..., aviso)`).
+4. **Mapa das Eras** (`State.MAPA`; `_abrir_mapa`, `_ir_para_era`, `_voltar_da_visita` no `main.gd`; `show_mapa` no `game_ui.gd`):
+   abre pelo certificado ou pelo botão "Mapa das Eras" da pausa (depois do fim da jornada, enquanto faltar engrenagem). Lista as
+   fases secretas já vencidas sem a fenda resolvida. Visitar = recarregar a cena na fase escolhida (mesmo mecanismo do salto,
+   `Fase.salto_para`), com as flags `visita_era`/`visita_origem`; o progresso da Fase 10 fica em `fase_anterior` e volta em
+   `_voltar_da_visita` (leva junto `fenda_*`, `final_secreto*`, `item_*`). Na visita, terminar as 10 páginas não salta de fase.
+   Ao fechar o cartão da 5ª fenda numa visita, o final secreto toca na hora; ao concluí-lo, volta à era final.
+Só conferido: parse (`--check-only`) dos 3 arquivos. Não rodado: autoteste, bench, captura, e o fluxo do Mapa **nunca foi jogado**
+(recarga de cena, visita e volta, chefão da era revisitada) — conferir à mão antes de fechar a etapa. Pendente: teste do autoteste
+para o Mapa.
