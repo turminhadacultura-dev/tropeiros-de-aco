@@ -10,6 +10,7 @@ uniform vec2 half_size = vec2(192.0, 1280.0);
 uniform float cell_res = 2.0;
 uniform vec2 grid_n = vec2(193.0, 1281.0);
 uniform float spacing = 0.5;
+uniform vec2 arena = vec2(9000.0);
 uniform float radius = 40.0;
 uniform float water_level = 0.0;
 uniform vec3 player_pos = vec3(0.0);
@@ -51,6 +52,7 @@ void vertex() {
 	s *= 1.0 - 0.45 * m.g;
 	s *= 1.0 - 0.8 * m.b;
 	s *= step(water_level + 0.1, h);
+	s *= smoothstep(14.0, 16.8, length(wxz-arena));
 	// A fase decide quanto capim aparece (o corte é sobre os tufos de menos sorte).
 	s *= step(clamp(0.18 * (2.0 - grama), 0.0, 0.9), r3);
 

@@ -29,6 +29,95 @@ const TRAS_Z := 0.95
 ## Os mourões da arena (onde a investida para). Estados próprios: investida,
 ## laco, coice e tonto (o travado do Zé).
 var troncos: Array[Vector3] = []
+var _no := -1
+var _outro := -1
+var _linha: MeshInstance3D
+var _armada_tarde := false
+var _sal: MeshInstance3D
+var _tempo_sal := 0.0
+
+
+func _mourao_perto() -> int:
+	for k in troncos.size():
+		if player.global_position.distance_to(troncos[k]) < 3.1:
+			return k
+	return -1
+
+
+func dica_arena() -> String:
+	if _outro >= 0:
+		return "Passe para o outro lado da corda."
+	if _no >= 0:
+		return "Feche o laço durante a investida [E]." if ato > 1 else "Amarre a outra ponta em outro mourão [E]."
+	if bolsa and bolsa.contar("sal") > 0 and estado == "rondando":
+		return "Mire no chão [E] para usar sal ou una dois mourões."
+	return "Una dois mourões com [E] para derrubar a mula."
+
+
+func foco(cam: Vector3, fwd: Vector3) -> String:
+	var k := _mourao_perto()
+	if k >= 0:
+		return "[E] Desatar a corda" if k == _no or _outro >= 0 else "[E] Amarrar a corda"
+	if bolsa and bolsa.contar("sal") > 0 and _tempo_sal <= 0 and estado == "rondando" and fwd.y < -0.4 and player.global_position.distance_to(centro) < raio - 1.5:
+		return "[E] Espalhar sal no chão ×%d" % bolsa.contar("sal")
+	return ""
+
+
+func interagir() -> void:
+	var k := _mourao_perto()
+	if k < 0:
+		if bolsa and _tempo_sal <= 0 and estado == "rondando" and bolsa.remover("sal"):
+			_sal = MeshInstance3D.new()
+			var b := MeshBuf.new()
+			Props.ell(b, Vector3.ZERO, Vector3(0.6,0.14,0.6), Color("fff5dc"))
+			_sal.mesh = b.to_mesh(Props.vc_mat())
+			get_parent().add_child(_sal)
+			_sal.global_position = player.global_position + Vector3.UP * 0.08
+			_tempo_sal = 10.0
+		return
+	if k == _no or _outro >= 0:
+		_desatar()
+	elif _no < 0:
+		_no = k
+	else:
+		_outro = k
+		_armada_tarde = estado == "investida" or (estado == "aviso" and ataque == "investida" and _t <= 0.55)
+		var a := troncos[_no] + Vector3.UP * 0.55
+		var b := troncos[k] + Vector3.UP * 0.55
+		_linha = MeshInstance3D.new()
+		var fio := BoxMesh.new()
+		fio.size = Vector3(0.075, 0.075, a.distance_to(b))
+		_linha.mesh = fio
+		_linha.material_override = Rig.mat(Color("f0bc63"), 0.9)
+		get_parent().add_child(_linha)
+		_linha.global_position = (a + b) / 2
+		_linha.look_at(b)
+
+
+func _desatar() -> void:
+	if is_instance_valid(_linha):
+		_linha.queue_free()
+	_no = -1
+	_outro = -1
+
+
+func _limpar_iscas() -> void:
+	_desatar()
+	_tempo_sal = 0
+	if is_instance_valid(_sal):
+		_sal.queue_free()
+
+
+func _tropecar(i: int) -> void:
+	estado = "tonto"
+	ataque = ""
+	_t = TONTO_TEMPO
+	_poeira.emitting = false
+	_estrelas.visible = true
+	travou.emit(i)
+	_dizer("tonto")
+	recarga["investida"] = _ataque("investida", "recarga", 4.5)
+
 
 var mule: Mule
 var rider: Tropeiro
@@ -360,6 +449,7 @@ func alvo_do_golpe(p: Vector3, fwd: Vector3) -> String:
 
 ## No meio da arena, de frente para a trilha (de onde o jogador chega).
 func recolher() -> void:
+	_limpar_iscas()
 	global_position = centro + rumo * 1.5
 	rotation.y = atan2(-rumo.x, -rumo.z)
 	_assentar()
@@ -396,6 +486,7 @@ func acertar_ponto_fraco() -> int:
 
 ## Perdeu: a sela escorrega, o Zé cai e foge a pé; a mula fica, calma.
 func derrotar() -> void:
+	_limpar_iscas()
 	if estado in ["caindo", "vencido"]:
 		return
 	_limpar_avisos()
@@ -536,6 +627,21 @@ func _process(delta: float) -> void:
 		return
 	_andou = 0.0
 	_descontar_recargas(delta)
+	if _tempo_sal > 0:
+		_tempo_sal -= delta
+		if _tempo_sal <= 0:
+			_sal.queue_free()
+		elif estado == "rondando":
+			var dir := (_sal.global_position - global_position).slide(Vector3.UP)
+			if dir.length() < 1.4:
+				_tempo_sal = 0
+				_sal.queue_free()
+				_tropecar(-1)
+			else:
+				_olhar_jogador(delta, 3.0)
+				_mover(dir.normalized(), delta * 3.8)
+				_assentar()
+			return
 	match estado:
 		"guarda":
 			_olhar_jogador(delta, 2.0)
@@ -612,8 +718,12 @@ func _rondar(delta: float) -> void:
 		_lado = -_lado
 	var tan := Vector3(-dir.z, 0, dir.x) * _lado
 	var mv := dir * clampf((d - RONDA_DIST) * 0.5, -1.0, 1.0) + tan * 0.7
+	if ato == 3:
+		var radial := (global_position - centro).slide(Vector3.UP)
+		if radial.length() > 0.2:
+			mv = radial.normalized().rotated(Vector3.UP, PI * 0.5) + radial.normalized() * clampf((7.0 - radial.length()) * 0.5, -1, 1)
 	if mv.length() > 0.01:
-		_mover(mv.normalized(), RONDA_VEL * delta)
+		_mover(mv.normalized(), RONDA_VEL * delta * (1.8 if ato == 3 else 1.0))
 	_olhar_jogador(delta, 3.0)
 	_pausa -= delta
 	if _pausa > 0.0:
@@ -687,19 +797,25 @@ func _investir(delta: float) -> void:
 	var antes := global_position
 	_mover(_rumo, passo)
 	_poeira.emitting = true
+	if _outro >= 0:
+		var a := troncos[_no].slide(Vector3.UP)
+		var b := troncos[_outro].slide(Vector3.UP)
+		var p := global_position.slide(Vector3.UP)
+		if Geometry3D.get_closest_point_to_segment(p, a, b).distance_to(p) < 0.8:
+			_desatar()
+			if ato == 1 or _armada_tarde:
+				_tropecar(-1)
+				return
+			_falar("Já vi essa corda!")
+			var salto := mule.create_tween()
+			salto.tween_property(mule, "position:y", mule.position.y + 0.8, 0.16)
+			salto.tween_property(mule, "position:y", mule.position.y, 0.18)
 	# Bateu num mourão: a mula fica tonta.
 	for i in troncos.size():
 		var tp := troncos[i]
 		if Vector2(global_position.x - tp.x, global_position.z - tp.z).length() < 1.45:
 			global_position = antes
-			estado = "tonto"
-			ataque = ""
-			_t = TONTO_TEMPO
-			_poeira.emitting = false
-			_estrelas.visible = true
-			travou.emit(i)
-			_dizer("tonto")
-			recarga["investida"] = _ataque("investida", "recarga", 4.5)
+			_tropecar(i)
 			return
 	# Atropelou o jogador (uma vez por investida).
 	if player and not _acertou_nesta and dist_corpo(player.global_position) < 0.95:

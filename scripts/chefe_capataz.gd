@@ -83,10 +83,21 @@ func _build_corpo() -> void:
 func _rondar() -> void:
 	var ang := _relogio * 0.25
 	capataz.global_position = _chao(centro + Vector3(cos(ang), 0, sin(ang)) * 3.5)
-	_olhar(capataz, player.global_position)
+	if _distracao > 0:
+		capataz.global_position = _chao(capataz.global_position.lerp(_isca, 1.0 - minf(1.0, _distracao / 5.0)))
+		_olhar(capataz, _isca)
+	else:
+		_olhar(capataz, player.global_position)
 
 
 func _preparar(alvo: Vector3) -> void:
+	if _distracao > 0 and ataque != "vigia":
+		alvo = _isca
+	elif ia and ataque != "vigia":
+		match 3 if player.lantern_on() and ato >= 2 else _ruido():
+			0: alvo = centro
+			1: alvo = alvo.lerp(centro, 0.5)
+			3: alvo += player.velocity.slide(Vector3.UP).limit_length(2.0)
 	if ataque == "chicote":
 		_marcar(capataz.global_position, alvo, 1.4)
 	elif ataque == "vigia":
@@ -100,7 +111,9 @@ func _atingiu() -> bool:
 
 
 func _abre(_atingiu_jogador: bool) -> bool:
-	return ataque == "vigia" and player.crouching and player.global_position.distance_to(portao.global_position) <= 5.5
+	if ataque != "vigia":
+		return false
+	return (player.crouching and player.global_position.distance_to(portao.global_position) <= 5.5) or (_distracao > 0 and _ruido() <= 1)
 
 
 func _corpos() -> Array[Node3D]:

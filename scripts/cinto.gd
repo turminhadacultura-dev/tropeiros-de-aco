@@ -5,7 +5,12 @@ signal alternar
 var botao := Button.new()
 var troca := Button.new()
 var marca := Label.new()
-var recarga := 0.0
+var tempos := {}
+var atual := "laco"
+var icone := preload("res://scripts/icone_boco.gd").new("laco")
+var recarga: float:
+	get: return tempos.get(atual, 0.0)
+	set(valor): tempos[atual] = valor
 var alvo: Node3D
 var espera := 0.0
 
@@ -19,7 +24,6 @@ func _ready() -> void:
 	linha.offset_top = -102
 	linha.offset_bottom = -34
 	linha.add_child(troca)
-	var icone := preload("res://scripts/icone_boco.gd").new("laco")
 	troca.add_child(icone)
 	icone.position = Vector2(2, 10)
 	troca.custom_minimum_size = Vector2(52, 68)
@@ -36,9 +40,15 @@ func _ready() -> void:
 	hide()
 
 
-static func aceita(tipo: String, deslocamento: Vector3, frente: Vector3) -> bool:
-	var e: Dictionary = Inventario.premios.laco.efeito
-	return tipo in e.alvos and deslocamento.length() <= e.alcance and frente.dot(deslocamento.normalized()) >= e.cone
+static func aceita(tipo: String, deslocamento: Vector3, frente: Vector3, ferramenta := "laco") -> bool:
+	var laco: Dictionary = Inventario.premios.laco.efeito
+	if ferramenta == "caco":
+		if tipo != "vigia":
+			return false
+	elif ferramenta != "laco" or tipo not in laco.alvos:
+		return false
+	var efeito: Dictionary = Inventario.premios[ferramenta].efeito
+	return deslocamento.length() <= efeito.alcance and frente.dot(deslocamento.normalized()) >= laco.cone
 
 
 func buscar(cam: Camera3D, perigos: Perigos) -> Node3D:
@@ -56,7 +66,7 @@ func buscar(cam: Camera3D, perigos: Perigos) -> Node3D:
 		var tipo := str(n.get_meta("tipo_laco", "") if n.is_in_group("alvo_laco") else "vigia")
 		var ponto := n.global_position + (Vector3.UP if tipo == "vigia" else Vector3.ZERO)
 		var d := ponto - cam.global_position
-		if not aceita(tipo, d, frente) or frente.dot(d.normalized()) <= nota:
+		if not aceita(tipo, d, frente, atual) or frente.dot(d.normalized()) <= nota:
 			continue
 		var raio := PhysicsRayQueryParameters3D.create(cam.global_position, ponto)
 		if cam.get_parent() is CollisionObject3D:
@@ -69,13 +79,20 @@ func buscar(cam: Camera3D, perigos: Perigos) -> Node3D:
 	return melhor
 
 
-func atualizar(dt: float, cam: Camera3D, perigos: Perigos) -> void:
-	recarga = maxf(0, recarga - dt)
+func atualizar(dt: float, cam: Camera3D, perigos: Perigos, id := "laco", luta := false) -> void:
+	if atual != id:
+		atual = id
+		icone.item = id
+		icone.queue_redraw()
+		espera = 0
+	for k in tempos:
+		tempos[k] = maxf(0, tempos[k] - dt)
 	espera -= dt
 	if espera <= 0:
 		espera = 0.1
-		alvo = buscar(cam, perigos) if recarga == 0 else null
-		botao.text = "Laço · %.1f s" % recarga if recarga > 0 else "Usar [U]   ·   Laço"
+		alvo = buscar(cam, perigos) if not luta and atual in ["laco","caco"] and recarga == 0 else null
+		var nome := str({"laco":"Laço","caco":"Caco","pederneira":"Pederneira","garra":"Garra","ampulheta":"Ampulheta"}.get(atual, atual))
+		botao.text = "%s · %.1f s" % [nome, recarga] if recarga > 0 else "Usar [U] · " + nome
 		botao.disabled = recarga > 0
 	marca.visible = is_instance_valid(alvo)
 	if marca.visible:

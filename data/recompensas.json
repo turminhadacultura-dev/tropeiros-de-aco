@@ -205,7 +205,7 @@
     "ajuda_em": [
       4
     ],
-    "texto_diario": "Com água e fogo, preparei o mate para ficar atento.",
+    "texto_diario": "Na trilha do Peabiru, guardei a cuia para preparar mate junto ao fogo. [Revisar: confirmar fonte sobre o uso da erva-mate pelos guaranis]",
     "icone": "cuia",
     "implementado": true,
     "proposta": true
@@ -215,14 +215,17 @@
     "nome": "Caco de espelho",
     "tipo": "ferramenta",
     "origem": "chefe_4",
-    "efeito": {},
+    "efeito": {
+      "alcance": 3,
+      "recarga": 5
+    },
     "ajuda_em": [
       5,
       7
     ],
     "texto_diario": "Um fio de luz atravessa o vidro das Furnas.",
     "icone": "caco",
-    "implementado": false,
+    "implementado": true,
     "proposta": true
   },
   "alpargatas": {
@@ -265,13 +268,16 @@
     "nome": "Garra do Corvo",
     "tipo": "ferramenta",
     "origem": "chefe_7",
-    "efeito": {},
+    "efeito": {
+      "alcance": 12,
+      "recarga": 4
+    },
     "ajuda_em": [
       8
     ],
     "texto_diario": "A garra alcança as argolas acima da trilha.",
     "icone": "garra",
-    "implementado": false,
+    "implementado": true,
     "proposta": true
   },
   "pederneira": {
@@ -279,13 +285,16 @@
     "nome": "Pederneira e aço",
     "tipo": "ferramenta",
     "origem": "chefe_8",
-    "efeito": {},
+    "efeito": {
+      "alcance": 2,
+      "recarga": 1
+    },
     "ajuda_em": [
       9
     ],
     "texto_diario": "Uma faísca para o fogo na cerração.",
     "icone": "pederneira",
-    "implementado": false,
+    "implementado": true,
     "proposta": true
   },
   "lenha": {
@@ -331,7 +340,7 @@
     "ajuda_em": [],
     "texto_diario": "A insígnia guarda a memória das dez travessias.",
     "icone": "insignia",
-    "implementado": false,
+    "implementado": true,
     "proposta": true
   },
   "lampiao": {
@@ -353,14 +362,17 @@
     "nome": "Ampulheta",
     "tipo": "ferramenta",
     "origem": "toca_4",
-    "efeito": {},
+    "efeito": {
+      "alcance": 0,
+      "recarga": 0
+    },
     "ajuda_em": [
       4,
       10
     ],
     "texto_diario": "Trouxe das Furnas um punhado de tempo.",
     "icone": "ampulheta",
-    "implementado": false,
+    "implementado": true,
     "proposta": true
   },
   "corda": {

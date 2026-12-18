@@ -114,6 +114,9 @@ func reconciliar(flags: Dictionary) -> Array[String]:
 		if catalogo.has(id) or id == "arreio":
 			if not flags.get("item_" + id, false):
 				continue
+		elif id == "ampulheta":
+			if not flags.get("item_ampulheta", false) and not flags.get("chefe_4", false):
+				continue
 		elif not flags.get(r.origem, false):
 			continue
 		dados.recebidos[id] = true
@@ -161,5 +164,6 @@ func descricao(id: String) -> String:
 		"arreio": return "Para a torre"
 		"couro": return "+%d goles" % e.extra
 		"manta": return "Conserva o calor"
-		"laco": return "No cinto · %d m" % e.alcance if dados.cinto.has(id) else "Pôr no cinto"
+		"laco", "caco", "garra", "pederneira", "ampulheta": return "No cinto" if dados.cinto.has(id) else "Pôr no cinto"
+		"insignia": return "Mestre liberado"
 	return "Material"

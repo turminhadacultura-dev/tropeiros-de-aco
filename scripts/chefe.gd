@@ -23,7 +23,32 @@ var dados: Dictionary = {}
 ## Ligado na luta; o autoteste desliga e força os ataques.
 var ia := true
 ## Chico ouviu no pouso como reconhecer o começo dos ataques desta era.
+var ato := 1
+var bolsa: Inventario
 var avisado := false
+
+
+func montar_arena(_fase: int) -> void:
+	pass
+
+
+func dica_arena() -> String:
+	return ""
+
+
+func golpe_cenario(_pos: Vector3, _frente: Vector3) -> bool:
+	return false
+
+
+func ferramenta(_id: String, _alcance: float) -> bool:
+	return false
+
+
+func avisos_visiveis(ativos: bool) -> void:
+	var m := get("_mat_aviso") as StandardMaterial3D
+	if m != null:
+		m.albedo_color.a = 0.5 if ativos else 0.0
+
 var aviso_mate := 0.0
 ## Relógio do estado atual. A interface lê o próprio tempo da simulação.
 var _t := 0.0

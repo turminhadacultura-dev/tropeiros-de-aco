@@ -70,6 +70,23 @@ func _draw() -> void:
 			_traco(11,38,31,17, MEL, 5)
 			_forma([20,19,28,8,36,9,40,17,29,27], COURO)
 			_traco(23,16,32,24, LINHO)
+		"ampulheta":
+			_forma([13,11,35,11,24,24,35,37,13,37,24,24], MEL)
+			for y in [9,39]:
+				_traco(10,y,38,y,COURO,4)
+		"garra":
+			_traco(24,8,24,37,LINHO,4)
+			for x in [9,39]:
+				_traco(24,37,x,21,MEL,4)
+				_traco(x,21,x,14,MEL,3)
+		"caco", "pederneira":
+			_forma([9,35,19,11,37,7,32,29,20,39],AZUL if item=="caco" else COURO)
+			_traco(17,31,28,14,LINHO,3)
+		"insignia":
+			draw_circle(Vector2(24,24),15,MEL)
+			draw_circle(Vector2(24,24),11,COURO)
+			_traco(17,23,23,30,LINHO,3)
+			_traco(23,30,32,17,LINHO,3)
 		"laco", "arreio":
 			for r in [11, 15]:
 				draw_arc(Vector2(24,21), r, 0, TAU, 40, MEL, 2, true)

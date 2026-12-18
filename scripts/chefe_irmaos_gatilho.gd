@@ -8,6 +8,7 @@ const FERRO := Color(0.16, 0.18, 0.19)
 const PRETO := Color(0.07, 0.07, 0.08)
 const OURO := Color(0.78, 0.55, 0.24)
 
+var _duelo := 0.0
 var irmao_a: Node3D
 var irmao_b: Node3D
 var cartuchos: Array[MeshInstance3D] = []
@@ -74,6 +75,47 @@ func _build_corpo() -> void:
 		cartuchos.append(no)
 
 
+func _cortar_sinal(i: int) -> void:
+	if i == 2:
+		_duelo = 2.4
+		_zona.hide()
+		_chamada.hide()
+		estado = "saque"
+		return
+	arena.gastar(i)
+	_travar()
+	_t += 1.5
+
+
+func dica_arena() -> String:
+	if _duelo > 0:
+		return "Espere o relógio…" if _duelo > 1.25 else "Saque agora! [Q]"
+	return "Sino desvia o tiro. Janela encurta a linha. Relógio inicia o duelo [E]."
+
+
+func golpe_cenario(_pos: Vector3, _frente: Vector3) -> bool:
+	if _duelo <= 0:
+		return false
+	if _duelo <= 1.25:
+		arena.gastar(2)
+		_travar()
+		_t += 2.0
+	else:
+		_retomar()
+	_duelo = 0
+	return true
+
+
+func _atividade(delta: float) -> void:
+	super(delta)
+	if estado != "saque":
+		_duelo = 0
+	elif _duelo > 0:
+		_duelo = maxf(0, _duelo - delta)
+		if _duelo == 0:
+			_retomar()
+
+
 func _rondar() -> void:
 	var lado := Vector3(rumo.z, 0, -rumo.x)
 	irmao_a.global_position = _chao(centro + lado * 5)
@@ -87,9 +129,10 @@ func _preparar(alvo: Vector3) -> void:
 		_marcar(centro, centro, 3)
 		_zona.material_override = _seguro
 	elif ataque == "tiro":
-		_marcar(irmao_a.global_position, irmao_b.global_position, 1.5)
+		var desvio := rumo * 5.0 if arena.usados.has(0) else Vector3.ZERO
+		_marcar(irmao_a.global_position, irmao_b.global_position + desvio, 1.5)
 	else:
-		_marcar(alvo, alvo, 3)
+		_marcar(alvo, alvo, 1.5 if arena.usados.has(1) else 3.0)
 
 
 func _atingiu() -> bool:

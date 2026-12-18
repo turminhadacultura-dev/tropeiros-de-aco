@@ -68,6 +68,28 @@ var _sfx: AudioStreamPlayer
 var _snd := {}
 
 # A barra do chefe.
+const INTERVALO_ATO := 2.0
+const DURACAO_FINAL := 0.7
+const ESCALA_FINAL := 0.38
+const DICAS_ATOS := {
+	1: ["Espere a investida junto ao mourão.", "Com a mula tonta, acerte a fita da sela."],
+	2: ["Puxe o desvio com a máquina na outra ponta.", "Quando a máquina travar, feche a válvula."],
+	3: ["Atraia o soco para o pilar e saia de perto.", "Com o Guardião no chão, procure a runa."],
+	4: ["Pule quando o ar estiver leve.", "Acerte o peito do Reflexo no alto."],
+	5: ["Saia do círculo da rede ou do redemoinho.", "Espere a âncora prender e feche a válvula."],
+	6: ["Agache no círculo quando o vigia vier.", "Deixe o vigia passar e acerte o fecho."],
+	7: ["Atraia o mergulho para o cristal.", "Quando o Corvo cair, acerte a válvula."],
+	8: ["No reencontro, fique no círculo verde.", "Acerte o cartucho antes que se reagrupem."],
+	9: ["Espere junto à pedra e desvie da investida.", "Acerte o cristal no peito do Lobo."],
+	10: ["Desvie das faixas e salte o pulso.", "Após o terceiro ataque, acerte o núcleo."],
+}
+var ato := 1
+var intervalo := 0.0
+var _faixa: Label
+var _indicadores: HBoxContainer
+var _relogio_final := 0.0
+var _ate_premio := 0.0
+var _escala_anterior := 1.0
 var _barra: Control
 var _barra_vida: ProgressBar
 var _fitas_ui: Array[Label] = []
@@ -136,7 +158,11 @@ static func abrir_arena(w: WorldGen) -> void:
 	var l := lugar(w)
 	if l.is_empty():
 		return
-	w._stamp_clearing(l["pos"] as Vector3, RAIO + 3.0)
+	# Na Guartelá a encosta chega a subir mais de 100 m no anel externo.
+	if w.forma == "canion":
+		w._stamp_clearing(l["pos"] as Vector3, RAIO + 12.0, RAIO + 4.0)
+	else:
+		w._stamp_clearing(l["pos"] as Vector3, RAIO + 3.0)
 
 
 # ---------------------------------------------------------------- montagem
@@ -184,6 +210,10 @@ func setup(p_world: WorldGen, p_player: Player, p_ui: GameUI, p_fase: int, sound
 	add_child(chefe)
 	chefe.global_position = centro
 	chefe.build(world, player, dados, sounds)
+	chefe.montar_arena(fase_id)
+	var arte := preload("res://scripts/visual_arena.gd").new()
+	add_child(arte)
+	arte.montar(chefe,fase_id)
 	chefe.recolher()
 	if chefe is ChefeZeEspora:
 		for t in troncos:
@@ -261,6 +291,14 @@ func _build_barra() -> void:
 	ui.hud.add_child(_barra)
 	var nome := ui._label("%s  ·  %s" % [str(dados.get("nome", "Chefe")).to_upper(), str(dados.get("titulo", ""))], 20, GameUI.ACCENT)
 	_barra.add_child(nome)
+	_faixa = ui._label("", 17, Color("ffe0a0"))
+	var faixa_fundo := StyleBoxFlat.new()
+	faixa_fundo.bg_color = Color("182522ed")
+	faixa_fundo.set_corner_radius_all(5)
+	faixa_fundo.set_content_margin_all(5)
+	_faixa.add_theme_stylebox_override("normal", faixa_fundo)
+	_barra.add_child(_faixa)
+	_rotular_ato()
 	_barra_vida = ProgressBar.new()
 	_barra_vida.custom_minimum_size = Vector2(540, 16)
 	_barra_vida.show_percentage = false
@@ -283,6 +321,7 @@ func _build_barra() -> void:
 	linha.alignment = BoxContainer.ALIGNMENT_CENTER
 	linha.add_theme_constant_override("separation", 14)
 	linha.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_indicadores = linha
 	_barra.add_child(linha)
 	linha.add_child(ui._label(str(dados.get("ponto_fraco_nome", "Pontos fracos:")), 15, GameUI.INK))
 	for k in _total_pontos():
@@ -448,12 +487,14 @@ func comecar() -> void:
 ## O golpe do rebenque. Devolve "fita" (no ponto fraco), "golpe" (na mula
 ## ou no Zé), "nada" (errou) ou "" (fora da luta, ou o braço ainda volta).
 func golpear() -> String:
-	if not em_luta() or _golpe_cd > 0.0:
+	if not em_luta() or intervalo > 0 or _golpe_cd > 0.0:
 		return ""
 	_golpe_cd = GOLPE_RECARGA
 	_balancar()
 	_tocar("zunido")
 	var alvo := chefe.alvo_do_golpe(player.global_position, player.forward())
+	if alvo != "ponto_fraco" and chefe.golpe_cenario(player.global_position, player.forward()):
+		return "cenario"
 	if alvo == "":
 		return "nada"
 	if alvo == "ponto_fraco":
@@ -464,6 +505,8 @@ func golpear() -> String:
 			_dica("ponto_fraco")
 		if sobram == 0 or vida <= 0:
 			_vencer()
+		else:
+			_avancar_ato(sobram)
 		return "fita"
 	# Na segunda metade da campanha a armadura resiste ao golpe final.
 	# O corpo ainda pode ser desgastado, mas é preciso aproveitar uma abertura.
@@ -472,7 +515,50 @@ func golpear() -> String:
 	_dica("golpe")
 	if vida <= 0:
 		_vencer()
+	else:
+		_avancar_ato(chefe.pontos_restantes())
 	return "golpe"
+
+
+static func ato_por_progresso(hp: int, maximo: int, restantes: int, total: int) -> int:
+	var desgaste := float(maximo - hp) / maximo
+	var pontos := float(total - restantes) / total
+	return clampi(1 + floori(3.0 * maxf(desgaste, pontos)), 1, 3)
+
+
+func _avancar_ato(restantes: int) -> void:
+	var proximo := ato_por_progresso(vida, vida_max, restantes, _total_pontos())
+	if proximo <= ato:
+		return
+	ato = proximo
+	chefe.ato = ato
+	intervalo = INTERVALO_ATO
+	chefe.pausado = true
+	_rotular_ato()
+
+
+func _rotular_ato() -> void:
+	var texto := "ATO  %s  /  III" % ["I", "II", "III"][ato - 1]
+	if intervalo > 0:
+		texto += "    ·    " + str(DICAS_ATOS[fase_id][ato - 2])
+	_faixa.text = texto
+
+
+func _contar_intervalo(delta: float) -> void:
+	intervalo = maxf(0, intervalo - delta)
+	if intervalo == 0:
+		_rotular_ato()
+		chefe.pausado = false
+
+
+func _restaurar_tempo() -> void:
+	Engine.time_scale = _escala_anterior
+	_relogio_final = 0.0
+
+
+func _exit_tree() -> void:
+	if _relogio_final > 0:
+		_restaurar_tempo()
 
 
 func _vida_apos_golpe(atual: int) -> int:
@@ -487,7 +573,7 @@ func _balancar() -> void:
 
 
 func _on_acertou(tipo: String, empurrao: Vector3) -> void:
-	if estado != "luta":
+	if estado != "luta" or intervalo > 0:
 		return
 	if not bool(ferir.call(1, tipo)):
 		return
@@ -518,15 +604,23 @@ func _vencer() -> void:
 	if estado == "vencido":
 		return
 	estado = "vencido"
-	chefe.derrotar()
+	vida = 0
+	_barra_vida.value = 0
+	_faixa.text = "VITÓRIA"
+	_indicadores.hide()
+	if not player.reduzir_movimento:
+		_escala_anterior = Engine.time_scale
+		_relogio_final = DURACAO_FINAL
+		Engine.time_scale = _escala_anterior * ESCALA_FINAL
+	if chefe.estado != "vencido":
+		chefe.derrotar()
 	_rebenque.visible = false
 	_restaurar_jogador()
 	var tw := create_tween()
 	tw.tween_interval(1.0)
 	tw.tween_property(_barra, "modulate:a", 0.0, 0.8)
 	tw.tween_callback(func() -> void: _barra.visible = false)
-	await get_tree().create_timer(3.4).timeout
-	vencido.emit()
+	_ate_premio = 3.4
 
 
 func _restaurar_jogador() -> void:
@@ -538,9 +632,14 @@ func _restaurar_jogador() -> void:
 ## As linhas do painel de objetivo durante a luta.
 func objetivo() -> Array[String]:
 	var out: Array[String] = []
+	var dica := chefe.dica_arena()
+	if not dica.is_empty():
+		out.append(dica)
 	if fase_id >= 5 and vida == 1 and not chefe.vulneravel():
 		out.append("Armadura resistente. Finalize no ponto fraco.")
 	for l in dados.get("objetivo", []) as Array:
+		if out.size() >= 3 and not dica.is_empty():
+			break
 		out.append(str(l).replace("{faltam}", str(chefe.pontos_restantes())).replace("{total}", str(_total_pontos())))
 	return out
 
@@ -551,13 +650,13 @@ func _total_pontos() -> int:
 
 ## O [E] do chefe (a chave de desvio do Caldeira): o texto, ou "".
 func foco(cam: Vector3, fwd: Vector3) -> String:
-	if not em_luta():
+	if not em_luta() or intervalo > 0:
 		return ""
 	return chefe.foco(cam, fwd)
 
 
 func interagir() -> void:
-	if em_luta():
+	if em_luta() and intervalo <= 0:
 		chefe.interagir()
 
 
@@ -568,8 +667,21 @@ func _process(delta: float) -> void:
 		return
 	_golpe_cd = maxf(_golpe_cd - delta, 0.0)
 	var jogando := bool(pode.call()) if pode.is_valid() else true
-	chefe.pausado = not jogando
+	if _relogio_final > 0:
+		_relogio_final -= delta / ESCALA_FINAL
+		if not jogando or _relogio_final <= 0:
+			_restaurar_tempo()
+	if jogando and intervalo > 0:
+		_contar_intervalo(delta)
+	chefe.pausado = not jogando or intervalo > 0
 	if not jogando:
+		return
+	if estado == "vencido" and _ate_premio <= 0:
+		return
+	if _ate_premio > 0:
+		_ate_premio = maxf(0, _ate_premio - delta)
+		if _ate_premio == 0:
+			vencido.emit()
 		return
 	var pp := player.global_position
 	var d := Vector2(pp.x - centro.x, pp.z - centro.z).length()
@@ -589,6 +701,7 @@ func _process(delta: float) -> void:
 			if d > RAIO + 14.0:
 				# Fugiu (ou desmaiou e foi levado para o pouso): o Zé espera.
 				estado = "fora"
+				_contar_intervalo(INTERVALO_ATO)
 				_barra.visible = false
 				_rebenque.visible = false
 				_restaurar_jogador()
@@ -641,7 +754,7 @@ func _atualizar_jogador(delta: float) -> void:
 	if _pisca > 0.0:
 		_pisca -= delta
 		# Os corações piscam enquanto o jogador está invulnerável.
-		_coracoes(0.25 if fmod(_pisca, 0.24) < 0.12 else 1.0)
+		_coracoes(0.65 if player.reduzir_movimento else (0.25 if fmod(_pisca, 0.24) < 0.12 else 1.0))
 		if _pisca <= 0.0:
 			_coracoes(1.0)
 

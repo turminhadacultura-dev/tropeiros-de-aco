@@ -73,13 +73,15 @@ func _build_corpo() -> void:
 
 func _rondar() -> void:
 	var ang := _relogio * 0.45
-	corpo.global_position = _chao(centro + Vector3(cos(ang), 0, sin(ang))*6)
+	corpo.global_position = _voltar_a_ronda(_chao(centro + Vector3(cos(ang), 0, sin(ang))*6))
 	_olhar(corpo, player.global_position)
 
 
 func _preparar(alvo: Vector3) -> void:
 	match ataque:
 		"investida_gelo":
+			if arena.quente(alvo):
+				_t += 1.2
 			_marcar(corpo.global_position, alvo, 1.6)
 		"nevasca":
 			_marcar(alvo, alvo, 3.0)
@@ -88,10 +90,20 @@ func _preparar(alvo: Vector3) -> void:
 
 
 func _abre(atingiu: bool) -> bool:
+	if ataque == "nevasca" and ato >= 2:
+		arena.apagar_fogueiras()
 	if ataque != "investida_gelo":
 		return false
 	corpo.global_position = _destino
-	return not atingiu and _destino.distance_to(pedra.global_position) < 3.5
+	return not atingiu and (arena.quente(_destino) or _destino.distance_to(pedra.global_position) < 3.5)
+
+
+func _janela(atingiu: bool) -> float:
+	var tempo := super(atingiu)
+	if ataque == "investida_gelo" and arena.quente(_destino):
+		_resposta = "O gelo amoleceu"
+		return tempo + (3.0 if ato == 3 else 1.5)
+	return tempo
 
 
 func _corpos() -> Array[Node3D]:

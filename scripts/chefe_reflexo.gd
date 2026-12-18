@@ -80,6 +80,16 @@ var _fala_luta := 6.0
 var _alvo := Vector3.ZERO
 var _rumo := Vector3.FORWARD
 var _espelho_pendente := false
+var _chamada_salto := 4.0
+var _imitar := 0.0
+
+
+func dica_arena() -> String:
+	if _imitar > 0:
+		return "Agora é você! Pule e golpeie o peito [Q]."
+	if ato == 3:
+		return "Ele salta primeiro. Imite o salto no ar leve."
+	return "Ar leve · pule perto dele." if _grav() < 1 else "Espere o ar ficar leve."
 var _espelho_aguardando := false
 var _espelho_t := 0.0
 ## A tampa do peito fica fechada logo depois de uma rachadura (uma por pulo).
@@ -373,6 +383,8 @@ func alvo_do_golpe(p: Vector3, fwd: Vector3) -> String:
 # ---------------------------------------------------------------- ações
 
 func recolher() -> void:
+	_imitar = 0
+	_chamada_salto = 4.0
 	global_position = centro + rumo * 1.5
 	rotation.y = atan2(-rumo.x, -rumo.z)
 	_alt = 0.0
@@ -586,6 +598,14 @@ func _process(delta: float) -> void:
 		return
 	_descontar_recargas(delta)
 	_andou = 0.0
+	_imitar = maxf(0, _imitar - delta)
+	if ia and ato >= 2 and estado == "rondando" and _grav() < 1 and not _espelho_pendente:
+		_chamada_salto -= delta
+		if _chamada_salto <= 0:
+			_chamada_salto = 3.0 if ato == 3 else 5.0
+			_imitar = 1.65 + aviso_mate
+			_pular()
+			_falar("Agora copia eu!")
 	_gravidade(delta)
 	_espelhar_o_jogador(delta)
 	match estado:
@@ -622,6 +642,8 @@ func _gravidade(delta: float) -> void:
 	if estado == "flutuacao":
 		return
 	if _alt <= 0.0 and _vy <= 0.0:
+		return
+	if _imitar > 0 and _vy <= 0 and _alt > VOO_MIN:
 		return
 	_vy -= Player.GRAVITY * _grav() * delta
 	_alt += _vy * delta

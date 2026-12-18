@@ -2170,3 +2170,22 @@ Código em `inventario.gd`, `necessidades.gd`, `bolsa_ui.gd` e `main.gd` (`_atua
 Pendente: validação do autoteste completo e do bench na 3060; ícones são placeholders; commit e tag do usuário.
 
 **Nome do inventário (17/12/2026, decisão do usuário):** o inventário do jogador se chama **bocó** (bolsa a tiracolo, de boca aberta, sem tampa), não mais "bruaca". Mudou só o que o jogador vê (tela, tecla [I], toasts) e `_bruaca` virou `_boco` no `main.gd`; `icone_bruaca.gd` virou `icone_boco.gd`. As **bruacas da mula de carga** e o puzzle "Equilíbrio da Bruaca" (`enigma_bruaca.gd`, `fendas.json`) continuam com esse nome: são bruacas de verdade. Os arquivos `bolsa_*` e as variáveis `_bolsa` seguem com o nome antigo.
+
+
+## Etapa 45 (17/12/2026 — as dez arenas dos chefões)
+
+**Arte:** `art/blender/arenas/Dez_Arenas.blend` + `oficina_arenas.py` geram `art/modelos/arenas/arena_01` a `arena_10.glb`
+(uma clareira por chefão).
+**Código:**
+- `visual_arena.gd` — cenografia da arena (paletas por fase, piso com o shader `piso_arena.gdshader`), separada dos alvos e das colisões.
+- `pecas_arena.gd` — as peças da última toca (jangada, pedrinhas, espelho, sino, relógio, fogueira, espora/caldeira/reflexo/lobo).
+- `chefe_ciclo.gd` — chefão das Fases 5–10: cada arena define a sequência, a área anunciada e a reação que abre a oportunidade (um acerto gasta uma).
+- `gesto_arena.gd` — `SkeletonModifier3D` que sobrepõe a intenção do golpe à passada original.
+- `conferir_arenas.gd` — exercita as ações de cada arena numa arena temporária, sem mexer nas flags da campanha.
+- Ajustes em `combate.gd`, `chefe.gd` e nos `chefe_*.gd` existentes (contra-ataques da Etapa 44 levados às arenas), `cinto.gd`,
+  `data/recompensas.json`, `main.gd` (+336 linhas) e `shaders/grass.gdshader`.
+
+**Teste (PC_QUARTO, RTX 3060, 17/12/2026):** autoteste completo **452 OK, `RESULTADO: TUDO OK`**.
+Bench e capturas das arenas **não rodados** (só quando o usuário pedir).
+**Fora do commit:** `AGENTS.md` (alterado, não conferido). Espelho Android **não** sincronizado.
+**Próxima:** olhar as capturas das dez arenas e o bench; revisar os ícones placeholder do boco.

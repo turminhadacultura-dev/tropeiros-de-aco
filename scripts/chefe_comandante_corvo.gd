@@ -90,6 +90,119 @@ func _build_corpo() -> void:
 	joaquim.build(1871)
 
 
+var _memoria: Array[Vector3] = []
+var _amostra := 0.0
+var _ultimo_recuo := 0
+var _armado := false
+var _aquecendo := 0.0
+
+
+func recolher() -> void:
+	super()
+	_memoria.clear()
+	_armado = false
+	_aquecendo = 0
+
+
+func _eco_atual() -> int:
+	return 4 - pontos_restantes()
+
+
+func dica_arena() -> String:
+	var i := _eco_atual()
+	if arena.usados.has(i) or i >= 4:
+		return "O eco se fechou. Espere o pulso."
+	match i:
+		0: return "Estique a corda! Afaste-se da fenda." if _armado else "Eco do Zé · arme a corda [E] na fenda."
+		1: return "Eco do trem · sinalize [E] durante o aviso de ataque."
+		2: return "Eco do Reflexo · salte dentro da fenda."
+		3: return "Fique junto do fogo por um instante." if _armado else "Eco do Lobo · acenda a fenda [E]."
+	return ""
+
+
+func foco(_cam: Vector3, _fwd: Vector3) -> String:
+	var i := arena.perto(player.global_position, 2.7)
+	if not _pode_usar(i) or _armado:
+		return ""
+	return ["[E] Armar corda", "[E] Sinalizar" if estado == "aviso" else "Aguarde o aviso", "Pule na fenda", "[E] Acender o fogo"][i]
+
+
+func _pode_usar(i: int) -> bool:
+	return i == _eco_atual() and super(i)
+
+
+func _usar_peca(i: int) -> bool:
+	if _armado:
+		return false
+	match i:
+		0:
+			_armado = true
+			arena.rotulos[i].text = "Afaste-se"
+		1:
+			if estado != "aviso":
+				return false
+			_fechar_eco(i)
+		2:
+			if player.velocity.y <= 0.5:
+				return false
+			_fechar_eco(i)
+		3:
+			_armado = true
+			_aquecendo = 0
+			var p := arena.pecas[i].global_position
+			if not arena.quente(p):
+				arena.acender(p)
+	return true
+
+
+func _fechar_eco(i: int) -> void:
+	arena.gastar(i)
+	_armado = false
+	_travar()
+	_t = 8.0
+
+
+func ferramenta(id: String, alcance: float) -> bool:
+	if id == "ampulheta" and _ultimo_recuo != ato and _memoria.size() >= 51:
+		player.global_position = _memoria.front()
+		player.velocity = Vector3.ZERO
+		_ultimo_recuo = ato
+		_memoria.clear()
+		return true
+	var i := arena.perto(player.global_position, alcance, player.forward())
+	if _pode_usar(i) and ((id == "laco" and i in [0,1]) or (id == "pederneira" and i == 3)):
+		return _usar_peca(i)
+	return false
+
+
+func _atividade(delta: float) -> void:
+	super(delta)
+	_amostra += delta
+	while _amostra >= 0.1:
+		_amostra -= 0.1
+		_memoria.append(_chao(player.global_position))
+		if _memoria.size() > 51:
+			_memoria.pop_front()
+	var i := _eco_atual()
+	for k in arena.rotulos.size():
+		arena.rotulos[k].modulate = Color("ffd17a") if k == i else Color("91a3af")
+	if estado == "travado":
+		arena.rotulos[0].text = "Espora"
+		_armado = false
+		return
+	if not _pode_usar(i) or arena.usados.has(i):
+		return
+	var d := player.global_position.distance_to(arena.pecas[i].global_position)
+	if i == 0 and _armado and d > 4.5:
+		_fechar_eco(i)
+	elif i == 2 and d < 2.7 and player.velocity.y > 0.5:
+		_fechar_eco(i)
+	elif i == 3 and _armado:
+		_aquecendo = _aquecendo + delta if d <= 4.0 else 0.0
+		if _aquecendo >= 1.25:
+			_fechar_eco(i)
+
+
 func _rondar() -> void:
 	var ang := _relogio * 0.25
 	comandante.global_position = _chao(centro + Vector3(cos(ang), 0, sin(ang))*4)
@@ -120,6 +233,7 @@ func _janela(atingiu: bool) -> float:
 		return 3.5
 	if super._atingiu():
 		# Estava dentro do disco, mas acima da onda no instante do impacto.
+		_ultimo_recuo = 0
 		_resposta = "Salto preciso"
 		return 8.0
 	_resposta = "Pulso evitado"

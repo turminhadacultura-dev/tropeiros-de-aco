@@ -113,7 +113,7 @@ func _rondar() -> void:
 func _preparar(alvo: Vector3) -> void:
 	if ataque == "correnteza":
 		var eixo := (alvo - centro).slide(Vector3.UP).normalized()
-		_marcar(centro - eixo * 14, centro + eixo * 14, 1.7)
+		_marcar(centro - eixo * 14, centro + eixo * 14, 2.1 if _cheia() else 1.4)
 	else:
 		_marcar(alvo, alvo, 3.0 if ataque == "rede" else 4.0)
 

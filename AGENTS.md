@@ -1795,3 +1795,43 @@ Fase 4 eram **mudas**, e a chuva era um chiado sintetizado.
 - Arena — conselho e mate somam até 0,8 s. A primeira pancada pode ser bloqueada pelo capacete. Vitória e diário registram os prêmios. Não foram alterados os padrões individuais dos chefões.
 - Godot 4.7.2 no notebook — compilação, conferência isolada de salvamento, efeitos e alcance e git diff --check passaram. Capturas conferidas em build/etapa44b (boco.png, arena.png, cinto.png em 960 × 540). Opções de --shot com --premios e --inventario, --espolio ou --compacto --hud=5. Sem teste no Android. Não houve sincronização.
 - Novos filtros --so=recompensas e --so=ferramentas. Pedido 20261217-083539-353 via .claude/testes/pedir.ps1 sem resposta da RTX 3060. Faltam autoteste completo, bench e conferência jogável. Sem commit ou tag.
+
+## Etapa 44c — três atos nas arenas (17/12/2026, validação oficial pendente)
+
+- `scripts/combate.gd` usa o maior avanço entre vida perdida e fração de pontos fracos rompidos. O Comandante mantém quatro núcleos. Entre atos, chefe e golpes param por dois segundos de jogo. Chico pode se reposicionar. A faixa dá uma dica da mecânica atual. Sair da arena encerra o intervalo e preserva o ato.
+- Finalização em 38% da velocidade por 0,7 s. Restaura a escala anterior ao pausar ou sair da cena. O prêmio aguarda jogo ativo. `scripts/game_ui.gd`, `scripts/main.gd` e `scripts/player.gd` incluem preferência salva na pausa para reduzir tremor e desligar câmera lenta. Corações passam a ter brilho fixo durante a invulnerabilidade com a opção ativa.
+- A música baixa no intervalo. Instrumentos em camadas, recuos próprios, objetos de Joaquim no chão e novas regras de cada ato ficam para as etapas individuais. O modo Mestre continua pendente.
+- Filtro --so=atos e esperas nos testes dos chefões 1 a 4. Notebook com Godot 4.7.2 — compilação e conferência isolada das dez configurações, pausa, intervalo, prêmio único, conforto e saída passaram. Capturas em build/etapa44c com --chefe=luta --ato=2 --transicao, --chefe_fase=10 --ato=3, --chefe=vitoria e --pausa. A captura do Comandante usa a arena de teste montada no mundo da Fase 1.
+- Pedido 20261217-084410-770 sem resposta da RTX 3060. Autoteste completo e bench oficiais estão pendentes. Sem sincronização Android, commit ou tag.
+
+## Etapas 45 a 54 — primeiras versões jogáveis das dez arenas, 17/12/2026
+
+As ações novas são alternativas aos caminhos originais. Todas as peças de pecas_arena.gd pertencem à arena da última toca. A ampulheta vem da toca 9 da Fase 4, também reconhecida pela vitória antiga nessa fase. O cinto é organizado no pouso ou estação. O bocó mantém três ferramentas no cinto, com T para alternar e U para usar.
+
+- 45. Zé Espora. Dois mourões com E, corda armada tarde a partir do segundo ato, ronda em círculo no terceiro. Sal da fenda no chão como isca.
+- 46. Caldeira. E mirando a máquina sinaliza freio ou aceleração. O sinal cessa no ato final. O laço alcança a chave.
+- 47. Guardião. Q no pilar atrai o soco mesmo após Chico sair de perto. Tons diferentes e abrigo junto aos pilares contra o tremor nos atos seguintes.
+- 48. Reflexo. No ar leve ele também inicia o salto nos atos II e III. O mate prolonga a oportunidade. Caco de espelho no bocó.
+- 49. Balsa. Três jangadas, cheia e vazante afetam largura da correnteza e duração da abertura. Madrinha, caco ou laço ajudam.
+- 50. Capataz. Ruído de deslocamento, luz da lanterna, alpargatas e pedras de distração.
+- 51. Corvo-de-Aço. Espelhos orientados por E, segundo feixe automático no ato II e reflexo na turbina no III. Arreio e caco prolongam a janela.
+- 52. Irmãos. Sino desvia a linha de tiro, Janela Azul reduz a área e relógio inicia um saque com nova tentativa. A garra dá impulso e alcança sinais.
+- 53. Lobo. Três fogueiras com lenha local, pederneira com lenha do bocó, círculos de calor e nevasca que exige reacender a partir do segundo ato.
+- 54. Comandante. Quatro ecos com afastamento, sinal no aviso, salto e permanência junto ao fogo. Ampulheta recupera posição de cinco segundos antes uma vez por ato e recarrega com salto preciso. Insígnia libera a opção Tropeiro Mestre na pausa para ocultar as marcas vermelhas.
+- Escopo. Sem inversão da câmera, vagão adicional, simulação de nado na arena, telhados novos ou reversão integral do tempo. As novas peças são malhas geradas no Godot. A direção de arte e o equilíbrio na campanha ainda precisam de revisão.
+- Conferência em Godot 4.7.2 na RTX 3050 com --shot=build/etapas45-54/arena.png --arenas. Dez ações confirmadas em arenas temporárias na Fase 1, sem erros no log. scripts/conferir_arenas.gd também alimenta --so=arenas. Guia ilustrado em build/etapas45-54/Guia.html. Conferência isolada de recebimento retroativo, consumo de sal e lenha, limite e troca no cinto passou. A ordem automática no salvamento antigo completo foi laço, caco e garra.
+- Pedido 20261217-085714-393 para a RTX 3060 sem resposta. Autoteste oficial, bench, partidas completas e Android pendentes. Não houve commit nem tag. A etapa 44c ainda está no mesmo conjunto de alterações locais. Não usar git add -A para fechar só uma etapa.
+
+## Etapa 55 — direção de arte das dez arenas (17/12/2026, local)
+
+- Peças de arena, sem alterações nos pousos ou tocas. Fonte em art/blender/arenas/Dez_Arenas.blend e oficina_arenas.py. Dez conjuntos GLB em art/modelos/arenas. scripts/visual_arena.gd monta a arquitetura, os acessórios, o piso ajustado aos triângulos do terreno, as partículas e as partes mecânicas. scripts/gesto_arena.gd acrescenta poses por estado aos esqueletos. Sem colisões novas.
+- Capturas da RTX 3050 em build/etapa55/Galeria.html. Godot com --resolution 1280x720 -- --shot=build/etapa55/arena.png --arenas --paisagem --hour=16. Para os retratos usar --fixed-fps 24 --resolution 1280x720 -- --shot=build/etapa55/retrato.png --arenas --galeria --filme --hour=15.4. A galeria oculta marcadores e reposiciona personagens só para a foto. Dez ações confirmadas em cada rodada com arenas temporárias na clareira da Fase 1. A conferência não cobre as campanhas completas.
+- Pedido 20261217-091442-114 sem resposta da RTX 3060. Autoteste e bench oficiais pendentes. Sem Android, commit ou tag. Separar antes as etapas 44c e 45 a 54. Comandos em build/etapa55/Git.md.
+
+## Correções de perigos, mira e observação (17/12/2026)
+
+- Na Vila Nova de Castro, a procura por mata para jararacas e marimbondos alcança 160 m da trilha, além das ruas. A fase voltou a gerar 18 cobras e 10 ninhos.
+- Na espreita, a fase aleatória da onça desloca apenas a oscilação lateral. O teste verifica a posição atrás de Chico antes de ele se virar, com patrulhas ativas.
+- Fora das arenas, o caco só mira vigias até 3 m. O laço mantém seus alvos e alcance de 8 m.
+- O autoteste da toca 9 observa os alvos a partir da própria toca, conforme o desafio. Confere dois astros na fase 1 e três objetos na fase 9.
+- Godot 4.7.2 na RTX 3060, autotestes completos em sequência, zero falhas. Fase 1 com 452 OK, fase 8 com 438, fases 9 e 10 com 404 cada. Bench de 114,4 FPS médios e 84,2 no 1% pior. Capturas conferidas da vila, da toca na neve e da onça no cânion. Sem sincronização Android, commit ou tag.

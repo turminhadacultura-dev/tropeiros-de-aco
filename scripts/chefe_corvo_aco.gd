@@ -88,7 +88,7 @@ func _build_corpo() -> void:
 
 func _rondar() -> void:
 	var ang := _relogio * 0.6
-	corpo.global_position = _chao(centro + Vector3(cos(ang), 0, sin(ang))*6) + Vector3.UP * 5
+	corpo.global_position = _voltar_a_ronda(_chao(centro + Vector3(cos(ang), 0, sin(ang))*6) + Vector3.UP * 5)
 	_olhar(corpo, player.global_position)
 
 

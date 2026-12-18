@@ -57,6 +57,7 @@ var _bob := 0.0
 var _last_step_phase := 0.0
 var _step_player: AudioStreamPlayer3D
 var _rng := RandomNumberGenerator.new()
+var reduzir_movimento := false
 var _tremor := 0.0
 var _tremor_forca := 0.0
 
@@ -292,7 +293,7 @@ func tremor(forca: float, duracao: float) -> void:
 func _tremor_camera(delta: float) -> void:
 	if _tremor > 0.0:
 		_tremor -= delta
-		var amp := _tremor_forca * clampf(_tremor / 0.35, 0.0, 1.0)
+		var amp := _tremor_forca * (0.2 if reduzir_movimento else 1.0) * clampf(_tremor / 0.35, 0.0, 1.0)
 		camera.position = Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * amp * 0.05
 		camera.rotation.z = randf_range(-1.0, 1.0) * amp * 0.03
 		return

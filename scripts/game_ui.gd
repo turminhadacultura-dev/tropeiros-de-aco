@@ -58,6 +58,8 @@ var viewer_num: Label
 var journal: Control
 var journal_grid: GridContainer
 var pause: Control
+var conforto := CheckButton.new()
+var mestre := CheckButton.new()
 var sens_slider: HSlider
 var music_slider: HSlider
 var effects_slider: HSlider
@@ -900,7 +902,7 @@ func _build_pause() -> void:
 	box.set_anchors_preset(Control.PRESET_CENTER)
 	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	box.add_theme_constant_override("separation", 16)
+	box.add_theme_constant_override("separation", 9)
 	pause.add_child(box)
 	box.add_child(_label("Pausa", 52, ACCENT))
 	var cont := _button("Continuar")
@@ -922,6 +924,15 @@ func _build_pause() -> void:
 	voice_check.add_theme_color_override("font_color", INK)
 	voice_check.toggled.connect(func(on: bool) -> void: voice_toggled.emit(on))
 	box.add_child(voice_check)
+	conforto.text = "Reduzir tremor e desligar câmera lenta"
+	conforto.add_theme_font_size_override("font_size", 18)
+	conforto.add_theme_color_override("font_color", INK)
+	box.add_child(conforto)
+	mestre.text = "Tropeiro Mestre · sem faixas vermelhas"
+	mestre.add_theme_font_size_override("font_size", 18)
+	mestre.add_theme_color_override("font_color", INK)
+	box.add_child(mestre)
+	mestre.hide()
 	box.add_child(_label("Qualidade dos gráficos", 18))
 	var qrow := HBoxContainer.new()
 	qrow.alignment = BoxContainer.ALIGNMENT_CENTER

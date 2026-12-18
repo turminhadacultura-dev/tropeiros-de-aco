@@ -424,6 +424,13 @@ func _ready() -> void:
 	ui.restart_pressed.connect(_restart)
 	ui.new_game_plus_pressed.connect(_start_new_game_plus)
 	ui.resume_pressed.connect(_resume)
+	ui.mestre.toggled.connect(func(ativo: bool) -> void:
+		_set_flag("tropeiro_mestre", ativo)
+		if _combate != null:
+			_combate.chefe.avisos_visiveis(not ativo))
+	ui.conforto.toggled.connect(func(ativo: bool) -> void:
+		player.reduzir_movimento = ativo
+		_set_flag("reduzir_movimento", ativo))
 	ui.quit_pressed.connect(_quit)
 	ui.sensitivity_changed.connect(func(v: float) -> void: player.mouse_sens = v)
 	ui.music_volume_changed.connect(_set_music_volume)
@@ -1169,6 +1176,9 @@ func _build_grass() -> void:
 	_grass_mat.set_shader_parameter("grid_n", Vector2(WorldGen.NX, WorldGen.NZ))
 	_grass_mat.set_shader_parameter("spacing", GRASS_SPACING)
 	_grass_mat.set_shader_parameter("radius", GRASS_RADIUS)
+	if not world.site_points.is_empty() and Combate.existe(_fase.id_atual):
+		var centro_arena: Vector3 = Combate.lugar(world).pos
+		_grass_mat.set_shader_parameter("arena", Vector2(centro_arena.x, centro_arena.z))
 	# A fase: o quanto de capim e a cor dele.
 	if _fase_carregada():
 		_grass_mat.set_shader_parameter("grama", _fase.densidade("grama", 1.0))
@@ -1765,6 +1775,8 @@ func _on_chefe_intro() -> void:
 
 ## Na luta, os vigias do mato ficam parados (o combate é um jogo à parte).
 func _on_chefe_comecou() -> void:
+	_combate.chefe.bolsa = _bolsa
+	_combate.chefe.avisos_visiveis(not bool(_get_flag("tropeiro_mestre")))
 	_iniciar_preparo()
 	_combate.chefe.avisado = _bolsa.recebeu_conselho(_combate.fase_id)
 	if _combate.chefe.aviso_mate > 0:
@@ -1813,6 +1825,8 @@ func _atualizar_musica(delta: float) -> void:
 			if ch.active:
 				abafar = true
 				break
+	if _combate != null and _combate.intervalo > 0:
+		abafar = true
 	musica.pedir(_momento_musica(), _fase.id_atual, abafar, delta)
 
 
@@ -1825,6 +1839,9 @@ func _on_chefe_vencido() -> void:
 		_set_flag("final_secreto_elegivel", _todas_fendas_resolvidas())
 	_set_flag("chefe_%d" % _combate.fase_id, true)
 	var espolio := _bolsa.reconciliar(_flags)
+	if _combate.fase_id == 10:
+		_set_profile_flag("mestre_liberado", true)
+		ui.mestre.show()
 	stage[i] = 3
 	collected[i] = true
 	_bolsa.adicionar("charque" if i % 2 else "rapadura")
@@ -3905,6 +3922,9 @@ func _complete(i: int) -> void:
 	stage[i] = 3
 	collected[i] = true
 	_bolsa.adicionar("charque" if i % 2 else "rapadura")
+	if _fase.id_atual == 4 and i == 8:
+		_flags.item_ampulheta = true
+		_bolsa.reconciliar(_flags)
 	if i < sites.size() - 1 and c.has("diario"):
 		_pending_page = i
 	_save_progress()
@@ -4590,7 +4610,10 @@ Para descer, aperte [E].", 6.0)
 			_pegar_relogio()
 			return
 		"chefe":
+			var sal_antes := _bolsa.contar("sal")
 			_combate.interagir()
+			if _bolsa.contar("sal") != sal_antes:
+				_save_progress()
 			return
 		"vestigio":
 			await _pegar_vestigio()
@@ -4859,6 +4882,10 @@ func _aplicar_itens() -> void:
 		_bolsa.adicionar("inverno")
 	if player != null:
 		player.botas = _bolsa.dados.equipado.get("calçado") == "botas"
+		player.reduzir_movimento = bool(_get_flag("reduzir_movimento"))
+		ui.conforto.set_pressed_no_signal(player.reduzir_movimento)
+		ui.mestre.visible = _bolsa.contar("insignia") > 0 or _get_profile_flag("mestre_liberado") or _get_profile_flag("novo_jogo_plus")
+		ui.mestre.set_pressed_no_signal(bool(_get_flag("tropeiro_mestre")))
 	if perigos != null:
 		perigos.ruido_passos = float(Inventario.premios.alpargatas.efeito.ruido) if _bolsa.dados.equipado.get("calçado") == "alpargatas" else 1.0
 	if montaria != null:
@@ -5820,6 +5847,8 @@ func _run_selftest() -> void:
 			"musica": r = _test_musica()
 			"terreno": r = _test_terreno()
 			"recompensas": r = _test_recompensas()
+			"arenas": r = await _conferir_arenas(false)
+			"atos": r = _test_atos()
 			"ferramentas": r = _test_ferramentas()
 			"inventario", "necessidades": r = _test_provisoes()
 			"madrinha": r = _test_madrinha()
@@ -5958,22 +5987,25 @@ func _run_selftest() -> void:
 				tracks_ok = false
 		break
 	all_ok = _check(not achou_tracks or tracks_ok, "as pegadas na trilha, as que a fase pede") and all_ok
-	var gaze_ok := true
-	var night_ch := challenges[8]
-	night_ch.activate()
-	day.hour = 22.0
-	day.apply()
-	var cam0 := player.camera.global_position
-	for t in night_ch.targets:
-		if t["kind"] != "gaze":
-			continue
-		var dir := night_ch._gaze_dir(t, cam0)
-		night_ch.update_gaze(cam0, dir, 0.7)
-		night_ch.update_gaze(cam0, dir, 0.7)
-		if not t["found"]:
-			gaze_ok = false
-	all_ok = _check(gaze_ok, "à noite, olhar para a Lua e o Cruzeiro do Sul") and all_ok
-	night_ch.deactivate()
+	# A nona toca pode pedir observação de objetos locais ou do céu.
+	var observacao := challenges[8]
+	if observacao.type in ["find_night_elements", "observe_objects"]:
+		observacao.activate()
+		day.hour = 22.0 if observacao.type == "find_night_elements" else 12.0
+		day.apply()
+		var cam0 := observacao.site.global_position + Vector3.UP * 1.6
+		var vistos := 0
+		for t in observacao.targets:
+			if t["kind"] != "gaze":
+				continue
+			var dir := observacao._gaze_dir(t, cam0)
+			observacao.update_gaze(cam0, dir, 0.7)
+			observacao.update_gaze(cam0, dir, 0.7)
+			if t["found"]:
+				vistos += 1
+		var pedidos: Array = observacao.spec.get("required_targets", [])
+		all_ok = _check(vistos > 0 and vistos == pedidos.size(), "observação na toca 9: %d de %d alvos (%s)" % [vistos, pedidos.size(), observacao.spec.title]) and all_ok
+		observacao.deactivate()
 	var sort_flag := [false]
 	ui.sort_done.disconnect(_on_sort_done)
 	var on_done := func() -> void: sort_flag[0] = true
@@ -6135,6 +6167,7 @@ func _run_selftest() -> void:
 	all_ok = await _test_fenda() and all_ok
 	all_ok = _test_musica() and all_ok
 	all_ok = _test_terreno() and all_ok
+	all_ok = _test_atos() and all_ok
 	all_ok = _test_recompensas() and _test_ferramentas() and all_ok
 	all_ok = _test_provisoes() and all_ok
 	all_ok = _test_madrinha() and all_ok
@@ -7785,6 +7818,8 @@ func _test_chefe() -> bool:
 	await _frames(2)
 	c._golpe_cd = 0.0
 	var r := c.golpear()
+	if c.intervalo > 0:
+		await _esperar_ato(c)
 	ok = _check(r == "golpe" and c.vida == v0 - 1, "golpe de perto tira vida do chefe (%s, %d → %d)" % [r, v0, c.vida]) and ok
 
 	# A investida no mourão: a mula fica tonta.
@@ -7802,6 +7837,8 @@ func _test_chefe() -> bool:
 	c._golpe_cd = 0.0
 	var v1 := c.vida
 	r = c.golpear()
+	if c.intervalo > 0:
+		await _esperar_ato(c)
 	ok = _check(r == "fita" and ch.pontos_restantes() == 2 and c.vida == v1 - 3,
 		"com a mula tonta, o golpe rompe uma fita da sela (−3, sobram %d)" % ch.pontos_restantes()) and ok
 
@@ -7869,6 +7906,8 @@ func _test_chefe() -> bool:
 		await _frames(2)
 		c._golpe_cd = 0.0
 		c.golpear()
+		if c.intervalo > 0:
+			await _esperar_ato(c)
 	ok = _check(c.estado == "vencido" and ch.pontos_restantes() == 0, "três fitas rompidas: a sela cai e o Zé Espora perde") and ok
 	t_end = Time.get_ticks_msec() + 8000
 	while Time.get_ticks_msec() < t_end and state != State.REWARD:
@@ -7975,6 +8014,8 @@ func _test_caldeira() -> bool:
 	c._golpe_cd = 0.0
 	var v0 := c.vida
 	var r := c.golpear()
+	if c.intervalo > 0:
+		await _esperar_ato(c)
 	ok = _check(r == "fita" and ch.pontos_restantes() == 2 and c.vida == v0 - 3,
 		"travada, o golpe fecha uma válvula (−3, sobram %d)" % ch.pontos_restantes()) and ok
 	ok = _check(ch.estado == "voltando" and not ch.chave, "a máquina dá ré para a ponta A e a chave volta ao normal") and ok
@@ -7989,6 +8030,8 @@ func _test_caldeira() -> bool:
 	c._golpe_cd = 0.0
 	v0 = c.vida
 	r = c.golpear()
+	if c.intervalo > 0:
+		await _esperar_ato(c)
 	ok = _check(r == "golpe" and c.vida == v0 - 1, "fora do ramal, o golpe na chapa tira pouco (−1)") and ok
 
 	# O jato de vapor e a sucata.
@@ -8032,6 +8075,8 @@ func _test_caldeira() -> bool:
 		await _frames(2)
 		c._golpe_cd = 0.0
 		c.golpear()
+		if c.intervalo > 0:
+			await _esperar_ato(c)
 	ok = _check(c.estado == "vencido" and ch.pontos_restantes() == 0, "três válvulas fechadas: a caldeira apaga e o Caldeira perde") and ok
 	t_end = Time.get_ticks_msec() + 8000
 	while Time.get_ticks_msec() < t_end and state != State.REWARD:
@@ -8251,10 +8296,14 @@ func _test_guardiao() -> bool:
 	c._golpe_cd = 0.0
 	v0 = c.vida
 	var r := c.golpear()
+	if c.intervalo > 0:
+		await _esperar_ato(c)
 	ok = _check(r == "fita" and ch.pontos_restantes() == 2 and c.vida == v0 - 3,
 		"atordoado, o golpe apaga uma runa (−3, sobram %d)" % ch.pontos_restantes()) and ok
-	t_end = Time.get_ticks_msec() + 5000
-	while Time.get_ticks_msec() < t_end and not bool(ch.pilares[0]["em_pe"]):
+	# Com o intervalo de ato o golem fica pausado em "levantando" enquanto o pilar (um tween)
+	# já se refez: espera os dois.
+	t_end = Time.get_ticks_msec() + 8000
+	while Time.get_ticks_msec() < t_end and not (bool(ch.pilares[0]["em_pe"]) and ch.estado == "rondando"):
 		await get_tree().physics_frame
 	ok = _check(bool(ch.pilares[0]["em_pe"]) and ch.estado == "rondando", "o golem se levanta e o pilar se refaz") and ok
 
@@ -8282,6 +8331,8 @@ func _test_guardiao() -> bool:
 		await _frames(2)
 		c._golpe_cd = 0.0
 		c.golpear()
+		if c.intervalo > 0:
+			await _esperar_ato(c)
 	ok = _check(c.estado == "vencido" and ch.pontos_restantes() == 0, "três runas apagadas: o Guardião desmorona") and ok
 	t_end = Time.get_ticks_msec() + 8000
 	while Time.get_ticks_msec() < t_end and state != State.REWARD:
@@ -8376,6 +8427,8 @@ func _test_reflexo() -> bool:
 	c._golpe_cd = 0.0
 	v0 = c.vida
 	var r := c.golpear()
+	if c.intervalo > 0:
+		await _esperar_ato(c)
 	ok = _check(r == "fita" and ch.pontos_restantes() == 2 and c.vida == v0 - 3,
 		"com o ar leve, no alto, o golpe abre uma rachadura do peito (−3, sobram %d)" % ch.pontos_restantes()) and ok
 	ok = _check(ch._coberto, "depois da rachadura a tampa fecha (uma rachadura por pulo)") and ok
@@ -8395,6 +8448,8 @@ func _test_reflexo() -> bool:
 	c._golpe_cd = 0.0
 	v0 = c.vida
 	r = c.golpear()
+	if c.intervalo > 0:
+		await _esperar_ato(c)
 	ok = _check(r == "golpe" and ch.pontos_restantes() == 2,
 		"com o ar pesado o golpe só bate no aço (a rachadura não abre)") and ok
 
@@ -8447,6 +8502,8 @@ func _test_reflexo() -> bool:
 		_look_from(player.global_position, ch.global_position + Vector3(0, 1.4, 0))
 		c._golpe_cd = 0.0
 		c.golpear()
+		if c.intervalo > 0:
+			await _esperar_ato(c)
 	ok = _check(c.estado == "vencido" and ch.pontos_restantes() == 0,
 		"três rachaduras: o aço racha inteiro e o Reflexo cai") and ok
 	t_end = Time.get_ticks_msec() + 9000
@@ -9353,6 +9410,10 @@ func _test_perigos() -> bool:
 			if d_start - float(on["d"]) > 2.0:
 				break
 	var closer := stalk and float(on["d"]) < d_start
+	var ate_onca := onode.global_position - player.global_position
+	ate_onca.y = 0.0
+	ok = _check(player.forward().dot(ate_onca) < 0.0 and ate_onca.length() > Perigos.ONCA_BOTE,
+			"na espreita, a onça fica atrás de Chico e fora do alcance do bote") and ok
 	# Vira e encara: a onça desiste depois de 1,2 s de olhar fixo. A espera é por
 	# tempo de verdade (a IA roda no _process), não por número de quadros.
 	to_o = onode.global_position - player.global_position
@@ -9688,6 +9749,14 @@ func _run_shot() -> void:
 	day.running = false
 	day.hour = float(_args.get("hour", "17.0"))
 	day.apply()
+	if _args.has("duelo_real"):
+		var aprovado := await _filmar_duelo()
+		get_tree().quit(0 if aprovado else 1)
+		return
+	if _args.has("arenas"):
+		await _conferir_arenas(true)
+		get_tree().quit()
+		return
 	if _args.has("toca"):
 		# A toca inteira (fogueira, barraca, caixote), vista de quem chega da trilha.
 		var st := sites[int(_args["toca"])]
@@ -9731,6 +9800,12 @@ func _run_shot() -> void:
 			c._barra.visible = modo != "arena"
 			c._rebenque.visible = modo != "arena"
 			ch.estado = "rondando"
+		if _args.has("ato"):
+			var numero := clampi(int(_args.ato), 1, 3)
+			c.vida = floori(c.vida_max * (4 - numero) / 3.0)
+			c._avancar_ato(c._total_pontos() - numero + 1)
+			if not _args.has("transicao"):
+				c._contar_intervalo(Combate.INTERVALO_ATO)
 		var cal := ch as ChefeCaldeira
 		if cal != null:
 			if _args.has("chave"):
@@ -9815,7 +9890,7 @@ func _run_shot() -> void:
 				elif c.fase_id >= 5:
 					ch.forcar("travado", player.global_position)
 			"vitoria":
-				ch.derrotar()
+				c._vencer()
 		if modo in ["soco", "atordoado"]:
 			# O golem foi para junto do pilar: a câmera vai atrás.
 			var pil: Vector3 = (ch as ChefeGuardiao).pilares[0]["pos"]
@@ -10410,6 +10485,8 @@ func _run_shot() -> void:
 		player.enabled = false
 		var destino: Vector3 = world.site_points[_corda.toca] if not _descendo else world.site_gate[_corda.toca]
 		_look_from(player.global_position, destino + Vector3.UP)
+	if _args.has("pausa"):
+		_set_state(State.PAUSED)
 	if _args.has("premios"):
 		for f in ["chefe_1", "chefe_2", "chefe_3", "chefe_5", "chefe_6", "chefe_8", "chefe_9", "fenda_1", "fenda_3", "fenda_7", "fenda_9"]:
 			_flags[f] = true
@@ -10658,15 +10735,15 @@ func _usar_provisao(id: String) -> void:
 	var fogo := _junto_ao_fogo(player.global_position)
 	if id in ["cuia", "fazenda", "degelo"]:
 		mensagem = _bolsa.preparar(id, _fase.id_atual, fogo and _agua_do_pouso() and not _chefe_vencido() and not (_combate != null and _combate.em_luta()))
-	elif id in ["capacete", "alpargatas", "botas", "laco"] and not _agua_do_pouso():
+	elif (id in ["capacete", "alpargatas", "botas"] or _bolsa.itens[id].tipo == "ferramenta") and not _agua_do_pouso():
 		mensagem = "Troque o equipamento num pouso ou estação."
-	elif id == "laco":
+	elif _bolsa.itens[id].tipo == "ferramenta":
 		if _bolsa.dados.cinto.has(id):
 			_bolsa.dados.cinto.erase(id)
 			_bolsa.dados.selecionada = 0
-			mensagem = "Laço guardado no bocó."
+			mensagem = "Ferramenta guardada no bocó."
 		else:
-			mensagem = "Laço no cinto." if _bolsa.guardar(id) else "Cinto cheio."
+			mensagem = "Ferramenta no cinto." if _bolsa.guardar(id) else "Cinto cheio."
 	else:
 		mensagem = _bolsa.usar(id, fogo)
 	if _bolsa.itens[id].tipo in ["arma", "calçado"]:
@@ -10683,9 +10760,10 @@ func _atualizar_provisoes(delta: float) -> void:
 			and not (_combate != null and _combate.em_luta())
 	_boco.painel.visible = livre
 	_boco.fraqueza.visible = livre and _necessidades.fraco()
-	_cinto.visible = (livre or (_args.has("shot") and _args.has("premios") and not _args.has("inventario") and not _args.has("espolio"))) and not _bolsa.dados.cinto.is_empty()
+	var luta := state == State.PLAYING and _combate != null and _combate.em_luta() and not _fainting and not _escalando
+	_cinto.visible = (livre or luta or (_args.has("shot") and _args.has("premios") and not _args.has("inventario") and not _args.has("espolio"))) and not _bolsa.dados.cinto.is_empty()
 	if _cinto.visible:
-		_cinto.atualizar(delta, player.camera, perigos)
+		_cinto.atualizar(delta, player.camera, perigos, _bolsa.dados.cinto[_bolsa.dados.selecionada], luta)
 	player.ritmo_viagem = 1.0
 	if state == State.PLAYING and _combate != null and _combate.em_luta() and _corrida > 0:
 		_corrida = maxf(0, _corrida - delta)
@@ -10984,9 +11062,31 @@ func _alternar_cinto() -> void:
 func _usar_cinto() -> void:
 	if state != State.PLAYING or not _cinto.visible or _bolsa.dados.cinto.is_empty():
 		return
-	if _bolsa.dados.cinto[_bolsa.dados.selecionada] != "laco":
+	var id: String = _bolsa.dados.cinto[_bolsa.dados.selecionada]
+	if _cinto.atual != id or _cinto.recarga > 0:
 		return
-	var msg := _cinto.puxar(player, perigos, world)
+	var efeito: Dictionary = Inventario.premios[id].efeito
+	var msg := "Sem alvo para esta ferramenta."
+	var usado := false
+	if _combate != null and _combate.em_luta():
+		if _combate.intervalo > 0:
+			return
+		usado = _combate.chefe.ferramenta(id, efeito.alcance)
+	elif id == "laco":
+		msg = _cinto.puxar(player, perigos, world)
+	elif id == "caco" and perigos != null:
+		var alvo := _cinto.buscar(player.camera, perigos)
+		for v in perigos.vigias:
+			if v.n == alvo:
+				v.ofuscado = 2.0
+				usado = true
+				break
+	if usado:
+		_cinto.recarga = efeito.recarga
+		_cinto.espera = 0
+		msg = Inventario.premios[id].nome
+		if id == "pederneira":
+			_save_progress()
 	if msg != "":
 		ui.show_toast(msg, 2.0)
 
@@ -11014,6 +11114,27 @@ func _test_recompensas() -> bool:
 	return ok
 
 
+func _esperar_ato(c: Combate) -> void:
+	var limite := Time.get_ticks_msec() + 5000
+	while c.intervalo > 0 and Time.get_ticks_msec() < limite:
+		await get_tree().process_frame
+
+
+func _test_atos() -> bool:
+	var ok := true
+	for fase in range(1, 11):
+		var d := Combate.dados_de(fase)
+		var hp := int(d.vida)
+		var n := int(d.pontos)
+		var atos := []
+		for k in n:
+			var a := Combate.ato_por_progresso(hp, hp, n - k, n)
+			if not atos.has(a):
+				atos.append(a)
+		ok = _check(atos == [1, 2, 3] and Combate.DICAS_ATOS[fase].size() == 2, "três atos na arena %d" % fase) and ok
+	return _check(Combate.ato_por_progresso(4, 12, 3, 3) == 3, "desgaste também avança o ato") and ok
+
+
 func _test_ferramentas() -> bool:
 	var b := Inventario.new({"chefe_1":true})
 	for id in ["a", "b", "c"]:
@@ -11022,4 +11143,207 @@ func _test_ferramentas() -> bool:
 		b.guardar(id)
 	var ok := _check(b.dados.cinto == ["laco", "a", "b"], "três ferramentas no cinto")
 	var f := Vector3.FORWARD
+	ok = _check(_cinto.aceita("vigia", f * 3, f, "caco")
+			and not _cinto.aceita("vigia", f * 4, f, "caco")
+			and not _cinto.aceita("chave", f, f, "caco"), "o caco só mira vigias a até 3 m") and ok
 	return _check(_cinto.aceita("vigia", f*8, f) and not _cinto.aceita("vigia", f*9, f) and not _cinto.aceita("pedra", f, f), "alvos e alcance do laço") and ok
+
+
+func _conferir_arenas(fotos: bool) -> bool:
+	var original := _combate
+	var pos := player.global_transform
+	var grav := player.gravity_mult
+	var vel := player.velocity
+	var congelado := player.frozen
+	var visao := player.camera.transform
+	var ok := true
+	player.frozen = true
+	if original:
+		remove_child(original)
+	for fase in range(1,11):
+		var c := Combate.new()
+		add_child(c)
+		c.setup(world, player, ui, fase, _npc_sounds)
+		_combate = c
+		ui.toast.hide()
+		player.velocity = Vector3.ZERO
+		player.gravity_mult = grav
+		player.global_position = c.centro
+		var passou := preload("res://scripts/conferir_arenas.gd").exercitar(c)
+		player.camera.transform = visao
+		if fotos:
+			ui.toast.hide()
+			print("ARENA ", fase, " ", passou)
+			var cam := c.centro + c.rumo.rotated(Vector3.UP, 0.34) * 12.0
+			cam.y = world.height_at(cam.x,cam.z) + 3.1
+			player.global_position = cam
+			_look_from(cam,c.centro + Vector3.UP)
+			if _args.has("galeria") or _args.has("paisagem"):
+				ui.hud.hide()
+				_boco.painel.hide()
+				_cinto.hide()
+				if _args.has("galeria"):
+					_enquadrar_chefe(c)
+			var destino := str(_args.shot).get_basename() + "-%02d.png" % fase
+			var filme := _args.has("filme")
+			for frame in (26 if filme else 14):
+				await get_tree().process_frame
+				if filme and frame >= 2:
+					await RenderingServer.frame_post_draw
+					var quadro := get_viewport().get_texture().get_image()
+					if quadro.save_jpg(destino.get_basename()+"-%02d.jpg" % (frame-2),.88) != OK:
+						ok = false
+				if frame == 13:
+					if not filme:
+						await RenderingServer.frame_post_draw
+					if get_viewport().get_texture().get_image().save_png(destino) != OK:
+						ok = false
+						push_error(destino)
+		else:
+			ok = _check(passou, "ação própria da arena %d" % fase) and ok
+		c._barra.free()
+		c._rebenque.free()
+		c.free()
+	_combate = original
+	if original:
+		add_child(original)
+	player.global_transform = pos
+	player.camera.transform = visao
+	player.gravity_mult = grav
+	player.velocity = vel
+	player.frozen = congelado
+	return ok
+
+
+func _enquadrar_chefe(c: Combate) -> void:
+	var ch := c.chefe
+	var alvo := ch.global_position
+	var dir := -ch.global_basis.z
+	var altura := 1.3
+	var dist := 3.65
+	match c.fase_id:
+		1:
+			dist = 4.7
+			dir = dir.rotated(Vector3.UP,0.6)
+		2:
+			dir = (ch as ChefeCaldeira).loco.global_basis.z.rotated(Vector3.UP,0.73)
+			dist = 8.8
+		3:
+			dist = 4.9
+			altura = 1.66
+		4:
+			altura = 1.52
+			dist = 3.65
+		5:
+			var barco := (ch as ChefeBalsa).balsa
+			alvo = barco.global_position
+			dir = (-barco.global_basis.z).rotated(Vector3.UP,0.8)
+			altura = 2.0
+			dist = 9.0
+		6:
+			alvo = (ch as ChefeCapataz).capataz.global_position
+			dir = c.rumo
+			altura = 0.86
+			dist = 2.6
+		7,9:
+			var corpo: Node3D = ch.corpo
+			dir = (-corpo.global_basis.z).rotated(Vector3.UP,0.38)
+			alvo = corpo.global_position
+			dist = 4.25 if c.fase_id==7 else 3.4
+			altura = .62 if c.fase_id==7 else 1.0
+		8:
+			dir = c.rumo
+			altura = .88
+			dist = 4.0
+			var dupla := ch as ChefeIrmaosGatilho
+			for cartucho in dupla.cartuchos:
+				cartucho.layers = 0
+			var lateral := dir.cross(Vector3.UP)*1.24
+			dupla.irmao_a.global_position = c.centro+lateral
+			dupla.irmao_b.global_position = c.centro-lateral
+		10:
+			alvo = c.centro + Vector3(0,0,-4)
+			(ch as ChefeComandanteCorvo).comandante.global_position = alvo
+			dir = Vector3(.24,0,-.97)
+			dist = 3.45
+			altura = 1.05
+	var pos := alvo + dir.slide(Vector3.UP).normalized()*dist
+	pos.y = alvo.y + altura + (0.95 if c.fase_id in [2,5] else -0.08) - Player.EYE
+	player.global_position = pos
+	_look_from(pos,alvo+Vector3.UP*altura)
+	for legenda in c.find_children("*","Label3D",true,false):
+		legenda.layers = 0
+	if c.fase_id >= 5:
+		ch._zona.layers = 0
+	match c.fase_id:
+		6:
+			ch._distracao = 0.0
+			ch.forcar("chicote",pos)
+			ch._olhar(ch.capataz,pos)
+		8:
+			ch._olhar(ch.irmao_a,pos)
+			ch._olhar(ch.irmao_b,pos)
+		9:
+			ch._olhar(ch.corpo,pos)
+		10:
+			ch._olhar(ch.comandante,pos)
+
+# A arena carregada pela campanha, sem substituir o mundo ou o chefe.
+func _filmar_duelo() -> bool:
+	var c := _combate
+	var f := _fase.id_atual
+	if c == null or c.fase_id != f or f != int(_args.fase):
+		push_error("Fase diferente da solicitada")
+		return false
+	var ch := c.chefe
+	dangers_on = false
+	player.frozen = true
+	player.global_position = c.centro
+	player.velocity = Vector3.ZERO
+	print("MUNDO ", f, " ", c.centro)
+	ch.recolher()
+	ch.ato = 1
+	ch.ia = false
+	c.estado = "luta"
+	ch.comecar()
+	player.global_position = c.centro + c.rumo*2.0
+	player.velocity = Vector3.ZERO
+	var lente := Camera3D.new()
+	add_child(lente)
+	lente.fov = 54
+	lente.make_current()
+	ui.hud.hide()
+	_boco.painel.hide()
+	_cinto.hide()
+	c._barra.hide()
+	c._rebenque.hide()
+	var golpe: String = ["","investida","arrancada","tremor","estilhaco","correnteza","chicote","mergulho","tiro","investida_gelo","fissura"][f]
+	var estados: Array[String] = []
+	var base := str(_args.shot).get_basename()
+	for i in range(-12,60):
+		if i == 0:
+			ch.ia = true
+			ch.forcar(golpe,player.global_position)
+		var t := clampf(i/59.0,0,1)
+		var foco := c.centro + Vector3.UP * (2.1 if f==7 else 1.1)
+		if f == 1:
+			foco = foco.lerp(ch.global_position + Vector3.UP*1.25, .55)
+		var eixo := c.rumo.rotated(Vector3.UP, .52-.65*t)
+		lente.global_position = foco + eixo*(14.5-4.0*t) + Vector3.UP*(4.7-2.8*t)
+		lente.look_at(foco)
+		ui.toast.hide()
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		if i < 0:
+			continue
+		if estados.is_empty() or estados.back() != ch.estado:
+			estados.append(ch.estado)
+		var foto := get_viewport().get_texture().get_image()
+		if foto.save_jpg(base+"-%02d.jpg" % i,.9) != OK:
+			return false
+	print("DUELO ", f, " ", golpe, " ", estados)
+	ch.recolher()
+	player.global_position = c.centro
+	var acao := preload("res://scripts/conferir_arenas.gd").exercitar(c)
+	print("ACAO ", f, " ", acao)
+	return acao and estados.size() >= 2

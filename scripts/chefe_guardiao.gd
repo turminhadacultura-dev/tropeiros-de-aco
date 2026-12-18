@@ -78,6 +78,7 @@ var _pausa := 1.5
 var _acertou_nesta := false
 var _fala_luta := 6.0
 var _alvo_pilar := -1
+var _eco := false
 var _pilar_caido := -1
 
 
@@ -321,6 +322,7 @@ func _anel(r: float) -> MeshInstance3D:
 # ---------------------------------------------------------------- consultas
 
 func recolher() -> void:
+	_eco = false
 	global_position = centro + rumo * 1.5
 	rotation.y = atan2(-rumo.x, -rumo.z)
 	_assentar()
@@ -672,10 +674,32 @@ func _rondar(delta: float) -> void:
 	_virar_para(pp)
 
 
+func dica_arena() -> String:
+	if ato >= 2 and ataque == "tremor":
+		return "Os pilares firmes protegem do tremor."
+	return "O som chamou o Guardião. Afaste-se!" if _eco else "Estale o rebenque [Q] perto de um pilar para atraí-lo."
+
+
+func golpe_cenario(pos: Vector3, frente: Vector3) -> bool:
+	if estado != "rondando" or recarga.soco > 0:
+		return false
+	var k := pilar_perto(pos)
+	if k < 0:
+		return false
+	var d: Vector3 = pilares[k].pos - pos
+	if d.length() > 3.6 or d.normalized().dot(frente) < 0.35:
+		return false
+	_tocar(_som_estrondo(), 0.78 + 0.16 * k)
+	_alvo_pilar = k
+	_eco = true
+	estado = "indo_pilar"
+	return true
+
+
 func _ir_ao_pilar(delta: float) -> void:
 	var pp: Vector3 = pilares[_alvo_pilar]["pos"]
 	# O jogador saiu de perto do pilar: o golem desiste.
-	if player and _plano(player.global_position).distance_to(_plano(pp)) > PILAR_PERTO + 2.5:
+	if not _eco and player and _plano(player.global_position).distance_to(_plano(pp)) > PILAR_PERTO + 2.5:
 		_voltar_ronda()
 		return
 	if _andar_para(pp, delta, SOCO_DIST):
@@ -753,7 +777,7 @@ func _correr_onda(delta: float) -> void:
 	if player and not _acertou_nesta:
 		var d := _plano(player.global_position).distance_to(_plano(_onda_centro))
 		# A onda passou pelo jogador neste quadro, e ele estava no chão.
-		if d > antes - 0.4 and d <= _onda_r + 0.2 and player.is_on_floor():
+		if d > antes - 0.4 and d <= _onda_r + 0.2 and player.is_on_floor() and (ato == 1 or pilar_perto(player.global_position) < 0):
 			_acertou_nesta = true
 			var fora := player.global_position - _onda_centro
 			fora.y = 0.0
@@ -813,6 +837,7 @@ func _pedra_cai() -> void:
 
 ## O soco acertou o pilar: ele tomba para cima do golem.
 func _pilar_cai() -> void:
+	_eco = false
 	_anel_pilar.visible = false
 	var k := _alvo_pilar
 	var pil := pilares[k]

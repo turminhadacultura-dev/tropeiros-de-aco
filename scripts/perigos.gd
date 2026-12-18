@@ -70,13 +70,17 @@ func build(w: WorldGen, p: Player, d: DayCycle, seed_value: int, sites: Array[Ca
 		var fwd := path[mini(k + 1, path.size() - 1)] - path[maxi(k - 1, 0)]
 		var side := Vector3(-fwd.z, 0, fwd.x).normalized() * _rng.randf_range(1.2, 2.2) * (1.0 if _rng.randf() < 0.5 else -1.0)
 		_add_snake(path[k] + side)
+	# A vila abre uma faixa sem mata de 107 m de cada lado do vale.
+	# Procure também na mata além das ruas, mantendo as restrições de habitat.
+	var limite_cobras := 160.0 if world.forma == "vila" else 60.0
+	var limite_ninhos := 160.0 if world.forma == "vila" else 45.0
 	var tries := 0
 	while cobras.size() < 18 and tries < 4000:
 		tries += 1
 		var c := Vector3(_rng.randf_range(-WorldGen.HALF_X + 40.0, WorldGen.HALF_X - 40.0), 0, _rng.randf_range(-WorldGen.HALF_Z + 80.0, WorldGen.HALF_Z - 80.0))
 		var td := world.trail_dist_at(c.x, c.z)
 		var fo := world.sample(world.forest, c.x, c.z)
-		if td < 7.0 or td > 60.0 or fo < 0.15 or fo > 0.7 or world.height_at(c.x, c.z) < world.water_level + 0.5:
+		if td < 7.0 or td > limite_cobras or fo < 0.15 or fo > 0.7 or world.height_at(c.x, c.z) < world.water_level + 0.5:
 			continue
 		if not _far(c, avoid, 30.0) or not _far_d(c, cobras, 60.0):
 			continue
@@ -94,7 +98,7 @@ func build(w: WorldGen, p: Player, d: DayCycle, seed_value: int, sites: Array[Ca
 		var c := Vector3(_rng.randf_range(-WorldGen.HALF_X + 40.0, WorldGen.HALF_X - 40.0), 0, _rng.randf_range(-WorldGen.HALF_Z + 80.0, WorldGen.HALF_Z - 80.0))
 		var td := world.trail_dist_at(c.x, c.z)
 		var fo := world.sample(world.forest, c.x, c.z)
-		if td < 9.0 or td > 45.0 or fo < 0.3 or world.height_at(c.x, c.z) < world.water_level + 0.8:
+		if td < 9.0 or td > limite_ninhos or fo < 0.3 or world.height_at(c.x, c.z) < world.water_level + 0.8:
 			continue
 		if not _far(c, avoid, 35.0) or not _far_d(c, ninhos, 120.0) or not _far_d(c, cobras, 15.0):
 			continue
@@ -486,6 +490,12 @@ func _vigias(dt: float, pp: Vector3) -> void:
 	for v in vigias:
 		var t: Tropeiro = v["n"]
 		if not bool(v["active"]):
+			continue
+		if v.get("ofuscado", 0.0) > 0:
+			v.ofuscado -= dt
+			v.meter = 0.0
+			v.seen = false
+			v.busca = 0.0
 			continue
 		var tp := t.global_position
 		var d := tp.distance_to(pp)
@@ -916,8 +926,10 @@ func _oncas(dt: float, pp: Vector3) -> void:
 						else:
 							dd2 -= dt * (0.45 if player.lantern_on() else 1.0)
 						o["d"] = maxf(dd2, 0.0)
-						var off := float(o["off"]) + sin(_t * 0.25 + float(o["off"])) * 0.6
-						var goal := pp - fwd_h.rotated(Vector3.UP, off * 0.5) * float(o["d"])
+						# A fase aleatória desloca a oscilação no tempo. Somá-la ao
+						# ângulo levava a onça para a frente, cruzando o jogador.
+						var desvio := sin(_t * 0.25 + float(o["off"])) * 0.3
+						var goal := pp - fwd_h.rotated(Vector3.UP, desvio) * float(o["d"])
 						moved = _onca_move(o, _ground(goal), 2.2 if in_view else 5.0, dt)
 						if dist < ONCA_BOTE + 0.6 and not player.riding:
 							o["state"] = "bote"

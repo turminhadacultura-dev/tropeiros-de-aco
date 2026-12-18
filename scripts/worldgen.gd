@@ -539,7 +539,7 @@ func path_dist_at(x: float, z: float) -> float:
 	return sample(path_dist, x, z)
 
 
-func _stamp_clearing(c: Vector3, radius: float) -> void:
+func _stamp_clearing(c: Vector3, radius: float, plano := 0.0) -> void:
 	var rc := int(ceil(radius / RES)) + 1
 	var ci := int(round((c.x + HALF_X) / RES))
 	var cj := int(round((c.z + HALF_Z) / RES))
@@ -557,7 +557,7 @@ func _stamp_clearing(c: Vector3, radius: float) -> void:
 			if d > radius:
 				continue
 			var id := j * NX + i
-			var w := 1.0 - smoothstep(radius * 0.45, radius, d)
+			var w := 1.0 - smoothstep(maxf(plano, radius * 0.45), radius, d)
 			heights[id] = lerpf(heights[id], c.y, w)
 			clearing[id] = maxf(clearing[id], 1.0 - smoothstep(radius * 0.55, radius * 0.95, d))
 			forest[id] *= smoothstep(radius * 0.5, radius * 1.1, d)
