@@ -2186,6 +2186,6 @@ Pendente: validação do autoteste completo e do bench na 3060; ícones são pla
   `data/recompensas.json`, `main.gd` (+336 linhas) e `shaders/grass.gdshader`.
 
 **Teste (PC_QUARTO, RTX 3060, 17/12/2026):** autoteste completo **452 OK, `RESULTADO: TUDO OK`**.
-Bench e capturas das arenas **não rodados** (só quando o usuário pedir).
+**Bench na 3060: 115,7 FPS médio, 1% pior 86,9** (pior quadro 74,5). Capturas das dez arenas (`--fase=N --chefe=arena`) tiradas e conferidas (1, 2, 5, 8 e 10 vistas: cenário, peças e texto do HUD aparecem).
 **Fora do commit:** `AGENTS.md` (alterado, não conferido). Espelho Android **não** sincronizado.
 **Próxima:** olhar as capturas das dez arenas e o bench; revisar os ícones placeholder do boco.
