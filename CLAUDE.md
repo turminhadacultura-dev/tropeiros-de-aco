@@ -2172,6 +2172,24 @@ Pendente: validação do autoteste completo e do bench na 3060; ícones são pla
 **Nome do inventário (17/12/2026, decisão do usuário):** o inventário do jogador se chama **bocó** (bolsa a tiracolo, de boca aberta, sem tampa), não mais "bruaca". Mudou só o que o jogador vê (tela, tecla [I], toasts) e `_bruaca` virou `_boco` no `main.gd`; `icone_bruaca.gd` virou `icone_boco.gd`. As **bruacas da mula de carga** e o puzzle "Equilíbrio da Bruaca" (`enigma_bruaca.gd`, `fendas.json`) continuam com esse nome: são bruacas de verdade. Os arquivos `bolsa_*` e as variáveis `_bolsa` seguem com o nome antigo.
 
 
+## Etapa 41b (17/12/2026 — o final secreto descobrível: os sinais de longe e a conta das engrenagens)
+Primeiras duas partes do plano de descoberta (Documento do Jogo §6.1, §9.2, §9.3; roteiro §8.2, §10.2.2):
+1. **Sinais de longe:** `Fenda.sinal_de_longe()` (vaga-lumes de ré, bolinhas macias de 0,4 m, visíveis a 60 m ou mais) nos
+   **3 esconderijos**, tenha ou não a fenda. Tique-taque (45 m) e faíscas (30 m) ficam **só na fenda de verdade**. Resolvida a
+   fenda, `Fenda.apagar_sinal` apaga os 3 (`_sinais_fenda` no `main.gd`). Fenda já resolvida ao carregar: não nascem.
+2. **Bordo:** o cartão de cada fenda resolvida abre com "Engrenagem N de 5 · ".
+3. **Aviso no certificado** (só na Fase 10, se faltar engrenagem): "A máquina zumbe fora de compasso... Faltam N engrenagens: ( ) fase"
+   e o botão "Voltar às eras" (`_aviso_engrenagens`, `ui.show_certificate(..., aviso)`).
+4. **Mapa das Eras** (`State.MAPA`; `_abrir_mapa`, `_ir_para_era`, `_voltar_da_visita` no `main.gd`; `show_mapa` no `game_ui.gd`):
+   abre pelo certificado ou pelo botão "Mapa das Eras" da pausa (depois do fim da jornada, enquanto faltar engrenagem). Lista as
+   fases secretas já vencidas sem a fenda resolvida. Visitar = recarregar a cena na fase escolhida (mesmo mecanismo do salto,
+   `Fase.salto_para`), com as flags `visita_era`/`visita_origem`; o progresso da Fase 10 fica em `fase_anterior` e volta em
+   `_voltar_da_visita` (leva junto `fenda_*`, `final_secreto*`, `item_*`). Na visita, terminar as 10 páginas não salta de fase.
+   Ao fechar o cartão da 5ª fenda numa visita, o final secreto toca na hora; ao concluí-lo, volta à era final.
+Só conferido: parse (`--check-only`) dos 3 arquivos. Não rodado: autoteste, bench, captura, e o fluxo do Mapa **nunca foi jogado**
+(recarga de cena, visita e volta, chefão da era revisitada) — conferir à mão antes de fechar a etapa. Pendente: teste do autoteste
+para o Mapa.
+
 ## Etapa 45 (17/12/2026 — as dez arenas dos chefões)
 
 **Arte:** `art/blender/arenas/Dez_Arenas.blend` + `oficina_arenas.py` geram `art/modelos/arenas/arena_01` a `arena_10.glb`

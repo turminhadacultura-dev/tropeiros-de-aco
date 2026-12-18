@@ -3,7 +3,7 @@ extends Node3D
 ## o estado do jogo, a interação com as obras, o salvamento e o modo de
 ## captura de tela.
 
-enum State { LOADING, TITLE, PLAYING, VIEWER, JOURNAL, PAUSED, ENDING, NARRATION, REWARD, SORT, SALTO, FENDA, INVENTARIO }
+enum State { LOADING, TITLE, PLAYING, VIEWER, JOURNAL, PAUSED, ENDING, NARRATION, REWARD, SORT, SALTO, FENDA, INVENTARIO, MAPA }
 
 const SEED := 1771
 ## A fase que o jogo está mostrando. A Etapa 13+: `data/fases.json` é a fonte
@@ -210,6 +210,10 @@ var _proximo_trem_quadro := -1
 var _fenda_lugares: Array = []
 var _esconderijos: Array[Node3D] = []
 var _fenda: Fenda
+## Os vaga-lumes de ré dos 3 esconderijos, vistos de longe; se apagam quando a fenda é resolvida.
+var _sinais_fenda: Array[GPUParticles3D] = []
+## De que tela o Mapa das Eras foi aberto (o certificado ou a pausa): para onde voltar ao fechá-lo.
+var _mapa_volta: State = State.PLAYING
 ## O pouso escondido do Seu Bento e da Dona Firmina (nas fases com fenda): onde fica ({} = não há).
 var _pouso_fendas_lugar: Dictionary = {}
 var _dimensao: Dimensao
@@ -441,6 +445,9 @@ func _ready() -> void:
 	ui.reward_closed.connect(_close_reward)
 	ui.sort_done.connect(_on_sort_done)
 	ui.ending_closed.connect(_on_ending_closed)
+	ui.eras_pressed.connect(_abrir_mapa)
+	ui.era_escolhida.connect(_ir_para_era)
+	ui.mapa_fechado.connect(_fechar_mapa)
 	ui.voice_toggled.connect(func(on: bool) -> void:
 		_voice = on
 		if not on:
@@ -657,7 +664,7 @@ func _generate() -> void:
 			falas.evento("salto")
 		# A cena nasceu por causa de um salto: o jogador entra direto na era
 		# nova, sem a tela de título.
-		if _carta_propria:
+		if _carta_propria and not _visitando():
 			# A era nova tem a folha de rota e a carta do Joaquim dela: a folha
 			# acende sobre o título, e depois dela vem a carta (_start_game).
 			_set_flag("carta_lida", false)
@@ -666,6 +673,10 @@ func _generate() -> void:
 			return
 		_set_flag("carta_lida", true)
 		_set_state(State.PLAYING)
+		if _visitando():
+			ui.show_toast("%s · %d — de volta a uma era já vencida. Falta uma engrenagem." % [
+				_fase.titulo_da(_fase.id_atual), _fase.ano_da(_fase.id_atual)], 6.0)
+			return
 		ui.show_toast("%s · %d — o tempo virou outra vez." % [
 			_fase.titulo_da(_fase.id_atual), _fase.ano_da(_fase.id_atual)], 6.0)
 		return
@@ -3865,6 +3876,14 @@ func _close_story() -> void:
 	if kind == "bilhete":
 		return
 	if kind == "fenda":
+		# A 5ª engrenagem, numa era revisitada, toca o final secreto na hora (§9.3).
+		if _visitando() and _todas_fendas_resolvidas() and not bool(_get_flag("final_secreto_visto")):
+			_flags["final_secreto_elegivel"] = true
+			_flags["final_secreto_pendente"] = true
+			_flags["final_secreto_pagina"] = 0
+			_save_progress()
+			_mostrar_final_secreto(0)
+			return
 		ui.show_toast("O cartão e a dica foram para o diário [Tab].", 4.0)
 		return
 	if kind == "resgate":
@@ -4379,6 +4398,9 @@ func _set_state(s: State) -> void:
 	ui.journal.visible = s == State.JOURNAL
 	ui.pause.visible = s == State.PAUSED
 	ui.ending.visible = s == State.ENDING
+	ui.mapa.visible = s == State.MAPA
+	if s == State.PAUSED:
+		ui.pause_eras_btn.visible = _pode_abrir_mapa()
 	ui.story.visible = s == State.NARRATION
 	ui.reward.visible = s == State.REWARD
 	ui.sorter.visible = s == State.SORT
@@ -4550,6 +4572,10 @@ func _input(event: InputEvent) -> void:
 			if event.is_action_pressed("interact") or event.is_action_pressed("pause"):
 				_on_ending_closed()
 				get_viewport().set_input_as_handled()
+		State.MAPA:
+			if event.is_action_pressed("pause"):
+				_fechar_mapa()
+				get_viewport().set_input_as_handled()
 		State.NARRATION:
 			if event.is_action_pressed("interact") or event.is_action_pressed("pause"):
 				_close_story()
@@ -4717,9 +4743,15 @@ func _bordo_lista() -> Array:
 	if _bolsa.dados.preparo != "":
 		out.append({"titulo":"Preparo da arena", "texto":_bolsa.descricao(_bolsa.dados.preparo)})
 	# Os cartões de curiosidade das fendas resolvidas.
+	# Cada uma leva a conta das engrenagens ("Engrenagem N de 5"): o jogador fica sabendo que são cinco.
+	var engrenagem := 0
 	for f in _fendas_resolvidas():
 		var cartao := Fenda.dados(f).get("cartao", {}) as Dictionary
-		out.append({"titulo": "Cartão da fenda: %s" % str(cartao.get("titulo", "")), "texto": str(cartao.get("texto", ""))})
+		var marca := ""
+		if FENDAS_SECRETAS.has(f):
+			engrenagem += 1
+			marca = "Engrenagem %d de %d · " % [engrenagem, FENDAS_SECRETAS.size()]
+		out.append({"titulo": "%sCartão da fenda: %s" % [marca, str(cartao.get("titulo", ""))], "texto": str(cartao.get("texto", ""))})
 	if _get_profile_flag("carta_joaquim"):
 		out.append({"titulo": "Carta de Joaquim — O caminho continua", "texto": CARTA_JOAQUIM})
 	return out
@@ -4728,6 +4760,11 @@ func _bordo_lista() -> Array:
 ## Depois da última página, o final da jornada.
 func _check_ending() -> void:
 	if collected.count(false) == 0:
+		if _visitando():
+			# Numa era revisitada o que falta é a engrenagem, não a fase (já vencida).
+			ui.show_toast("Esta era já foi vencida. Procure a engrenagem que falta.", 5.0)
+			_set_state(State.PLAYING)
+			return
 		# O fim da fase com chefão ou sem resgate (a Fase 4) é o **salto
 		# temporal**, e ele não depende do `ending_seen`: aquele marca o fim
 		# da jornada (o certificado), não o fim desta fase. Sem isso, quem
@@ -4764,7 +4801,8 @@ func _show_final() -> void:
 		for b in _badges():
 			if b != "":
 				icons.append(b)
-		ui.show_certificate(str(fin.get("title", "Tropeiro Mirim")), str(fin.get("message", "")), icons)
+		var aviso := _aviso_engrenagens() if _fase.id_atual == 10 else ""
+		ui.show_certificate(str(fin.get("title", "Tropeiro Mirim")), str(fin.get("message", "")), icons, aviso)
 		_set_state(State.ENDING)
 		_play(_fanfare)
 		_say(str(fin.get("message", "")))
@@ -4807,6 +4845,108 @@ func _concluir_final_secreto() -> void:
 	_profile_flags["novo_jogo_plus"] = true
 	_save_profile_flags()
 	ui.show_toast("A carta de Joaquim foi guardada no diário. Novo Jogo+ e galeria completa desbloqueados.", 7.0)
+	if _visitando():
+		_voltar_da_visita()
+
+
+# ================================================================ o Mapa das Eras
+
+## Está numa era revisitada pelo Mapa das Eras (para buscar uma engrenagem que faltou)?
+func _visitando() -> bool:
+	return int(_get_flag("visita_era")) > 0
+
+
+## As eras já vencidas a que falta a engrenagem (a fase de onde se partiu não conta).
+func _eras_faltando() -> Array[int]:
+	var out: Array[int] = []
+	var origem := int(_get_flag("visita_origem")) if _visitando() else _fase.id_atual
+	for f in FENDAS_SECRETAS:
+		if f < origem and f != _fase.id_atual and Fenda.existe(f) and not _fenda_resolvida(f):
+			out.append(f)
+	return out
+
+
+## O Mapa das Eras só abre depois do fim da jornada (ou já dentro de uma era revisitada).
+func _pode_abrir_mapa() -> bool:
+	if bool(_get_flag("final_secreto_visto")):
+		return false
+	if not _visitando() and not (bool(_get_flag("ending_seen")) and _fase.id_atual == 10):
+		return false
+	return not _eras_faltando().is_empty() or _visitando()
+
+
+## O aviso do certificado (Documento do Jogo §9.3). Não cita o relógio de aço: a máquina é que fala.
+func _aviso_engrenagens() -> String:
+	var falta := _eras_faltando()
+	if falta.is_empty() or bool(_get_flag("final_secreto_visto")):
+		return ""
+	var nomes: Array[String] = []
+	for f in falta:
+		nomes.append("( ) " + _fase.titulo_da(f))
+	var conta := "Falta uma engrenagem: " if falta.size() == 1 else "Faltam %d engrenagens: " % falta.size()
+	return "A máquina zumbe fora de compasso, como quem espera peças que ficaram pelo caminho.\n" + conta + "  ".join(nomes) + "."
+
+
+func _abrir_mapa() -> void:
+	if state != State.ENDING and state != State.PAUSED:
+		return
+	if not _pode_abrir_mapa():
+		return
+	_mapa_volta = state
+	var itens: Array = []
+	for f in _eras_faltando():
+		itens.append({"fase": f, "titulo": "%s · %d" % [_fase.titulo_da(f), _fase.ano_da(f)]})
+	ui.show_mapa(itens, _visitando())
+	_set_state(State.MAPA)
+
+
+func _fechar_mapa() -> void:
+	if state != State.MAPA:
+		return
+	_set_state(_mapa_volta)
+
+
+## Vai a uma era onde falta a engrenagem (0 = volta à era final). A fase nasce limpa, mas o que já
+## foi resolvido (as outras fendas) fica salvo nas flags; o progresso da era final fica em "fase_anterior".
+func _ir_para_era(fase_id: int) -> void:
+	if state != State.MAPA:
+		return
+	if fase_id == 0:
+		_voltar_da_visita()
+		return
+	if not _eras_faltando().has(fase_id):
+		return
+	var ja_visitando := _visitando()
+	var origem := int(_get_flag("visita_origem")) if ja_visitando else _fase.id_atual
+	_flags["visita_era"] = fase_id
+	_flags["visita_origem"] = origem
+	_salvar_para_salto(fase_id, not ja_visitando)
+	if _em_teste or _args.has("shot"):
+		return
+	Fase.salto_para = fase_id
+	get_tree().reload_current_scene()
+
+
+## Volta à era final: devolve o progresso guardado e leva junto o que se resolveu na visita.
+func _voltar_da_visita() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(save_path) != OK or not cfg.has_section("fase_anterior"):
+		return
+	var flags := (cfg.get_value("fase_anterior", "flags", {}) as Dictionary).duplicate(true)
+	for k: String in _flags:
+		if k.begins_with("fenda_") or k.begins_with("final_secreto") or k.begins_with("item_") or k == "novo_jogo_plus":
+			flags[k] = _flags[k]
+	flags.erase("visita_era")
+	flags.erase("visita_origem")
+	flags["ending_seen"] = true
+	for k in cfg.get_section_keys("fase_anterior"):
+		cfg.set_value("progresso", k, cfg.get_value("fase_anterior", k))
+	cfg.set_value("progresso", "flags", flags)
+	cfg.erase_section("fase_anterior")
+	cfg.save(save_path)
+	if _em_teste or _args.has("shot"):
+		return
+	get_tree().reload_current_scene()   # sem salto: a cena acorda na fase do salvamento (a final)
 
 
 # ================================================================ a fenda
@@ -4825,13 +4965,20 @@ func _build_fenda() -> void:
 		var rumo := l["rumo"] as Vector3
 		n.rotation.y = atan2(rumo.x, rumo.z)
 		_esconderijos.append(n)
-		if bool(l["tem_fenda"]) and not _fenda_resolvida(_fase.id_atual):
+		if _fenda_resolvida(_fase.id_atual):
+			continue
+		# A fenda fica atrás do esconderijo (do lado de quem não vem da trilha).
+		var atras := pos - rumo * 1.9
+		atras.y = world.height_at(atras.x, atras.z)
+		# Os vaga-lumes de ré aparecem nos 3 lugares, de longe, haja fenda ou não.
+		var sinal := Fenda.sinal_de_longe()
+		add_child(sinal)
+		sinal.global_position = atras + Vector3(0, 1.4, 0)
+		_sinais_fenda.append(sinal)
+		if bool(l["tem_fenda"]):
 			_fenda = Fenda.new()
 			_fenda.name = "Fenda"
 			add_child(_fenda)
-			# A fenda fica atrás do esconderijo (do lado de quem não vem da trilha).
-			var atras := pos - rumo * 1.9
-			atras.y = world.height_at(atras.x, atras.z)
 			_fenda.global_position = atras
 
 
@@ -4959,6 +5106,9 @@ func _sair_fenda(resolveu: bool, rapido: bool = false) -> void:
 		if _fenda != null and is_instance_valid(_fenda):
 			_fenda.queue_free()
 		_fenda = null
+		for s in _sinais_fenda:
+			Fenda.apagar_sinal(s)
+		_sinais_fenda.clear()
 		var dados := Fenda.dados(_fase.id_atual)
 		var cartao := dados.get("cartao", {}) as Dictionary
 		ui.show_story("Cartão de curiosidade", str(cartao.get("titulo", "")), str(cartao.get("texto", "")),
@@ -5111,11 +5261,11 @@ func _recomecar_cena() -> void:
 ## páginas da fase que ficou para trás são zeradas; a carta continua lida).
 ## O progresso da fase antiga não se perde: ele fica guardado na seção
 ## "fase_anterior" do mesmo arquivo.
-func _salvar_para_salto(destino: int) -> void:
+func _salvar_para_salto(destino: int, guardar_anterior: bool = true) -> void:
 	if _args.has("shot") or _em_teste:
 		return
 	var cfg := ConfigFile.new()
-	if cfg.load(save_path) == OK:
+	if cfg.load(save_path) == OK and guardar_anterior:
 		for k in cfg.get_section_keys("progresso"):
 			cfg.set_value("fase_anterior", k, cfg.get_value("progresso", k))
 	var flags := _flags.duplicate(true)
@@ -11329,7 +11479,15 @@ func _filmar_duelo() -> bool:
 		if f == 1:
 			foco = foco.lerp(ch.global_position + Vector3.UP*1.25, .55)
 		var eixo := c.rumo.rotated(Vector3.UP, .52-.65*t)
-		lente.global_position = foco + eixo*(14.5-4.0*t) + Vector3.UP*(4.7-2.8*t)
+		var distancia := 14.5-4.0*t
+		if f == 10:
+			eixo = Vector3.FORWARD.rotated(Vector3.UP, -.62+.52*t)
+			distancia -= 2.0
+		elif f in [6,9]:
+			var ator: Node3D = ch.capataz if f == 6 else ch.corpo
+			foco = foco.lerp(ator.global_position + Vector3.UP, .55)
+			distancia -= 2.8
+		lente.global_position = foco + eixo*distancia + Vector3.UP*(4.7-2.8*t)
 		lente.look_at(foco)
 		ui.toast.hide()
 		await get_tree().process_frame
