@@ -388,6 +388,9 @@ func _ready() -> void:
 	if _args.has("shot"):
 		# A captura não mexe no salvamento do jogador.
 		save_path = "user://captura.cfg"
+	if _args.has("treino"):
+		# Treino de uma fase (EscolherFase.bat): salvamento à parte, o do jogo não é tocado.
+		save_path = "user://treino.cfg"
 	_escolher_qualidade()
 	# Aplica o perfil já no começo: o capim e a vegetação são montados com os
 	# números do perfil (num PC básico o campo de capim tem que ser bem menor).
@@ -4944,6 +4947,8 @@ func _voltar_da_visita() -> void:
 	cfg.set_value("progresso", "flags", flags)
 	cfg.erase_section("fase_anterior")
 	cfg.save(save_path)
+	_flags.erase("visita_era")
+	_flags.erase("visita_origem")
 	if _em_teste or _args.has("shot"):
 		return
 	get_tree().reload_current_scene()   # sem salto: a cena acorda na fase do salvamento (a final)
@@ -5969,6 +5974,7 @@ func _run_selftest() -> void:
 		match only:
 			"final": r = await _test_final()
 			"final_secreto": r = await _test_final_secreto()
+			"mapa": r = await _test_mapa_eras()
 			"melhorias": r = await _test_melhorias()
 			"perigos": r = await _test_perigos()
 			"fauna": r = await _test_fauna()
@@ -6312,6 +6318,7 @@ func _run_selftest() -> void:
 	all_ok = await _test_comandante_corvo() and all_ok
 	all_ok = await _test_final() and all_ok
 	all_ok = await _test_final_secreto() and all_ok
+	all_ok = await _test_mapa_eras() and all_ok
 	all_ok = await _test_trem() and all_ok
 	all_ok = await _test_travessia() and all_ok
 	all_ok = await _test_fenda() and all_ok
@@ -9241,6 +9248,124 @@ func _test_final_secreto() -> bool:
 	_fase.definir(fase_antes)
 	_set_state(State.PLAYING)
 	_save_progress()
+	await _frames(3)
+	return ok
+
+
+## O aviso do certificado e o Mapa das Eras (Documento do Jogo §9.3): o que falta, o mapa, a visita
+## a uma era, a 5ª engrenagem tocando o final secreto e a volta à era final.
+func _test_mapa_eras() -> bool:
+	var ok := true
+	var flags_antes := _flags.duplicate(true)
+	var perfil_antes := _profile_flags.duplicate(true)
+	var fase_antes := _fase.id_atual
+	var coletadas_antes := collected.duplicate()
+	var save_antes := save_path
+	save_path = "user://autoteste_mapa.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+
+	_fase.definir(10)
+	_flags = {"ending_seen": true, "fenda_1": true, "fenda_5": true}
+	_set_state(State.PLAYING)
+	var falta := _eras_faltando()
+	ok = _check(str(falta) == "[3, 7, 9]", "faltam as engrenagens das Fases 3, 7 e 9 (%s)" % str(falta)) and ok
+	var aviso := _aviso_engrenagens()
+	ok = _check(aviso.contains("Faltam 3 engrenagens") and aviso.contains(_fase.titulo_da(3)) and aviso.contains(_fase.titulo_da(9)),
+		"o aviso conta as engrenagens e diz as eras") and ok
+	ok = _check(aviso.contains("zumbe fora de compasso") and not aviso.to_lower().contains("relógio"),
+		"o aviso é da máquina e não cita o relógio de aço") and ok
+	_flags["fenda_3"] = true
+	_flags["fenda_7"] = true
+	ok = _check(_aviso_engrenagens().begins_with("A máquina") and _aviso_engrenagens().contains("Falta uma engrenagem"),
+		"com uma só faltando, o aviso fica no singular") and ok
+	_flags["fenda_3"] = false
+	_flags["fenda_7"] = false
+
+	# O certificado: o aviso e o botão "Voltar às eras".
+	_flags["ending_seen"] = false
+	_flags["final_secreto_elegivel"] = false
+	_show_final()
+	ok = _check(state == State.ENDING and ui._cert_eras_btn.visible and (ui._cert_labels["aviso"] as Label).text.contains("Faltam 3"),
+		"o certificado mostra o aviso e o botão Voltar às eras") and ok
+	_abrir_mapa()
+	await _frames(2)
+	ok = _check(state == State.MAPA and ui.mapa.visible and not ui.ending.visible, "o botão abre o Mapa das Eras") and ok
+	# 3 eras + o botão Fechar
+	ok = _check(ui._mapa_lista.get_child_count() == 4, "o Mapa lista as 3 eras e o botão Fechar (%d)" % ui._mapa_lista.get_child_count()) and ok
+	_fechar_mapa()
+	ok = _check(state == State.ENDING and ui.ending.visible, "fechar o Mapa devolve ao certificado") and ok
+	_on_ending_closed()
+	ok = _check(state == State.PLAYING, "o certificado fecha normalmente") and ok
+
+	# A pausa também abre o Mapa (depois do fim da jornada).
+	_set_state(State.PAUSED)
+	ok = _check(ui.pause_eras_btn.visible, "a pausa tem o botão Mapa das Eras") and ok
+	_abrir_mapa()
+	_fechar_mapa()
+	ok = _check(state == State.PAUSED, "fechar o Mapa volta à pausa") and ok
+	_set_state(State.PLAYING)
+	_flags["ending_seen"] = false
+	_set_state(State.PAUSED)
+	ok = _check(not ui.pause_eras_btn.visible, "antes do fim da jornada a pausa não mostra o Mapa") and ok
+	_set_state(State.PLAYING)
+	_flags["ending_seen"] = true
+
+	# Escolher uma era que não falta não faz nada; a que falta marca a visita.
+	_set_state(State.PAUSED)
+	_abrir_mapa()
+	_ir_para_era(1)
+	ok = _check(not _visitando(), "uma era sem engrenagem faltando não é visitável") and ok
+	_ir_para_era(3)
+	ok = _check(_visitando() and int(_get_flag("visita_era")) == 3 and int(_get_flag("visita_origem")) == 10,
+		"escolher a Fase 3 marca a visita (origem: Fase 10)") and ok
+
+	# Na visita: a fase de destino sai da lista, as outras ficam; terminar as páginas não salta.
+	_fase.definir(3)
+	_set_state(State.PLAYING)
+	ok = _check(str(_eras_faltando()) == "[7, 9]", "na Fase 3 visitada faltam as 7 e 9 (%s)" % str(_eras_faltando())) and ok
+	for k in collected.size():
+		collected[k] = true
+	_check_ending()
+	ok = _check(state == State.PLAYING and not _salto_rodando, "na era visitada, terminar as páginas não dispara o salto") and ok
+
+	# A 5ª engrenagem toca o final secreto na hora; no fim, a volta à era final.
+	_flags["fenda_3"] = true
+	_flags["fenda_7"] = true
+	_flags["fenda_9"] = true
+	var cfg := ConfigFile.new()
+	cfg.set_value("fase_anterior", "fase", 10)
+	cfg.set_value("fase_anterior", "posicao_fase", 10)
+	cfg.set_value("fase_anterior", "flags", {"ending_seen": true, "escolta": true, "chefe_10": true})
+	cfg.set_value("progresso", "fase", 3)
+	cfg.save(save_path)
+	_story_kind = "fenda"
+	_set_state(State.NARRATION)
+	_close_story()
+	ok = _check(state == State.NARRATION and _story_kind == "final_secreto" and int(_get_flag("final_secreto_pagina")) == 0,
+		"fechar o cartão da 5ª fenda numa visita toca o final secreto") and ok
+	for i in range(1, CENAS_FINAL_SECRETO.size()):
+		_close_story()
+	_close_story()
+	ok = _check(bool(_get_flag("final_secreto_visto")) and _get_profile_flag("carta_joaquim"), "o final secreto se conclui na visita") and ok
+	ok = _check(not _visitando(), "concluído o final, a visita termina") and ok
+	var salvo := ConfigFile.new()
+	var leu := salvo.load(save_path) == OK
+	var fl := (salvo.get_value("progresso", "flags", {}) as Dictionary) if leu else {}
+	ok = _check(leu and int(salvo.get_value("progresso", "fase", 0)) == 10 and not salvo.has_section("fase_anterior"),
+		"o salvamento volta para a Fase 10 e a sobra da visita some") and ok
+	ok = _check(bool(fl.get("fenda_3", false)) and bool(fl.get("final_secreto_visto", false)) and bool(fl.get("escolta", false))
+			and bool(fl.get("ending_seen", false)) and not fl.has("visita_era"),
+		"as flags da era final voltam e levam o que se resolveu na visita") and ok
+	ok = _check(not _pode_abrir_mapa(), "com o final secreto visto, o Mapa não abre mais") and ok
+
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	save_path = save_antes
+	_flags = flags_antes
+	_profile_flags = perfil_antes
+	_fase.definir(fase_antes)
+	for k in collected.size():
+		collected[k] = coletadas_antes[k]
+	_set_state(State.PLAYING)
 	await _frames(3)
 	return ok
 

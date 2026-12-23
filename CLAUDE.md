@@ -2186,9 +2186,13 @@ Primeiras duas partes do plano de descoberta (Documento do Jogo §6.1, §9.2, §
    `Fase.salto_para`), com as flags `visita_era`/`visita_origem`; o progresso da Fase 10 fica em `fase_anterior` e volta em
    `_voltar_da_visita` (leva junto `fenda_*`, `final_secreto*`, `item_*`). Na visita, terminar as 10 páginas não salta de fase.
    Ao fechar o cartão da 5ª fenda numa visita, o final secreto toca na hora; ao concluí-lo, volta à era final.
-Só conferido: parse (`--check-only`) dos 3 arquivos. Não rodado: autoteste, bench, captura, e o fluxo do Mapa **nunca foi jogado**
-(recarga de cena, visita e volta, chefão da era revisitada) — conferir à mão antes de fechar a etapa. Pendente: teste do autoteste
-para o Mapa.
+**Teste do Mapa (23/12/2026, notebook):** `--selftest --so=mapa` → **24 OK, TUDO OK**. O `_test_mapa_eras` e a limpeza das flags
+`visita_era`/`visita_origem` em `_voltar_da_visita` tinham ficado fora do merge com a Etapa 45, numa cópia de conflito do OneDrive
+(`main-DESKTOP-H09BTAR.gd`); foram recuperados e as cópias do `main.gd` e do `fenda.gd` apagadas. **Cuidado:** a cópia do `fenda.gd`
+repetia o `class_name Fenda` e o cache do Godot apontava para ela; ao apagar uma cópia dessas, rode `--import`.
+**Modo treino (18/12/2026):** `EscolherFase.bat` abre uma fase com `--treino`, que usa `user://treino.cfg` e não toca no jogo salvo.
+**Pendente:** jogar à mão o fluxo do Mapa (o teste não recarrega a cena: ida e volta de verdade, chefão da era revisitada) e o
+autoteste completo na 3060 com o merge 41b + 45 (não há registro de que tenha rodado).
 
 ## Etapa 45 (17/12/2026 — as dez arenas dos chefões)
 
