@@ -25,7 +25,11 @@ const STRIDE := 0.95
 
 const PONCHOS := [Color(0.17, 0.32, 0.52), Color(0.13, 0.22, 0.42), Color(0.55, 0.14, 0.1), Color(0.22, 0.3, 0.2), Color(0.42, 0.24, 0.12)]
 const HATS := [Color(0.45, 0.28, 0.15), Color(0.35, 0.22, 0.12), Color(0.12, 0.1, 0.09), Color(0.55, 0.42, 0.26)]
-const SKINS := [Color(0.36, 0.62, 0.2), Color(0.3, 0.54, 0.22), Color(0.42, 0.62, 0.28)]
+## A pele sorteada dos tropeiros comuns (Etapa G do design, escolha do usuário em 24/12/2026, a versão "viva"):
+## oliva, musgo, marrom e amarelado. Os sapos com nome têm materiais próprios e não são tingidos.
+const SKINS := [Color(0.52, 0.60, 0.18), Color(0.25, 0.50, 0.17), Color(0.56, 0.36, 0.15), Color(0.74, 0.65, 0.20)]
+## O papo é uma versão clara da própria pele (antes era sempre o mesmo amarelo).
+const PAPO_CLARO := Color(0.86, 0.80, 0.52)
 
 var pelvis: Node3D
 var hips: Array[Node3D] = []
@@ -234,6 +238,7 @@ func _usar_modelo(skin: Color, poncho: Color, hat: Color) -> void:
 		node.free()
 	var cores := {
 		"pele_pinta": skin.darkened(0.3), "pele_clara": skin.lightened(0.3), "pele": skin,
+		"papo": skin.lerp(PAPO_CLARO, 0.65),
 		"poncho_franja": poncho.darkened(0.25), "poncho": poncho,
 		"chapeu_fita": hat.darkened(0.45), "chapeu": hat,
 	}
@@ -259,6 +264,8 @@ func _usar_modelo(skin: Color, poncho: Color, hat: Color) -> void:
 		mi.transform = Transform3D(Basis(), j[2]).affine_inverse() * (Transform3D(Basis(), empurra) * (peca[1] as Transform3D))
 		(j[1] as Node3D).add_child(mi)
 		_pintar(mi, cores)
+		if modelo_nome in TEXTURA_MODELOS and not _sem_textura():
+			_texturizar(mi)
 	_cores_gesto = cores
 	if com_saque:
 		_montar_saque(cores)
@@ -274,6 +281,98 @@ func _pintar(mi: MeshInstance3D, cores: Dictionary) -> void:
 			if nome.begins_with(chave):
 				mi.set_surface_override_material(s, _mat_dupla(cores[chave]))
 				break
+
+
+## Etapa G do design (24/12/2026), o teste num sapo só: a trama de lã no poncho e o grão no couro, só no tropeiro comum
+## e nos trajes de inverno. As texturas são feitas aqui (64x64, repetidas), em projeção triplanar, porque as peças não
+## têm UV. `--sem_textura` desliga, para medir a diferença no bench.
+const TEXTURA_MODELOS: Array[String] = ["tropeiro", "tropeiro_vivido", "tropeiro_moco", "tropeiro_capa_inverno", "tropeiro_poncho_inverno"]
+const TEXTURA_ESCALA := {"la": 7.0, "couro": 6.0}
+static var _texturas := {}
+static var _mats_tex := {}
+
+
+static func _sem_textura() -> bool:
+	return OS.get_cmdline_user_args().has("--sem_textura")
+
+
+## Lã (poncho*) ou couro (couro*, bota*, colete*, sola*); "" para o resto.
+static func _tipo_textura(nome: String) -> String:
+	if nome.begins_with("poncho"):
+		return "la"
+	for k in ["couro", "bota", "colete", "sola"]:
+		if nome.begins_with(k):
+			return "couro"
+	return ""
+
+
+func _texturizar(mi: MeshInstance3D) -> void:
+	var mesh: Mesh = mi.mesh
+	for s in mesh.get_surface_count():
+		var m0 := mesh.surface_get_material(s)
+		var tipo := _tipo_textura(m0.resource_name.to_lower() if m0 else "")
+		if tipo == "":
+			continue
+		var atual := mi.get_surface_override_material(s)
+		var base := (atual if atual != null else m0) as BaseMaterial3D
+		if base != null:
+			mi.set_surface_override_material(s, _mat_texturizado(base, tipo))
+
+
+static func _mat_texturizado(base: BaseMaterial3D, tipo: String) -> BaseMaterial3D:
+	var key := "%d_%s" % [base.get_instance_id(), tipo]
+	if _mats_tex.has(key):
+		return _mats_tex[key]
+	var m := base.duplicate() as BaseMaterial3D
+	m.albedo_texture = _textura(tipo)
+	# a textura escurece em média ~13%: a cor de base sobe na mesma medida, para o tom ficar o mesmo de longe
+	var c := base.albedo_color
+	m.albedo_color = Color(minf(c.r / 0.87, 1.0), minf(c.g / 0.87, 1.0), minf(c.b / 0.87, 1.0), c.a)
+	m.uv1_triplanar = true
+	m.uv1_scale = Vector3.ONE * float(TEXTURA_ESCALA[tipo])
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_mats_tex[key] = m
+	return m
+
+
+## A textura (tons de cinza em volta de 1, que multiplicam a cor do material): repete sem emenda.
+static func _textura(tipo: String) -> ImageTexture:
+	if _texturas.has(tipo):
+		return _texturas[tipo]
+	const N := 64
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1871 if tipo == "la" else 1872
+	var v := PackedFloat32Array()
+	v.resize(N * N)
+	for i in N * N:
+		v[i] = rng.randf()
+	# borra com volta (sem emenda): o couro bem borrado vira um granulado; a lã quase nada
+	for _p in (1 if tipo == "la" else 3):
+		var w := v.duplicate()
+		for y in N:
+			for x in N:
+				var soma := 0.0
+				for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					soma += w[posmod(y + d.y, N) * N + posmod(x + d.x, N)]
+				v[y * N + x] = soma / 5.0
+	var img := Image.create(N, N, true, Image.FORMAT_L8)
+	for y in N:
+		for x in N:
+			var r := v[y * N + x]
+			var c: float
+			if tipo == "la":
+				# sarja: diagonais de 4 px (8 fios por repetição), com o fio irregular
+				var fio := 0.5 + 0.5 * cos(TAU * float(x + y) / 8.0)
+				var trama := 0.5 + 0.5 * cos(TAU * float(x - y) / 16.0)
+				c = 0.80 + 0.13 * fio + 0.04 * trama + 0.08 * (r - 0.5)
+			else:
+				# couro: poros escuros onde o granulado é baixo
+				c = 0.86 + 0.30 * (r - 0.5) - (0.10 if r < 0.42 else 0.0)
+			img.set_pixel(x, y, Color(c, c, c))
+	img.generate_mipmaps()
+	var t := ImageTexture.create_from_image(img)
+	_texturas[tipo] = t
+	return t
 
 
 ## Lê (uma vez) as posições do saque e as peças do braço. false se faltar algum dos dois.
@@ -393,6 +492,8 @@ func gesto(nome: String) -> bool:
 		mi.mesh = peca[0]
 		no.add_child(mi)
 		_pintar(mi, _cores_gesto)
+		if modelo_nome in TEXTURA_MODELOS and not _sem_textura():
+			_texturizar(mi)
 		_gesto_nos[junta] = no
 	_gesto_nome = nome
 	_gesto_t = 0.0

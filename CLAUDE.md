@@ -2346,3 +2346,22 @@ inverno ficaram como foram montados: **capote** até o joelho com gola alta (ros
 - **Fechamento das Etapas A a F (24/12/2026), na RTX 3060:** autoteste completo **TUDO OK** (474 OK, 0 falhas); bench **114,5 FPS** médio
   (1% pior 85,2; pior quadro 72,8). Um commit só para as Etapas A–F e o Jones humano, tag `etapa46`. Android não sincronizado.
   Ficam para depois: o usuário ver tudo jogando, a luz do lampião do Vigia à noite e a Etapa G (pele, tecido e couro).
+
+## Design dos sapos, Etapa G (24/12/2026): a pele dos tropeiros comuns
+
+Escolha do usuário: a versão **viva** da proposta (`Conteúdo/arte/Design/Peles-hoje-e-proposta-A-B.png`).
+- `scripts/npc/tropeiro.gd`: `SKINS` passou de 3 verdes parecidos para **oliva, musgo, marrom e amarelado**; o material `papo*` agora é
+  tingido com a pele clareada (`PAPO_CLARO`, 65% do caminho), em vez do amarelo fixo. Vale para os três rostos, o `tropeiro_bravo` e os dois
+  trajes de inverno; os sapos com nome têm materiais com prefixo e não mudam. O `_rng` sorteia a mesma quantidade de vezes (as outras cores não mudam).
+- Foto: `Conteúdo/arte/Design/Peles-no-jogo.png` (as duas tropas da Fase 1).
+- **Teste da textura (segunda parte, num sapo só):** `tropeiro.gd` faz duas texturas 64x64 por código (`_textura`: sarja de lã e granulado
+  de couro, em tons de cinza perto de 1) e as aplica em projeção triplanar (as peças não têm UV) nos materiais `poncho*` (lã) e
+  `couro*`/`bota*`/`colete*`/`sola*` (couro), só nos modelos de `TEXTURA_MODELOS` (os três rostos e os dois trajes de inverno). A cor de
+  base sobe 1/0,87 para compensar o escurecimento. Vale também para o corpo do gesto (que esconde o corpo normal: foi por isso que a
+  primeira foto não mostrava a textura). `--sem_textura` desliga. Foto: `Conteúdo/arte/Design/Textura-la-e-couro-teste.png`.
+  Bench na RTX 3060 (alternados): com 114,3 / sem 113,0 / com 111,7: a diferença fica dentro da variação entre corridas.
+- **Fechamento (25/12/2026, tag `etapa47`)** — decisão do usuário: **a textura fica** (nos modelos de `TEXTURA_MODELOS`; os sapos
+  com nome continuam sem ela). Na RTX 3060: autoteste completo **TUDO OK (475 OK)**; bench **com textura 115,4 FPS** (1% pior 84,7)
+  e **sem 114,2** (1% pior 84,3): a textura não pesa.
+- **Fica para depois:** medir no celular (precisa sincronizar o espelho Android, só a pedido do usuário) e decidir se a textura
+  passa para os sapos com nome (Joaquim, Bento, Firmina, o Bando do Corvo...).
