@@ -279,6 +279,7 @@ func _build_loco() -> void:
 	# O Caldeira, de pé na cabine (o modelo olha para -Z; a frente da máquina é +Z).
 	maquinista = Tropeiro.new()
 	maquinista.name = "Caldeira"
+	maquinista.modelo_nome = "tropeiro_bravo"
 	maquinista.poncho_override = Color(0.2, 0.22, 0.28)
 	maquinista.hat_override = Color(0.06, 0.06, 0.07)
 	maquinista.build(1901)

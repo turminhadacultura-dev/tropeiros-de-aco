@@ -274,6 +274,8 @@ var _escort_done := false
 var _salto_rodando := false
 ## O chefão da fase (Etapa 18): a arena na última toca. null se a fase não tem.
 var _combate: Combate
+var _cena_jones: CenaJones   ## o palco do final secreto, só enquanto ele toca
+var _escondidos_na_cena: Array[Node3D] = []
 var _chefe_prompt := ""
 var _escort_said := 0.0
 var _roda_final: Espera
@@ -1622,8 +1624,6 @@ func _start_escort(at_camp: bool) -> void:
 	if joaquim == null:
 		joaquim = Tropeiro.new()
 		joaquim.name = "Joaquim"
-		joaquim.poncho_override = Color(0.52, 0.5, 0.46)
-		joaquim.hat_override = Color(0.38, 0.3, 0.22)
 		joaquim.modelo_nome = "joaquim"
 		add_child(joaquim)
 		joaquim.build(1871)
@@ -4835,10 +4835,57 @@ func _mostrar_final_secreto(indice: int) -> void:
 		"Guardar a carta no diário   [E]" if i == CENAS_FINAL_SECRETO.size() - 1 else "Continuar   [E]")
 	_story_kind = "final_secreto"
 	_set_state(State.NARRATION)
+	_encenar_final_secreto(i, str(cena.get("fala_titulo", "")))
 	_say(str(cena.get("texto", "")) + " " + fala)
 
 
+## Leva o palco do final secreto (scripts/cena_jones.gd) para a página `i`; na primeira chamada, monta.
+## Na Fase 10 a cena é junto da Máquina, na arena; numa era revisitada, perto do jogador.
+func _encenar_final_secreto(i: int, quem: String) -> void:
+	if _cena_jones == null:
+		var na_arena := _fase.id_atual == 10 and _combate != null and _combate.fase_id == 10
+		var bases: Array[Vector3] = []
+		if na_arena:
+			bases.append(_combate.centro)
+		else:
+			var aqui := player.global_position
+			bases.append(aqui)
+			for k in 8:
+				bases.append(aqui + Vector3(0, 0, 9.0).rotated(Vector3.UP, TAU * k / 8.0))
+		var altura := func(x: float, z: float) -> float: return world.height_at(x, z)
+		# O chefão (com a Máquina da luta) e o Joaquim da escolta saem: a cena tem os seus.
+		for n: Node3D in [_combate.chefe if na_arena else null, joaquim, montaria]:
+			if n != null and is_instance_valid(n) and n.visible:
+				n.visible = false
+				_escondidos_na_cena.append(n)
+		var lugar := CenaJones.achar_lugar(altura, world.water_level, bases, na_arena,
+			get_world_3d().direct_space_state, [player.get_rid()])
+		_cena_jones = CenaJones.new()
+		_cena_jones.name = "CenaJones"
+		add_child(_cena_jones)
+		_cena_jones.montar(lugar, altura, CENAS_FINAL_SECRETO.size(), na_arena)
+		_cena_jones.camera.make_current()
+	_cena_jones.ir_para(i, quem)
+	ui.hud.visible = false
+	# A carta de Joaquim é comprida: volta ao papel do meio da tela.
+	ui.story_no_rodape(i < CENAS_FINAL_SECRETO.size() - 1)
+
+
+func _desmontar_final_secreto() -> void:
+	if _cena_jones == null:
+		return
+	_cena_jones.queue_free()
+	_cena_jones = null
+	for n in _escondidos_na_cena:
+		if is_instance_valid(n):
+			n.visible = true
+	_escondidos_na_cena.clear()
+	ui.story_no_rodape(false)
+	player.camera.make_current()
+
+
 func _concluir_final_secreto() -> void:
+	_desmontar_final_secreto()
 	_flags["final_secreto_pendente"] = false
 	_flags["final_secreto_visto"] = true
 	_flags["final_secreto_pagina"] = 0
@@ -5486,7 +5533,9 @@ func _process(delta: float) -> void:
 	if state == State.FENDA:
 		return   # do outro lado da fenda, o tempo da fase está parado
 	var pp := player.global_position
-	_grass.global_position = Vector3(snappedf(pp.x, GRASS_SPACING), 0.0, snappedf(pp.z, GRASS_SPACING))
+	# O capim acompanha quem olha: na cena do final secreto, a câmera dela.
+	var gp := _cena_jones.camera.global_position if _cena_jones != null else pp
+	_grass.global_position = Vector3(snappedf(gp.x, GRASS_SPACING), 0.0, snappedf(gp.z, GRASS_SPACING))
 	_grass_mat.set_shader_parameter("player_pos", pp)
 	_fireflies.global_position = pp + Vector3(0, 1.5, 0)
 	_fireflies.emitting = day.night > 0.55 and day.rain < 0.45 and _fase.id_atual != 9
@@ -10331,6 +10380,9 @@ func _run_shot() -> void:
 				var on: Node3D = perigos.oncas[nth % perigos.oncas.size()]["n"]
 				var tc := cp - on.global_position
 				on.rotation.y = atan2(-tc.x, -tc.z) + float(_args.get("vira", "0.9"))
+	if _args.has("jones"):
+		# --jones=<página>: a cena do final secreto (0 a 10), com o papel do texto.
+		_mostrar_final_secreto(int(_args["jones"]))
 	if _args.has("hud"):
 		vida = int(_args["hud"])
 		ui.set_vida(vida, VIDA_MAX)
@@ -10366,6 +10418,15 @@ func _run_shot() -> void:
 		cp.y = world.height_at(cp.x, cp.z)
 		player.global_position = cp
 		_look_from(cp, r.global_transform * Vector3(0, 1.5, 4.0))
+	if _args.has("roda") and not esperas.is_empty():
+		# A roda da espera n (que só aparece na enchente do Iapó), acesa, vista de --dist metros no ângulo --ang.
+		var e := esperas[clampi(int(_args["roda"]), 0, esperas.size() - 1)]
+		e.set_active(true)
+		var ang := float(_args.get("ang", "0.6"))
+		var cp := e.global_position + Vector3(sin(ang), 0, cos(ang)) * float(_args.get("dist", "5.5"))
+		cp.y = world.height_at(cp.x, cp.z)
+		player.global_position = cp
+		_look_from(cp, e.global_position + Vector3(0, 0.5, 0))
 	if _args.has("cruzamento"):
 		# O cruzamento da linha (o desafio da era): de um lado, olhando o tabuado.
 		var k := clampi(int(_args["cruzamento"]), 0, maxi(_cruzamentos.size() - 1, 0))

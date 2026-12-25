@@ -13,6 +13,11 @@ const MODELO := "cenario/pouso_fendas"
 const DADOS := "res://data/pouso_fendas.json"
 const FALA_DE := 7.5       ## a que distância eles puxam conversa
 const PECAS := ["corpo", "cabeca", "braco_e", "braco_d", "coxa_e", "coxa_d", "canela_e", "canela_d"]
+## A altura de cada um: a escala do manequim da cena (o Seu Bento é baixo; a Dona Firmina, alta).
+const ALTURA := {"": 0.90, "_001": 0.97}
+## Onde a cabeça e os ombros ficam nos modelos do jogo, no espaço do manequim. A cena foi animada com um corpo
+## feminino de braços e pescoço curtos: sem isto, a cabeça da Firmina afunda e os braços encolhem.
+const ENCAIXES := {"cabeca": Vector3(0.016, 1.114, 0), "braco_e": Vector3(0.316, 1.004, 0), "braco_d": Vector3(-0.284, 1.004, 0)}
 const ANEXOS := ["pe_e", "pe_d", "punho", "cajado"]   ## peças que o modelo novo já traz dentro das outras
 static var _dados := {}
 const CLAREIRA := 6.0
@@ -138,8 +143,13 @@ func _trocar_pessoa(m: Node3D, sufixo: String, modelo: String) -> void:
 			continue
 		var nova := peca.duplicate() as MeshInstance3D
 		nova.transform = Transform3D.IDENTITY
+		if ENCAIXES.has(nome):
+			nova.transform = junta.transform.affine_inverse() * Transform3D(junta.basis.orthonormalized(), ENCAIXES[nome])
 		junta.add_child(nova)
 	fonte.free()
+	var manequim := m.find_child("Escala do manequim" + sufixo, true, false) as Node3D
+	if manequim != null:
+		manequim.scale = Vector3.ONE * float(ALTURA[sufixo])
 	var cab := m.find_child("cabeca" + sufixo, true, false) as Node3D
 	var balao := Label3D.new()
 	balao.billboard = BaseMaterial3D.BILLBOARD_ENABLED

@@ -2211,3 +2211,138 @@ autoteste completo na 3060 com o merge 41b + 45 (não há registro de que tenha 
 **Bench na 3060: 115,7 FPS médio, 1% pior 86,9** (pior quadro 74,5). Capturas das dez arenas (`--fase=N --chefe=arena`) tiradas e conferidas (1, 2, 5, 8 e 10 vistas: cenário, peças e texto do HUD aparecem).
 **Fora do commit:** `AGENTS.md` (alterado, não conferido). Espelho Android **não** sincronizado.
 **Próxima:** olhar as capturas das dez arenas e o bench; revisar os ícones placeholder do boco.
+
+## Design dos sapos, Etapa A (23/12/2026 — os braços e os trajes de inverno)
+O plano completo está em `Conteúdo/documentos/PLANO-DESIGN-DOS-SAPOS.md` (Etapas A a G). **Nenhuma linha de código do jogo mudou**, só 6 `.glb`:
+`seu_bento`, `dona_firmina`, `tropeira_espera`, `tropeiro_espera`, `tropeiro_capa_inverno`, `tropeiro_poncho_inverno`.
+- **O defeito**: o braço direito estava em cima do esquerdo. Nesses `.blend` (os que têm a junta "Escala do manequim") ele é uma cópia girada do
+  esquerdo, e o `otimizar_modelos.py` tirava o descanso da junta da primeira peça presa nela. Agora usa a tabela `DESCANSO_MANEQUIM`; os outros
+  modelos seguem pelo caminho antigo. A escala da junta vai no **nó**, não na malha (o `pouso_fendas.gd` usa a malha solta).
+- **Outro erro do otimizador**: `materials.clear()` zerava a cor por face e apagava o papo amarelado ("Garganta oliva") e a saia vinho. Corrigido;
+  o `tropeiro` e os três do bando ainda têm o `.glb` antigo, sem o papo (Etapas B e E do plano).
+- **Trava**: `_conferir_bracos()` para a exportação se os dois braços caírem do mesmo lado.
+- **Trajes de inverno**: `Conteúdo/arte/personagens/Trajes-de-inverno/` (`Ajustar-Trajes.py` faz as versões `-V2`: tecido do avesso e capa enterrada).
+- **Conferido**: imagens no Blender (frente, costas e a troca de pessoas do pouso) e a carga no Godot (8 peças, um braço de cada lado).
+  **Não rodados** (só quando o usuário pedir): autoteste, bench, captura no jogo. Android não sincronizado.
+
+## Design dos sapos, Etapa B (23/12/2026): os três rostos do tropeiro
+
+Decisão do usuário: **misturar os três**. O tropeiro comum sorteia o rosto pela semente (`Tropeiro.ROSTOS`):
+`tropeiro` (o da ficha, metade), `tropeiro_vivido` e `tropeiro_moco` (um quarto cada). O sorteio usa o `hash` da
+semente, e não o `_rng`, para não mudar as cores de ninguém.
+
+- **Gestos:** os `gesto_*.glb` continuam os mesmos; `gesto()` troca a cabeça deles pela do modelo do tropeiro.
+- **`tropeiro_bravo`:** o rosto antigo, fora do sorteio; é do Caldeira e do guarda da balsa.
+- **Fontes:** `Conteúdo/arte/personagens/Tropeiro-Rostos/` (`Criar-Rostos.py` parte do `Sapo-V6.blend`). O
+  `otimizar_modelos.py` passou a reduzir menos as peças do rosto (`PECAS_DO_ROSTO`), para não serrilhar.
+- **Conferido no Godot sem janela:** importação sem erro, 8 peças por modelo, e os 4 gestos com o rosto certo nos três.
+  **Não rodados:** autoteste, bench e capturas (só quando o usuário pedir). O espelho Android não foi sincronizado.
+- **Achado, não mexido:** em `chefe_balsa.gd` o `motorista` nunca recebe `build()`, então o guarda parece ficar invisível.
+
+## Dunkfield Jones humano (23/12/2026)
+
+Decisão do usuário: o Jones é **o único humano da história**, na versão **aventureiro**. O `dunkfield_jones.glb` (que era
+um sapo) foi trocado.
+- **Modelo:** 2,36 m, 12.142 triângulos, uma malha só, 12 ossos com os nomes dos chefões e a ação `Animation` em laço
+  (5 s: respira e baixa os olhos para o relógio de aço). Carrega com `ChefeCorpo.novo("dunkfield_jones")`, em escala 1.
+- **Fontes:** `Conteúdo/arte/personagens/Dunkfield-Jones/`: `Criar-Jones.py` (as cabeças A, B e C) e `Animar-Jones.py`
+  (esqueleto, animação e exportação). O `.blend`/`.py` do sapo antigo continua em
+  `Conteúdo/arte/Design/08-cenarios-das-fases/fase10_canion_guartela/`: **não reexportar** por cima.
+- **Na cena (final secreto):** `scripts/cena_jones.gd` (`CenaJones`) monta o palco: engrenagens na página 0, fenda dourada e
+  a saída do Jones na 1, a volta dele na carta (última). Joaquim ao lado, câmera própria (`main._encenar_final_secreto` monta
+  e `_desmontar_final_secreto` devolve câmera, HUD, chefão, mula e Joaquim da escolta). Na Fase 10 o palco fica junto da
+  Máquina, na arena; numa era revisitada, em chão plano perto do jogador. Retoma de qualquer página salva. Textos e estados
+  não mudaram; o papel desce para o rodapé (`ui.story_no_rodape`), menos na carta. Foto: `--shot=... --fase=10 --jones=<0 a 10>`.
+- **O gesto da entrega** (página 9, "O relógio dos Tropeiros"): o `.glb` tem mais duas ações, `Entregar` (1,5 s, uma vez) e
+  `Oferecer` (laço, 2,5 s), feitas no `Animar-Jones.py`. O Jones dá um passo até o Chico e estende o relógio; na carta volta
+  ao `Animation`. `Animation` tem de continuar sendo a primeira em ordem alfabética: é a que o `ChefeCorpo.novo()` toca.
+- **A cena foi percorrida sem janela** (Fases 10 e 3, do começo e retomando da página 6): posições, câmera e devolução certas.
+  Fotos vistas em 23/12/2026 (Fase 10 de tarde, Fase 3 de noite): `Conteúdo/arte/Design/Final-secreto-*.png`.
+- **Conferido no Godot sem janela:** importa, carrega e anima. Autoteste, bench e capturas não foram rodados.
+
+## Design dos sapos, Etapa C (23/12/2026): o Velho Joaquim
+
+- `art/modelos/personagens/joaquim.glb` é novo (14.994 triângulos), pela ficha das quatro vistas. O usuário escolheu a
+  **versão B**: olhar manso, barba comprida, bigode caído, poncho cor de terra. Fontes: `Conteúdo/arte/personagens/Velho-Joaquim/`
+  (`Criar-Joaquim.py`, em cima do rosto `J2` do `Criar-Rostos.py`, e `_Velho-Joaquim.blend`). Não use mais a receita `joaquim.py`
+  da oficina: ela refaz o Joaquim antigo.
+- **As cores são dele**: os materiais começam com `joaquim_`, e o `_pintar()` só tinge `pele*`, `poncho*` e `chapeu*`. Por isso
+  saíram os `poncho_override`/`hat_override` cinza da escolta e do final secreto.
+- O Joaquim preso na luta com o Comandante (`chefe_comandante_corvo.gd`) agora usa este modelo (era um tropeiro comum).
+- **Gesto de apontar próprio**: em `tropeiro.gd`, `gesto("apontar")` do Joaquim levanta o braço livre por código
+  (`APONTAR_SEG`), sem trocar o corpo pelo do `gesto_apontar.glb`. Os outros gestos ainda usam o corpo do tropeiro comum
+  (hoje o jogo não os pede para ele).
+- Visto em fotos na escolta (Fase 1), na luta e no final secreto (Fase 10): `Conteúdo/arte/Design/Velho-Joaquim-no-jogo.png`.
+  **Não rodados:** autoteste e bench. Espelho Android não sincronizado.
+
+## Design dos sapos, Etapa D (23/12/2026): Seu Bento e Dona Firmina
+
+Escolha do usuário: **Bento A** (chapéu de feltro, colete marrom, cuia) e **Firmina B** (casaco de montaria, saia
+azul-petróleo, rebenque, bolsa da tropa). Cada um tem corpo próprio; antes dividiam forma com a dupla da espera.
+
+- Modelos: `art/modelos/personagens/seu_bento.glb` e `dona_firmina.glb` (menos de 15 mil triângulos cada). Fontes:
+  `Conteúdo/arte/personagens/Bento-e-Firmina/` (`ferramentas_sapo.py` é a caixa de ferramentas comum) e as versões
+  `SB` e `DF` do `Criar-Rostos.py`. Materiais `bento_…`/`firmina_…`: o `_pintar()` não os tinge.
+- `scripts/npc/pouso_fendas.gd`: `ALTURA` (escala do manequim: Bento 0,90; Firmina 0,97, que ainda é multiplicada pelo
+  1,09 do nó da cena) e `ENCAIXES` (onde a cabeça e os ombros assentam; a animação era de um corpo com braços a 0,82 e
+  pescoço mais baixo).
+- Conferido em fotos no pouso das Fases 1 e 3. **Autoteste e bench não rodados**; Android não sincronizado.
+
+## Design dos sapos, Etapa E (24/12/2026): o Bando do Corvo
+
+Escolha do usuário: **Vigia B** (chapéu alto com pena e gola alta, lampião na mão), **Capanga B** (camisa cinza,
+cartucheira e lenço vermelho) e **Mateiro A** (chapéu de aba quebrada e manto de folhas). Também escolheu o rosto novo do Zé
+Espora, que entrou no jogo no mesmo dia, a pé e montado (abaixo).
+- Modelos: `art/modelos/personagens/corvo_vigia.glb`, `corvo_capanga.glb` e `corvo_mateiro.glb` (cerca de 15 mil triângulos cada,
+  8 peças). Fontes: `Conteúdo/arte/personagens/Bando-do-Corvo/` (`Criar-Bando.py` sobre os rostos `VG`/`CP`/`MT` do `Criar-Rostos.py`;
+  `_Corvo-*.blend`). Os materiais começam com `vigia_`/`capanga_`/`mateiro_`, por isso o `_pintar()` não os tinge (o `poncho_override`
+  do `perigos.gd` não pega mais neles).
+- `scripts/npc/tropeiro.gd`: `ALTURA` (escala do nó: Vigia 1,10, Capanga 1,04, Mateiro 0,94); `_lampiao_do_modelo()` leva a luz
+  para o vidro do lampião do modelo (material `*vidro_aceso*`) e esconde a caixa simples; o saque anda `SAQUE_FORA` (0,075 m) para
+  fora e usa os materiais do corpo (`SAQUE_MATERIAIS`, o sufixo `__liso` é ignorado).
+- `scripts/perigos.gd`: a frente do vigia é normalizada (com a escala, o cone de visão ficava mais largo).
+- Conferido sem janela: importação, escala, a luz no lampião e os materiais do saque.
+- Capturas (a pedido do usuário): `Conteúdo/arte/Design/Bando-no-jogo-*.png`. **Armadilha**: `--bicho=salteador --n=0` é o
+  **Mateiro** e `--n=1` é o **Capanga** (o contrário do que o `perigos.gd` sugere). Saque: `--fase=1 --bicho=salteador --n=1 --dist=1.9 --ang=5.0 --saque=1.9`.
+- O revólver do saque ficou **1,6x maior** (`SAQUE_REVOLVER`, `scaled_local` em volta da origem dele, que fica na mão): na mão do
+  Capanga B ele sumia.
+- **Zé Espora, rosto novo** (fontes em `Conteúdo/arte/personagens/Ze-Espora/`):
+  - a pé: rosto `ZE` do `Criar-Rostos.py` → `Ze-Espora-1-Montar-rosto-novo.py` (`Ze-Espora-base-rosto-novo.blend`) → `2-Animar.py -- Ze-Espora-rosto-novo.blend`
+    → `3-Exportar.py` (`Ze-Espora-rosto-novo.glb`, copiado para `art/modelos/personagens/ze_espora.glb`; 63 peças, 3,7 MB).
+    O 2-Animar aceita agora o nome da saída depois de `--`, e o 3-Exportar dá ao `.glb` o nome do `.blend`: o `Ze-Espora.blend`/`.glb`
+    antigos não foram sobrescritos.
+  - **Bug corrigido no 1-Montar-rosto-novo**: as peças que o `Criar-Rostos.py` cria (4 pálpebras, 4 rebordos do olho e 2 tímpanos) não
+    têm `joint` e ficavam **fora do esqueleto** (paradas no ar no jogo). Agora herdam o `joint` do empty pai: 118 peças no osso `Head`.
+  - montado: o novo `Ze-Espora-4-Rosto-na-montaria.py` troca as peças do osso `mixamorig:Head` do `Ze-Espora-Montar-e-Desmontar.blend`
+    (o original do usuário está em `Desktop/residuos/Conteúdo/Nova pasta/Nova pasta/`, não foi alterado) pelas do Zé a pé e grava
+    `Ze-Espora-Montar-e-Desmontar-rosto-novo.blend`; `exportar_nova_pasta.py -- montaria` → `ze_montaria.glb`.
+  - Guardados: `_Ze-Espora-antigo-15-12.glb` e `_ze_montaria-antigo.glb` (na pasta do Zé). Fotos: `Conteúdo/arte/Design/Ze-Espora-*.png`.
+  - Conferido: no Blender, o rosto de perto (a pé e montado, a cabeça acompanha o osso no quadro 64); no jogo, a luta montada
+    (`--chefe=tonto|guarda`) carrega sem erro. **Não fotografado de perto no jogo**: o Zé a pé só aparece depois da vitória,
+    com a janela da conquista na frente.
+- **Fechamento das Etapas A a E do design dos sapos (24/12/2026), na RTX 3060:** autoteste completo **TUDO OK** (474 OK, 0 falhas);
+  bench **115,2 FPS** médio (1% pior 85,6; pior quadro 69,6). O commit não chegou a ser feito: foi junto com a Etapa F (abaixo).
+  O espelho Android **não** foi sincronizado. Ficam para depois: o usuário ver tudo jogando, a luz do lampião do Vigia à noite (fraca no
+  corpo dele), e as Etapas F (dupla da espera e inverno) e G (pele, tecido e couro) do `PLANO-DESIGN-DOS-SAPOS.md`.
+
+## Design dos sapos, Etapa F (24/12/2026): a dupla da espera e os trajes de inverno
+
+Escolha do usuário: **tropeiro da espera A** (magro e sonolento, chapéu de palha caído na nuca, manta xadrez a tiracolo, caneca de lata)
+e **tropeira da espera B** (miúda e simpática, lenço anil de bolinhas, xale curto, avental listrado, chaleira de cobre). Os dois de
+inverno ficaram como foram montados: **capote** até o joelho com gola alta (rosto A) e **poncho grosso** com cachecol (rosto B).
+- Modelos trocados (cerca de 15 mil triângulos, 8 peças): `tropeiro_espera.glb`, `tropeira_espera.glb`, `tropeiro_capa_inverno.glb`,
+  `tropeiro_poncho_inverno.glb`. Os antigos estão em `Conteúdo/Modelos-Jogo/01-personagens/tropeiro_espera/_antigo-23-12/` e `tropeiro/_antigo-23-12/`.
+- Fontes: `Conteúdo/arte/personagens/Dupla-da-espera/` (`Criar-Tropeiro-da-Espera.py`, `Criar-Tropeira-da-Espera.py`, versões A e B, sobre os rostos
+  novos `TE` e `TA` do `Criar-Rostos.py`) e `Trajes-de-inverno/Criar-Trajes-de-Inverno.py` (`-- capa` sobre `_Rosto-A.blend`, `-- poncho` sobre `_Rosto-B.blend`).
+  Os `.blend` começam com `_`. Exportar: `blender -b <_X.blend> --python otimizar_modelos.py -- --um <glb> <json> <png> <origem>`.
+- Cores: a dupla da espera tem materiais `espera_…`/`tropeira_…` (fixos). Os de inverno usam os materiais `poncho`, `pele` e `chapeu` do Sapo-V6,
+  que o `_pintar()` tinge com a cor sorteada de cada tropeiro; o cachecol, as luvas e o forro (`inverno_…`) são fixos.
+- `scripts/npc/tropeiro.gd`: `ALTURA` ganhou `tropeiro_espera` 1,04 e `tropeira_espera` 0,88.
+- `scripts/main.gd`: captura nova `--roda=<n>` (acende a roda da espera n, que só aparece na enchente; `--dist`, `--ang`). Fotos:
+  `--fase=1 --roda=0 --ang=3.8 --dist=4.5`. Inverno: `--fase=9 --tropa=0 --member=6` é o cavaleiro de capote; `--tropa=1 --member=0` o de poncho
+  (pelas sementes fixas, os dois tropeiros a pé das tropas saem de poncho).
+- Conferido: importação sem erro e as fotos `Conteúdo/arte/Design/Espera-no-jogo*.png` e `Inverno-no-jogo-*.png` (sentados na roda, a saia comprida
+  desce até o chão sem atravessar o tronco; montado, a barra do capote fica dentro da mula).
+- **Fechamento das Etapas A a F (24/12/2026), na RTX 3060:** autoteste completo **TUDO OK** (474 OK, 0 falhas); bench **114,5 FPS** médio
+  (1% pior 85,2; pior quadro 72,8). Um commit só para as Etapas A–F e o Jones humano, tag `etapa46`. Android não sincronizado.
+  Ficam para depois: o usuário ver tudo jogando, a luz do lampião do Vigia à noite e a Etapa G (pele, tecido e couro).

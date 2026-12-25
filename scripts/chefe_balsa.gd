@@ -84,6 +84,7 @@ func _build_corpo() -> void:
 	balsa.add_child(mi)
 	motorista = Tropeiro.new()
 	motorista.name = "GuardaDaBalsa"
+	motorista.modelo_nome = "tropeiro_bravo"
 	balsa.add_child(motorista)
 	motorista.global_position = global_position + Vector3(1.9, 1.6, 0)
 	# O modelo do Blender (balsa_ferro.glb: 7,8 m, a proa em -Z e a hélice em +Z) cobre a balsa de código;

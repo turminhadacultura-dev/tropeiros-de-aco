@@ -41,8 +41,12 @@ var name_tag := ""
 ## Cores forçadas (alfa > 0): o bando do Corvo veste poncho e chapéu pretos.
 var poncho_override := Color(0, 0, 0, 0)
 var hat_override := Color(0, 0, 0, 0)
-## Qual modelo do Blender usar: "tropeiro", "joaquim" ou "bando_corvo".
+## Qual modelo do Blender usar: "tropeiro", "joaquim" ou "bando_corvo". O Joaquim tem cores próprias
+## (materiais "joaquim_..."): nem o sorteio nem o `poncho_override` mudam o poncho dele.
 var modelo_nome := "tropeiro"
+## Os rostos do tropeiro comum: o da ficha (o mais frequente), o vivido e o moço. O corpo é o mesmo nos três.
+## O `tropeiro_bravo` (a sobrancelha carregada) não entra no sorteio: é dos chefões que usam este corpo.
+const ROSTOS: Array[String] = ["tropeiro", "tropeiro", "tropeiro_vivido", "tropeiro_moco"]
 ## Os trajes de inverno (Capa de Inverno e Poncho de Inverno, do Blender): nas fases com neve o
 ## `main.gd` põe aqui os nomes dos modelos, e todo tropeiro comum (o de modelo "tropeiro") veste
 ## um deles, escolhido pela semente. Vazio = o traje de sempre.
@@ -55,6 +59,15 @@ var _t := 0.0
 ## já no referencial do corpo). Parado, a mão fica no coldre (quadro 1); `sacar_arma()` leva ao último quadro
 ## (apontando) e `guardar_arma()` volta. Só o modelo `corvo_capanga` tem isso.
 const SAQUE_JSON := "res://data/saque_capanga.json"
+## O Capanga B (Design dos sapos, Etapa E) tem os ombros 0,075 m mais largos que o corpo do saque.
+const SAQUE_FORA := 0.075
+## As peças do saque usam os materiais do corpo do Capanga (cor fixa, não tingida pelo `_pintar`).
+## O revólver do saque, maior que o modelado: na mão larga do Capanga B ele sumia (a origem dele fica na mão).
+const SAQUE_REVOLVER := 1.6
+const SAQUE_MATERIAIS := {"camisa": "capanga_pano_cinza", "camisa_dobra": "capanga_camisa_dobra", "pele": "capanga_pele"}
+## Altura (escala do nó inteiro) dos sapos de silhueta própria: os três do bando e a dupla da espera
+## (o tropeiro magro e comprido, a tropeira miúda).
+const ALTURA := {"corvo_vigia": 1.10, "corvo_capanga": 1.04, "corvo_mateiro": 0.94, "tropeiro_espera": 1.04, "tropeira_espera": 0.88}
 static var _saque_dados := {}
 var _saque_nos: Dictionary = {}
 var _saque_t := 0.0
@@ -68,6 +81,9 @@ var _gesto_nos: Dictionary = {}
 var _gesto_nome := ""
 var _gesto_t := 0.0
 var _cores_gesto: Dictionary = {}
+## O Joaquim aponta com o próprio braço livre (o `gesto_apontar.glb` tem o corpo do tropeiro comum).
+const APONTAR_SEG := 2.6
+var _apontar_t := 0.0
 var _look_yaw := 0.0
 var _look_target := 0.0
 var _bubble_tw: Tween
@@ -80,6 +96,11 @@ func build(seed_value: int) -> void:
 		var traje := trajes[seed_value % trajes.size()]
 		if Modelos.tem("personagens/" + traje):
 			modelo_nome = traje
+	if modelo_nome == "tropeiro":
+		# Pelo hash da semente, e não pelo `_rng`: assim as cores de cada um continuam as de antes.
+		var rosto := ROSTOS[absi(hash(seed_value)) % ROSTOS.size()]
+		if Modelos.tem("personagens/" + rosto):
+			modelo_nome = rosto
 	var skin: Color = SKINS[_rng.randi() % SKINS.size()]
 	var poncho: Color = PONCHOS[_rng.randi() % PONCHOS.size()]
 	var hat: Color = HATS[_rng.randi() % HATS.size()]
@@ -163,7 +184,9 @@ func build(seed_value: int) -> void:
 	lantern_light.distance_fade_length = 30.0
 	lantern_light.position = lantern_mesh.position
 	lamp.add_child(lantern_light)
+	_lampiao_do_modelo()
 	set_lantern(false)
+	scale = Vector3.ONE * float(ALTURA.get(modelo_nome, 1.0))
 
 	bubble = Label3D.new()
 	bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -264,6 +287,7 @@ static func _ler_saque() -> bool:
 
 func _montar_saque(cores: Dictionary) -> void:
 	var pecas: Dictionary = _pecas["corvo_capanga_saque"]
+	var do_corpo := _materiais_do_corpo()
 	for nome: String in ["braco_d", "cotovelo", "punho", "revolver"]:
 		var peca: Variant = pecas.get(nome)
 		if peca == null:
@@ -275,10 +299,28 @@ func _montar_saque(cores: Dictionary) -> void:
 		mi.mesh = peca[0]
 		no.add_child(mi)
 		_pintar(mi, cores)
+		for s in mi.mesh.get_surface_count():
+			var m0 := mi.mesh.surface_get_material(s)
+			var chave := m0.resource_name.to_lower().trim_suffix("__liso") if m0 else ""
+			if SAQUE_MATERIAIS.has(chave) and do_corpo.has(SAQUE_MATERIAIS[chave]):
+				mi.set_surface_override_material(s, do_corpo[SAQUE_MATERIAIS[chave]])
 		_saque_nos[nome] = no
 	_saque_t = 0.0
 	_saque_alvo = 0.0
 	_aplicar_saque()
+
+
+## Os materiais das peças do corpo já montadas, pelo nome (minúsculo).
+func _materiais_do_corpo() -> Dictionary:
+	var d := {}
+	for mi: MeshInstance3D in pelvis.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s)
+			if m != null:
+				d[m.resource_name.to_lower().trim_suffix("__liso")] = m
+	return d
 
 
 ## Saca o revólver (a mão sobe do coldre e aponta para a frente).
@@ -315,7 +357,10 @@ func _aplicar_saque() -> void:
 		var quadros: Array = _saque_dados["pecas"][nome]
 		var a := _quadro_saque(quadros[i0])
 		var b := _quadro_saque(quadros[i1])
-		(_saque_nos[nome] as Node3D).transform = a.interpolate_with(b, w) if w > 0.0 else a
+		var xf := a.interpolate_with(b, w) if w > 0.0 else a
+		if nome == "revolver":
+			xf = xf.scaled_local(Vector3.ONE * SAQUE_REVOLVER)
+		(_saque_nos[nome] as Node3D).transform = Transform3D(Basis(), Vector3(SAQUE_FORA, 0, 0)) * xf
 
 
 ## Um quadro gravado: 9 números da base (por colunas) e 3 da origem, no referencial do corpo.
@@ -329,12 +374,17 @@ func gesto(nome: String) -> bool:
 	if riding or sitting or _cores_gesto.is_empty() or not _ler_gesto(nome):
 		return false
 	parar_gesto()
+	if nome == "apontar" and modelo_nome == "joaquim":
+		_apontar_t = APONTAR_SEG
+		return true
 	var pecas: Dictionary = _pecas["gesto_" + nome]
 	_gesto_raiz = Node3D.new()
 	_gesto_raiz.name = "Gesto"
 	add_child(_gesto_raiz)
 	for junta: String in _gesto_dados[nome]["juntas"]:
 		var peca: Variant = pecas.get(junta)
+		if junta == "cabeca" and modelo_nome in ROSTOS:
+			peca = (_pecas[modelo_nome] as Dictionary).get(junta, peca)   # cada um faz o gesto com o seu rosto
 		if peca == null:
 			continue
 		var no := Node3D.new()
@@ -357,16 +407,19 @@ func parar_gesto() -> void:
 	_gesto_raiz = null
 	_gesto_nos.clear()
 	_gesto_nome = ""
+	if _apontar_t > 0.0:
+		_apontar_t = 0.0
+		arms[0].rotation.y = 0.0
 	pelvis.visible = true
 
 
 func fazendo_gesto() -> bool:
-	return _gesto_raiz != null
+	return _gesto_raiz != null or _apontar_t > 0.0
 
 
 ## Para capturas e testes: o gesto parado no segundo `seg`.
 func pose_do_gesto(nome: String, seg: float) -> void:
-	if gesto(nome):
+	if gesto(nome) and _gesto_raiz != null:
 		_gesto_t = seg
 		_aplicar_gesto()
 
@@ -417,8 +470,31 @@ static func _mat_dupla(c: Color) -> StandardMaterial3D:
 
 
 func set_lantern(on: bool) -> void:
-	lantern_mesh.visible = on
+	lantern_mesh.visible = on and not lantern_mesh.has_meta("do_modelo")
 	lantern_light.visible = on
+
+
+## Se o modelo traz um lampião na mão (material `*vidro_aceso*`, o do Vigia), a luz sai dele e a caixa
+## simples do lampião não aparece.
+func _lampiao_do_modelo() -> void:
+	for mi: MeshInstance3D in pelvis.find_children("*", "MeshInstance3D", true, false):
+		var mesh := mi.mesh
+		if mesh == null:
+			continue
+		for s in mesh.get_surface_count():
+			var m := mesh.surface_get_material(s)
+			if m == null or not m.resource_name.to_lower().contains("vidro_aceso"):
+				continue
+			var verts: PackedVector3Array = mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+			if verts.is_empty():
+				continue
+			var soma := Vector3.ZERO
+			for v in verts:
+				soma += v
+			lantern_light.reparent(mi, false)
+			lantern_light.position = soma / float(verts.size())
+			lantern_mesh.set_meta("do_modelo", true)
+			return
 
 
 func set_riding(on: bool = true) -> void:
@@ -521,6 +597,11 @@ func animate(dist: float, dt: float, detail: bool) -> void:
 		hips[k].rotation.x = sin(p) * 0.5 * _move
 		knees[k].rotation.x = -maxf(0.0, sin(p + 1.3)) * 0.75 * _move
 		arms[k].rotation.x = -sin(p) * 0.3 * _move
+	if _apontar_t > 0.0:
+		_apontar_t = maxf(0.0, _apontar_t - dt)
+		var ergue := smoothstep(0.0, 0.45, _apontar_t) * smoothstep(0.0, 0.4, APONTAR_SEG - _apontar_t)
+		arms[0].rotation.x = lerpf(arms[0].rotation.x, 1.5, ergue)
+		arms[0].rotation.y = 0.4 * ergue   # para fora, longe da barba
 	pelvis.position.y = HIP_Y + (absf(sin(phase)) * 0.025 - 0.01) * _move
 	pelvis.rotation.y = sin(phase) * 0.06 * _move
 	pelvis.rotation.z = sin(_t * 0.6) * 0.015 * (1.0 - _move)

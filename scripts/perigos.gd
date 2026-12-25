@@ -511,7 +511,7 @@ func _vigias(dt: float, pp: Vector3) -> void:
 		# Vê? (dentro do cone, do alcance e sem árvore no meio)
 		var eye := tp + Vector3(0, 1.6, 0)
 		var to := head - eye
-		var fwd := -t.global_basis.z
+		var fwd := -t.global_basis.z.normalized()   # o nó tem escala (a altura do sapo)
 		var seen := false
 		var rng := vigia_range()
 		if enabled and to.length() < rng and fwd.dot(to.normalized()) > VIGIA_FOV:

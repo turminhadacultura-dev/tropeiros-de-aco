@@ -1114,6 +1114,21 @@ func _build_story() -> void:
 	_story_labels["sep"] = sep
 
 
+## Na cena do final secreto o papel desce para o rodapé, mais baixo e largo, para não tapar as pessoas.
+func story_no_rodape(sim: bool) -> void:
+	(story.get_child(0) as ColorRect).color.a = 0.0 if sim else 0.45
+	var center := story.get_child(1) as CenterContainer
+	center.anchor_top = 1.0 if sim else 0.0
+	center.offset_top = 0.0
+	center.offset_bottom = -16.0 if sim else 0.0
+	center.grow_vertical = Control.GROW_DIRECTION_BEGIN if sim else Control.GROW_DIRECTION_BOTH
+	var panel := center.get_child(0) as PanelContainer
+	panel.custom_minimum_size.x = 1400.0 if sim else 1140.0
+	(panel.get_theme_stylebox("panel") as StyleBoxFlat).set_content_margin_all(16.0 if sim else 34.0)
+	(panel.get_child(0) as VBoxContainer).add_theme_constant_override("separation", 5 if sim else 14)
+	(_story_labels["title"] as Label).add_theme_font_size_override("font_size", 28 if sim else 40)
+
+
 ## Painel de papel da história: chegada a um pouso, carta ou página do diário.
 func show_story(num_text: String, title_text: String, narration: String, ch_title: String, ch_text: String, button_text: String = "Vamos lá   [E]") -> void:
 	(_story_labels["num"] as Label).text = num_text

@@ -86,6 +86,7 @@ func _build_corpo() -> void:
 		comandante = t
 	joaquim = Tropeiro.new()
 	joaquim.name = "JoaquimDaMaquina"
+	joaquim.modelo_nome = "joaquim"
 	add_child(joaquim)
 	joaquim.build(1871)
 
