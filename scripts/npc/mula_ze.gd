@@ -45,6 +45,7 @@ func build(p_kind: String, seed_value: int, sounds: Dictionary) -> void:
 		_passo.speed_scale = 0.0
 	_ze = Modelos.criar(ZE)
 	body.add_child(_ze)
+	Tropeiro.texturizar_arvore(_ze)   # o Zé montado: a lã e o couro, como nos outros sapos (a mula não)
 	_ze_anim = _ze.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	ze_montado()
 	saddle_xf = Transform3D(Basis(), Vector3(0, 1.6, 0.05))

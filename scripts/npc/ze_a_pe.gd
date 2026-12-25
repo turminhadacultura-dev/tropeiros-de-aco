@@ -23,6 +23,7 @@ func build() -> bool:
 	if raiz == null:
 		return false
 	add_child(raiz)
+	Tropeiro.texturizar_arvore(raiz)   # a lã e o couro, como nos outros sapos (Etapa G do design)
 	_anim = raiz.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if _anim != null:
 		for nome in EM_LACO:

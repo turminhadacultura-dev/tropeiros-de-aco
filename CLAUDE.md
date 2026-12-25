@@ -2363,5 +2363,18 @@ Escolha do usuário: a versão **viva** da proposta (`Conteúdo/arte/Design/Pele
 - **Fechamento (25/12/2026, tag `etapa47`)** — decisão do usuário: **a textura fica** (nos modelos de `TEXTURA_MODELOS`; os sapos
   com nome continuam sem ela). Na RTX 3060: autoteste completo **TUDO OK (475 OK)**; bench **com textura 115,4 FPS** (1% pior 84,7)
   e **sem 114,2** (1% pior 84,3): a textura não pesa.
-- **Fica para depois:** medir no celular (precisa sincronizar o espelho Android, só a pedido do usuário) e decidir se a textura
-  passa para os sapos com nome (Joaquim, Bento, Firmina, o Bando do Corvo...).
+- **Fica para depois:** medir no celular (precisa sincronizar o espelho Android, só a pedido do usuário).
+
+### Etapa 47b (25/12/2026): a textura em todos os sapos com nome
+
+Decisão do usuário: **os sapos com nome também ganham a lã e o couro**.
+- `tropeiro.gd`: saiu a lista `TEXTURA_MODELOS`; todo modelo do `Tropeiro` é texturizado. O tipo vem de palavras
+  (`TEXTURA_LA`: poncho, manta, manto, xale, casaco; `TEXTURA_COURO`: couro, bota, colete, sola) no começo do nome do
+  material **ou logo depois de um `_`** (os materiais com prefixo: `joaquim_poncho`, `capanga_couro_claro`, `espera_manta`);
+  espaços viram `_` ("Couro escuro" do Zé). `texturizar()` e `texturizar_arvore()` agora são estáticas e públicas.
+- Fora do `Tropeiro`: `pouso_fendas.gd` (o Bento e a Firmina do pouso, peça por peça), `ze_a_pe.gd` (o Zé a pé) e
+  `mula_ze.gd` (o Zé montado; a mula não).
+- O que cada um ganhou (conferido por script): Joaquim (poncho + couro), Bento (couro e colete; não tem lã), Firmina (casaco +
+  couro), Vigia e Capanga (couro; as roupas são de pano), Mateiro (manto + couro), a dupla da espera (manta / xale + couro),
+  o Bando (poncho e manta + couro), o tropeiro bravo e o Zé Espora (poncho + couro).
+- RTX 3060: autoteste **TUDO OK (475 OK)**; bench **com 115,1 FPS** (1% pior 86,3), **sem 111,8** (82,6): não pesa.

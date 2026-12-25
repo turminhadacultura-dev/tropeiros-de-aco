@@ -264,8 +264,7 @@ func _usar_modelo(skin: Color, poncho: Color, hat: Color) -> void:
 		mi.transform = Transform3D(Basis(), j[2]).affine_inverse() * (Transform3D(Basis(), empurra) * (peca[1] as Transform3D))
 		(j[1] as Node3D).add_child(mi)
 		_pintar(mi, cores)
-		if modelo_nome in TEXTURA_MODELOS and not _sem_textura():
-			_texturizar(mi)
+		texturizar(mi)
 	_cores_gesto = cores
 	if com_saque:
 		_montar_saque(cores)
@@ -283,11 +282,15 @@ func _pintar(mi: MeshInstance3D, cores: Dictionary) -> void:
 				break
 
 
-## Etapa G do design (24/12/2026), o teste num sapo só: a trama de lã no poncho e o grão no couro, só no tropeiro comum
-## e nos trajes de inverno. As texturas são feitas aqui (64x64, repetidas), em projeção triplanar, porque as peças não
-## têm UV. `--sem_textura` desliga, para medir a diferença no bench.
-const TEXTURA_MODELOS: Array[String] = ["tropeiro", "tropeiro_vivido", "tropeiro_moco", "tropeiro_capa_inverno", "tropeiro_poncho_inverno"]
+## Etapa G do design: a trama de lã e o grão do couro. Primeiro foi um teste no tropeiro comum e nos trajes de inverno
+## (24/12/2026); em 25/12/2026 o usuário aprovou e estendeu a todos os sapos, os com nome também (Joaquim, Bento, Firmina,
+## o Bando do Corvo, a dupla da espera, o tropeiro bravo e o Zé Espora). As texturas são feitas aqui (64x64, repetidas), em
+## projeção triplanar, porque as peças não têm UV. `--sem_textura` desliga, para medir a diferença no bench.
 const TEXTURA_ESCALA := {"la": 7.0, "couro": 6.0}
+## As palavras que marcam o tipo do material. Nos sapos com nome o material tem prefixo ("joaquim_poncho",
+## "capanga_couro_claro", "espera_manta"): vale a palavra no começo do nome ou logo depois de um "_".
+const TEXTURA_LA: Array[String] = ["poncho", "manta", "manto", "xale", "casaco"]
+const TEXTURA_COURO: Array[String] = ["couro", "bota", "colete", "sola"]
 static var _texturas := {}
 static var _mats_tex := {}
 
@@ -296,27 +299,37 @@ static func _sem_textura() -> bool:
 	return OS.get_cmdline_user_args().has("--sem_textura")
 
 
-## Lã (poncho*) ou couro (couro*, bota*, colete*, sola*); "" para o resto.
+## "la", "couro" ou "" para o resto. O nome chega em minúsculas e com "_" no lugar dos espaços ("couro escuro" do Zé).
 static func _tipo_textura(nome: String) -> String:
-	if nome.begins_with("poncho"):
-		return "la"
-	for k in ["couro", "bota", "colete", "sola"]:
-		if nome.begins_with(k):
+	for k in TEXTURA_LA:
+		if nome.begins_with(k) or nome.contains("_" + k):
+			return "la"
+	for k in TEXTURA_COURO:
+		if nome.begins_with(k) or nome.contains("_" + k):
 			return "couro"
 	return ""
 
 
-func _texturizar(mi: MeshInstance3D) -> void:
+## Põe a textura nas superfícies de lã e couro de uma peça (todos os sapos usam isto; o Zé e o pouso das fendas também).
+static func texturizar(mi: MeshInstance3D) -> void:
+	if _sem_textura() or mi.mesh == null:
+		return
 	var mesh: Mesh = mi.mesh
 	for s in mesh.get_surface_count():
 		var m0 := mesh.surface_get_material(s)
-		var tipo := _tipo_textura(m0.resource_name.to_lower() if m0 else "")
+		var tipo := _tipo_textura(m0.resource_name.to_lower().replace(" ", "_") if m0 else "")
 		if tipo == "":
 			continue
 		var atual := mi.get_surface_override_material(s)
 		var base := (atual if atual != null else m0) as BaseMaterial3D
 		if base != null:
 			mi.set_surface_override_material(s, _mat_texturizado(base, tipo))
+
+
+## O mesmo, em todas as peças de um modelo (o Zé Espora, a pé e montado).
+static func texturizar_arvore(raiz: Node) -> void:
+	for n: Node in raiz.find_children("*", "MeshInstance3D", true, false):
+		texturizar(n as MeshInstance3D)
 
 
 static func _mat_texturizado(base: BaseMaterial3D, tipo: String) -> BaseMaterial3D:
@@ -492,8 +505,7 @@ func gesto(nome: String) -> bool:
 		mi.mesh = peca[0]
 		no.add_child(mi)
 		_pintar(mi, _cores_gesto)
-		if modelo_nome in TEXTURA_MODELOS and not _sem_textura():
-			_texturizar(mi)
+		texturizar(mi)
 		_gesto_nos[junta] = no
 	_gesto_nome = nome
 	_gesto_t = 0.0

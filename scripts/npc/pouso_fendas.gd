@@ -146,6 +146,7 @@ func _trocar_pessoa(m: Node3D, sufixo: String, modelo: String) -> void:
 		if ENCAIXES.has(nome):
 			nova.transform = junta.transform.affine_inverse() * Transform3D(junta.basis.orthonormalized(), ENCAIXES[nome])
 		junta.add_child(nova)
+		Tropeiro.texturizar(nova)   # a lã e o couro, como nos outros sapos (Etapa G do design)
 	fonte.free()
 	var manequim := m.find_child("Escala do manequim" + sufixo, true, false) as Node3D
 	if manequim != null:
