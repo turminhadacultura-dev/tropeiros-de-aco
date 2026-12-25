@@ -86,14 +86,14 @@
 		"ponto_fraco_nome": "Válvulas:",
 		"intro": {
 			"titulo": "Maquinista Caldeira, o engenheiro rebelde",
-			"texto": "Um apito rasga a mata. Na clareira da última toca o bando assentou um ramal de trilho, e em cima dele bufa uma locomotiva coberta de chapas, com um aríete de ferro no nariz. Da cabine, o Maquinista Caldeira limpa os óculos de solda: \"Tu cruzou a linha nove vezes, tropeiro. A décima, cruza debaixo da minha máquina.\" No fim do ramal tem um para-choque, e ao lado da linha, uma chave de desvio.",
+			"texto": "“Quatro da tarde, foi o que o velho jurou!” Caldeira amarrota o horário e atira o papel na fornalha. “O pagamento passou às duas. Agora tu vais pagar a diferença.” O apito ecoa no ramal. Sob os pés de Chico, a brita começa a saltar.",
 			"desafio": "Vencer o Maquinista Caldeira",
-			"instrucao": "Saia de cima do trilho quando a faixa vermelha aparecer: é a arrancada. Quando a máquina estiver na ponta de lá, puxe a chave de desvio [E]: na arrancada seguinte ela entra no ramal morto e bate no para-choque. Travada, golpeie as válvulas da caldeira [clique esquerdo ou Q]. Três válvulas fechadas, ela apaga. Longe dos lados quando as válvulas chiarem; e fora dos círculos da sucata."
+			"instrucao": "Saia da faixa vermelha. Na arrancada, mire na máquina e sinalize com [E], como no vagão. Quando ela estiver na ponta oposta, puxe a chave do desvio [E] ou use o laço [U]. Após a batida, feche as três válvulas com [Q] ou clique. Desvie do vapor e da sucata."
 		},
 		"vitoria": {
 			"titulo": "A caldeira apagou",
-			"texto": "A última válvula fecha com um gemido de ferro, o vapor some e a máquina do Corvo fica fria no ramal, como um bicho dormindo. O Caldeira pula da cabine e some no mato, jurando vingança. No chão da cabine, entre a sucata, você acha um relógio de bolso quebrado: os ponteiros estão parados, e não numa hora qualquer.",
-			"proximo": "O relógio parado começa a tiquetaquear sozinho..."
+			"texto": "A máquina esfria. Caldeira foge pelo mato. Sobre o banco da cabine, um pedaço de corda cortada e um relógio de bolso quebrado. Chico reconhece a letra de Joaquim no verso da tampa. “Ganhei duas horas pra ti. Agora vamos precisar de duzentos anos.”",
+			"proximo": "O ponteiro começa a andar para trás…"
 		},
 		"falas": {
 			"guarda": [
@@ -134,8 +134,8 @@
 			}
 		},
 		"objetivo": [
-			"☐  Vença o Maquinista Caldeira: feche as {total} válvulas (faltam {faltam})",
-			"Com a máquina na outra ponta, puxe a chave de desvio [E]: ela bate no para-choque.",
+			"Válvulas por fechar · {faltam} de {total}",
+			"Trem na outra ponta? Puxe o desvio [E]. Após a batida, golpeie a válvula [Q].",
 			"Golpe: clique esquerdo ou [Q]  ·  Fora do trilho, dos lados e dos círculos"
 		],
 		"dicas": {

@@ -160,6 +160,9 @@ var enchente: Enchente
 var chuva: Chuva
 ## O desafio da era da Fase 2 (a travessia da linha): os cruzamentos, um em
 ## cada toca do desafio. Cada um: {"toca", "node", "dir", "feito"}.
+const SinaisTrilhos := preload("res://scripts/sinais_trilhos.gd")
+const AvisoTrilhos := preload("res://scripts/aviso_trilhos.gd")
+var _avisos_trilhos: Array[AvisoTrilhos] = []
 var _cruzamentos: Array[Dictionary] = []
 ## O relógio de bolso do mestre da estação (sem ele, o jogador não sabe a hora).
 var _relogios: Array[Node3D] = []
@@ -2582,6 +2585,12 @@ func _build_era_desafio() -> void:
 			r.add_child(w)
 			w.global_position = r.global_transform * r.relogio_local
 			_relogios.append(w)
+			if trem != null:
+				var caneca := AvisoTrilhos.new()
+				r.add_child(caneca)
+				caneca.position = r.relogio_local + Vector3(0.32,0,0)
+				caneca.montar(trem,-1)
+				_avisos_trilhos.append(caneca)
 		for i in era.get("tocas", []) as Array:
 			var idx := int(i)
 			if idx < 0 or idx >= sites.size():
@@ -2598,7 +2607,12 @@ func _build_era_desafio() -> void:
 			node.global_position = acesso
 			# O +X local da peca e a direcao de quem atravessa.
 			node.rotation.y = atan2(-dir.z, dir.x)
-			_cruzamentos.append({"toca": idx, "node": node, "dir": dir, "feito": false})
+			var aviso := AvisoTrilhos.new()
+			node.add_child(aviso)
+			aviso.position = Vector3(-1.4,0,1.15)
+			aviso.montar(trem,idx)
+			_avisos_trilhos.append(aviso)
+			_cruzamentos.append({"toca": idx, "node": node, "dir": dir, "feito": false, "aviso": aviso})
 		return
 	if tipo == "achar_objetos":
 		# Os vestigios dos antigos: perto de cada toca do desafio da era.
@@ -3004,6 +3018,9 @@ func _atravessar(k: int) -> void:
 	if _travessia_tween != null:
 		return   # já está atravessando (não começa uma segunda por cima)
 	var cz := _cruzamentos[k]
+	if cz.has("aviso") and cz.aviso.ocupado():
+		ui.show_toast("Brita tremendo! Espere o último vagão passar.", 2.5)
+		return
 	if bool(cz["feito"]):
 		return
 	var node := cz["node"] as Node3D
@@ -3213,10 +3230,14 @@ func _build_challenges() -> void:
 		},
 	}
 	for i in sites.size():
-		var ch := Challenge.new()
+		var ferroviario: bool = _fase.id_atual == 2 and _challenge_spec(i).get("type") == "sinais_trilhos"
+		var ch: Challenge = SinaisTrilhos.new() if ferroviario else Challenge.new()
 		ch.name = "Desafio%02d" % (i + 1)
 		add_child(ch)
-		ch.build(world, sites[i], day, i, _challenge_spec(i), ctx)
+		if ch is SinaisTrilhos:
+			ch.montar(self, sites[i], i, _challenge_spec(i), ctx)
+		else:
+			ch.build(world, sites[i], day, i, _challenge_spec(i), ctx)
 		ch.found.connect(_on_target_found)
 		ch.hint_sparkle.connect(func(_c: Challenge) -> void:
 			if state == State.PLAYING:
@@ -3627,6 +3648,15 @@ func _mostrar_busca(i: int) -> void:
 			linhas.append("Volte pela trilha até o marco %d." % (int(p.a) + 1))
 		linhas.append("Procure %s %s." % [sinal, p.trecho])
 		linhas.append("Lado do %s%s." % [p.lado, " · " + str(p.vau) if p.vau else ""])
+	if _fase.id_atual == 2:
+		var k := _cruzamento_da_toca(i)
+		if k >= 0 and not _cruzamentos[k].feito:
+			var tabuado: Node3D = _cruzamentos[k].node
+			if player.global_position.distance_to(tabuado.global_position) < 15.0:
+				titulo = "PASSAGEM DE TÁBUAS"
+				linhas = ["Antes da picada, olhe o tabuado e use [E] com a linha livre."] as Array[String]
+				if i == 5:
+					linhas.append("Assobio engana. Repare na caneca.")
 	ui.set_objective(titulo, linhas)
 
 
@@ -3819,14 +3849,14 @@ func _arrive(i: int) -> void:
 	var ch := _challenge_spec(i)
 	var instrucao := str(ch.get("instruction", ""))
 	# O desafio da era (a travessia da linha) entra no painel da história.
-	if _cruzamento_da_toca(i) >= 0:
+	if _cruzamento_da_toca(i) >= 0 and not _era_cumprida(i):
 		instrucao += "\n\nDesafio da era: a linha de ferro separa esta toca do caminho. Pegue o relógio de bolso na estação e atravesse no cruzamento, na janela entre dois trens."
 	ui.show_story("Esconderijo %d de %d" % [i + 1, sites.size()], str(c.get("title", "")), str(c.get("narration", "")),
 		"Desafio: " + str(ch.get("title", "")), instrucao, "Vamos lá   [E]")
 	_story_kind = "camp"
 	_set_state(State.NARRATION)
 	var recorded_intro := "abertura_1" if i == 0 else ("abertura_2" if i == 1 else "")
-	_say(str(c.get("narration", "")) + " " + instrucao, recorded_intro)
+	_say(str(c.get("narration", "")) + " " + instrucao, "" if _fase.id_atual == 2 else recorded_intro)
 
 
 ## A carta do Joaquim, no começo de um jogo novo: traz a pista do 1º pouso.
@@ -3849,7 +3879,7 @@ func _show_page(i: int) -> void:
 	_story_kind = "page"
 	_set_state(State.NARRATION)
 	var recorded_page := "pagina_1" if i == 0 else ("pagina_2" if i == 1 else "")
-	_say(text, recorded_page)
+	_say(text, "" if _fase.id_atual == 2 else recorded_page)
 
 
 func _close_story() -> void:
@@ -3913,7 +3943,8 @@ func _on_target_found(ch: Challenge, t: Dictionary) -> void:
 	var msg := "Você achou: %s!" % str(t["label"])
 	if c.y > 1:
 		msg = "Você achou: %s  (%d de %d)" % [str(t["label"]), c.x, c.y]
-	ui.show_toast(msg, 2.5)
+	if ch.type != "sinais_trilhos":
+		ui.show_toast(msg, 2.5)
 	_save_progress()
 	if ch.is_done() and stage[ch.index] == 1:
 		if not _era_cumprida(ch.index):
@@ -3959,10 +3990,16 @@ func _complete(i: int) -> void:
 	var aviso := {}
 	if page.has("title"):
 		aviso = {"title": str(page["title"]), "text": "Página nova no diário: leia quando quiser [Tab]."}
-	ui.show_reward(str(b.get("icon", "🏅")), str(b.get("title", "")), str(c.get("completion_text", "")), aviso, next)
+	var resultado := str(c.get("completion_text", ""))
+	if _fase.id_atual == 2 and c.has("desfechos"):
+		for alvo in challenges[i].targets:
+			if alvo.found:
+				resultado = str(c.desfechos.get(alvo.id, resultado))
+				break
+	ui.show_reward(str(b.get("icon", "🏅")), str(b.get("title", "")), resultado, aviso, next)
 	_set_state(State.REWARD)
 	var recorded_completion := "conclusao_1" if i == 0 else ("conclusao_2" if i == 1 else "")
-	_say(str(c.get("completion_text", "")), recorded_completion)
+	_say(resultado, "" if _fase.id_atual == 2 else recorded_completion)
 
 
 func _close_reward() -> void:
@@ -4239,6 +4276,9 @@ func _update_objective() -> void:
 		return
 	var em_luta := _tem_chefe() and _combate.em_luta()
 	ui.toast.anchor_top = 0.72 if em_luta else 0.16
+	if _fase.id_atual == 2:
+		# Em 1280 × 720 o painel encobria o nome e a barra de Caldeira.
+		ui.objective.position.y = 218.0 if em_luta else 70.0
 	if em_luta:
 		var sinal := _combate.chefe.leitura_luta()
 		if sinal.is_empty():
@@ -4283,7 +4323,10 @@ func _update_objective() -> void:
 	var era := _fase.desafio_era(_fase.id_atual)
 	if str(era.get("tipo", "")) == "travessia" and _cruzamento_da_toca(i) >= 0:
 		var feito := _era_cumprida(i)
-		lines.append(("✓" if feito else "☐") + "  Atravesse a linha no cruzamento, na janela entre dois trens")
+		if not feito:
+			var tabuado: Node3D = _cruzamentos[_cruzamento_da_toca(i)].node
+			var metros := roundi(player.global_position.distance_to(tabuado.global_position))
+			lines.append("Volte ao tabuado da entrada (%d m). Atravesse com [E]." % metros)
 	elif str(era.get("tipo", "")) == "achar_objetos":
 		var vs := _vestigios_da_toca(i)
 		if not vs.is_empty():
@@ -4338,6 +4381,9 @@ func _prompt_text() -> String:
 				return "[E]  Dormir no pouso: de manhã a água deve baixar"
 			return "[E]  Dormir no pouso até o dia raiar"
 		"travessia":
+			var cz := _cruzamentos[_focus_cruz]
+			if cz.has("aviso") and cz.aviso.ocupado():
+				return "Espere o último vagão passar."
 			if _relogio_pegado:
 				return "[E]  Atravessar a linha  (próximo trem %s)" % _proximo_trem_texto()
 			return "[E]  Atravessar a linha  (sem o relógio, você não sabe a hora)"
@@ -4737,6 +4783,10 @@ func _bordo_lista() -> Array:
 			mostrar = paginas >= int(quando.substr(8))
 		if mostrar:
 			out.append(ent)
+	if _fase.id_atual == 2 and challenges.size() > 6 and challenges[6] is SinaisTrilhos and collected[6]:
+		var escolha := challenges[6] as SinaisTrilhos
+		var relato := str(_camp(6).relatos[escolha.caminho()])
+		out.append({"titulo":"Minha escolha no ramal","texto":relato})
 	if _bolsa.recebeu_conselho(_fase.id_atual):
 		out.append({"titulo": "Uma prosa no pouso", "texto": "Dividi o charque no pouso. Ganhei meio segundo para reagir. O conselho que ouvi foi este.\n" + _conselho_do_pouso()})
 	for id in _bolsa.dados.recebidos:
@@ -5549,6 +5599,9 @@ func _process(delta: float) -> void:
 		r.set_night(day.night)
 	if trem != null:
 		_update_trem()
+		if state == State.PLAYING:
+			for aviso in _avisos_trilhos:
+				aviso.atualizar(pp,self)
 	_update_search(delta, flood_block)
 	_update_chuva()
 	_update_era_nova(delta, pp)
@@ -6028,6 +6081,7 @@ func _run_selftest() -> void:
 			"perigos": r = await _test_perigos()
 			"fauna": r = await _test_fauna()
 			"trem": r = await _test_trem()
+			"sinais": r = await _test_sinais()
 			"travessia": r = await _test_travessia()
 			"chefe": r = await _test_chefe()
 			"caldeira": r = await _test_caldeira()
@@ -7239,6 +7293,86 @@ func _test_arenitos() -> bool:
 		"Sombras de Pedra alinha Taça, Camelo e Bota") and ok
 	sombras.queue_free()
 	return ok
+
+
+## Percorre os eventos da Fase 2 pelo mesmo foco e pela mesma interação usados em jogo.
+## --selftest --fase=2 --so=sinais [--vigia]
+func _test_sinais() -> bool:
+	if _fase.id_atual != 2 or _cruzamentos.size() != 3:
+		return _check(false, "use --fase=2 para testar os sinais")
+	var ok := true
+	var rota := 1 if _args.has("vigia") else 0
+	day.running = false
+	day.hour = 22.0
+	var aviso: AvisoTrilhos = _cruzamentos[0].aviso
+	var frente := trem.s_frente
+	var sentido := trem.sentido
+	var ativo := trem.ativo
+	for dir in [-1,1]:
+		trem.sentido = dir
+		trem.ativo = true
+		trem.s_frente = aviso.distancia - dir*20
+		ok = _check(aviso.ocupado(),"aproximação bloqueia a passagem") and ok
+		trem.s_frente = aviso.distancia + dir*10
+		ok = _check(aviso.ocupado(),"último vagão ainda na passagem") and ok
+		trem.s_frente = aviso.distancia + dir*(trem.comprimento+10)
+		ok = _check(not aviso.ocupado(),"linha liberada após a cauda") and ok
+	trem.sentido = sentido
+	trem.s_frente = frente
+	trem.ativo = ativo
+	for i in 9:
+		var ch := challenges[i] as SinaisTrilhos
+		var k := _cruzamento_da_toca(i)
+		if k>=0:
+			var cz := _cruzamentos[k]
+			player.global_position = cz.node.global_position - cz.dir*2.5
+			await _atravessar(k)
+			ok = _check(_era_cumprida(i),"travessia da toca %d" % (i+1)) and ok
+		if stage[i]==0:
+			_arrive(i)
+		_close_story()
+		day.running = false
+		var alvo := rota if i in [6,8] else (1 if i==4 else 0)
+		var t := ch.targets[alvo]
+		if i in [2,4]:
+			ch.mark_found(ch.targets[1-alvo],true)
+			ok = _check(not ch.is_done(),"dedução errada permite nova tentativa") and ok
+		if i==7:
+			ch._peca.position.x = 1.5
+			ch.mark_found(t,true)
+			ok = _check(not ch.is_done(),"freio fora da faixa não conclui") and ok
+			ch._tempo = PI/2/0.92
+			ch._process(0.0)
+		var fp := ch.focus_point(t)
+		var pos := fp + (sites[i].global_position-fp).normalized()*2.3
+		pos.y = world.height_at(pos.x,pos.z)+0.05
+		player.global_position = pos
+		player.velocity = Vector3.ZERO
+		_look_from(pos,fp)
+		await _frames(5)
+		if _focus_kind!="target" or _focus_target.get("id")!=t.id:
+			return _check(false,"mira da toca %d, esperado %s, obtido %s" % [i+1,t.id,_prompt_text()])
+		await _interact()
+		if i==3:
+			ok = _check(not ch.is_done(),"espionagem exige observar a troca") and ok
+			await get_tree().create_timer(2.4).timeout
+			await _interact()
+		await get_tree().create_timer(1.2).timeout
+		if state!=State.REWARD or not collected[i]:
+			return _check(false,"recompensa da toca %d" % (i+1))
+		_close_reward()
+		_close_story()
+		ok = _check(ch.found_keys().size()==1,"toca %d, ação %s e página" % [i+1,t.id]) and ok
+		if i==6:
+			_save_progress()
+			t.found = false
+			_args.erase("selftest")
+			var leu := _load_progress()
+			_args["selftest"] = true
+			var anotou := str(_bordo_lista()).contains("Respondi ao assobio" if rota==0 else "Fiquei quieto")
+			ok = _check(anotou,"o diário lembra a decisão depois da recarga") and ok
+			ok = _check(leu and t.found and challenges[8].targets[rota].node.visible and not challenges[8].targets[1-rota].node.visible,"escolha do %s restaurada no ramal" % t.id) and ok
+	return _check(_chefe_liberado(),"nove páginas liberam o Caldeira") and ok
 
 
 func _test_travessia() -> bool:
@@ -10280,6 +10414,13 @@ func _run_shot() -> void:
 		var tp := str(_args["target"]).split(",")
 		var ci := int(tp[0])
 		var ch := challenges[ci]
+		# A captura de cada portão pressupõe a escolha correspondente na toca 7.
+		if ci == 8 and ch is SinaisTrilhos:
+			var opcao: Dictionary = challenges[6].targets[int(tp[1])]
+			challenges[6].restore([opcao.key])
+			collected[6] = true
+			stage[6] = 3
+			_cruzamentos[_cruzamento_da_toca(ci)].feito = true
 		stage[ci] = 1
 		_current = ci
 		ch.activate()
