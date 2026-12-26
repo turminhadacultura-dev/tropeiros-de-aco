@@ -170,10 +170,10 @@
   "id": 3,
   "terreno": {"forma": "mata_ruinas"},
   "titulo": "Caminho de Peabiru",
-  "epoca": "Passado ancestral (pré-colonial)",
+  "epoca": "Caminhos indígenas no período colonial",
   "ano": 1701,
-  "frase_salto": "Essa fenda tá quente... o velho passou por aqui faz pouco. Segura o chapéu, Chico!",
-  "desafio": "Reaproveita o desafio \"achar objetos\"",
+  "frase_salto": "A sombra do lenço se mexeu primeiro... e agora a água tá subindo!",
+  "desafio": "Ler o terreno, reconhecer a forquilha e desviar do golpe pelo som",
   "proxima": 4,
   "pronta": true,
   "destino": "o litoral",
@@ -189,7 +189,7 @@
    "vau_depois": "depois do vau do ribeiro"
   },
   "desafio_era": {
-   "tipo": "achar_objetos",
+   "tipo": "ler_peabiru",
    "tocas": [0, 2, 4, 6, 8],
    "quantos": 3
   },

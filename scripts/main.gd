@@ -171,9 +171,8 @@ var _relogio_pegado := false
 var _travessia_tween: Tween
 ## De qual cruzamento o foco está olhando.
 var _focus_cruz := -1
-## Os vestigios dos antigos (o desafio da era da Fase 3): as pedras lavradas
-## que o bando do Corvo deixou marcadas com um pedaco do lenco rasgado.
-## Cada um: {"toca", "node", "feito"}.
+## Três pistas opcionais em cada uma das cinco clareiras. Permanecem no chão.
+const LeituraPeabiru := preload("res://scripts/leitura_peabiru.gd")
 var _vestigios: Array[Dictionary] = []
 ## O vestigio que esta em foco.
 var _focus_vestigio: Dictionary = {}
@@ -2614,8 +2613,7 @@ func _build_era_desafio() -> void:
 			_avisos_trilhos.append(aviso)
 			_cruzamentos.append({"toca": idx, "node": node, "dir": dir, "feito": false, "aviso": aviso})
 		return
-	if tipo == "achar_objetos":
-		# Os vestigios dos antigos: perto de cada toca do desafio da era.
+	if tipo == "ler_peabiru":
 		var quantos := int(era.get("quantos", 3))
 		for i in era.get("tocas", []) as Array:
 			var idx := int(i)
@@ -2627,7 +2625,7 @@ func _build_era_desafio() -> void:
 				add_child(v)
 				v.global_position = _lugar_vestigio(idx, k)
 				v.rotation.y = float(k) * 1.9 + float(idx) * 0.6
-				_vestigios.append({"toca": idx, "node": v, "feito": false})
+				_vestigios.append({"toca": idx, "node": v, "texto": _camp(idx).pistas_locais[k]})
 	if tipo == "cascata":
 		# A cascata que sobe (a Fase 4): no começo da picada de cada toca do
 		# desafio, de um lado da trilha, de frente para quem chega.
@@ -2913,8 +2911,6 @@ func _cascata_da_toca(i: int) -> int:
 	return -1
 
 
-## A travessia desta toca já foi feita? (as tocas sem o desafio da era: sim,
-## de uma vez — senão a página delas nunca sairia.)
 ## Onde fica um vestigio: em volta da toca do desafio da era, na clareira.
 func _lugar_vestigio(idx: int, k: int) -> Vector3:
 	var c := sites[idx].global_position
@@ -2925,18 +2921,7 @@ func _lugar_vestigio(idx: int, k: int) -> Vector3:
 	return p
 
 
-## Os vestigios desta toca (a lista deles; vazia se a toca nao tem o desafio).
-func _vestigios_da_toca(i: int) -> Array:
-	var out: Array = []
-	for v in _vestigios:
-		if int(v["toca"]) == i:
-			out.append(v)
-	return out
-
-
-## O desafio da era desta toca foi cumprido? (a travessia da Fase 2 ou os
-## vestigios da Fase 3; as tocas sem desafio: sim, de uma vez - senao a
-## pagina delas nunca sairia.)
+## Algumas eras exigem uma ação na entrada além do desafio da toca.
 func _era_cumprida(i: int) -> bool:
 	var era := _fase.desafio_era(_fase.id_atual)
 	var tipo := str(era.get("tipo", ""))
@@ -2945,14 +2930,6 @@ func _era_cumprida(i: int) -> bool:
 		if k < 0:
 			return true
 		return bool(_cruzamentos[k]["feito"])
-	if tipo == "achar_objetos":
-		var vs := _vestigios_da_toca(i)
-		if vs.is_empty():
-			return true
-		for v in vs:
-			if not bool(v["feito"]):
-				return false
-		return true
 	if tipo == "cascata":
 		var k := _cascata_da_toca(i)
 		if k < 0:
@@ -3075,23 +3052,10 @@ func _pegar_relogio() -> void:
 ##
 ## O texto é calculado uma vez por quadro (o HUD e o aviso do cruzamento
 ## precisam dele): um `s_perto` sem palpite varre a linha inteira.
-## O vestigio dos antigos: a pedra lavrada com o pedaco do lenco rasgado.
-## Pegar todos os de uma toca cumpre o desafio da era dela.
-func _pegar_vestigio() -> void:
-	if _focus_vestigio.is_empty():
-		return
-	var v := _focus_vestigio
-	v["feito"] = true
-	var n := v["node"] as Node3D
-	if n != null and is_instance_valid(n):
-		n.visible = false
-	_focus_vestigio = {}
-	_play(_chime)
-	ui.show_toast("Um vestígio dos antigos: a pedra lavrada, com o pedaço do lenço rasgado amarrado.", 3.5)
-	_save_progress()
-	# O desafio da era desta toca pode ter acabado com o vestigio.
-	var i := int(v["toca"])
-	_tentar_concluir_toca(i)
+## O jogador pode consultar a pista de novo sem retirar o objeto.
+func _ler_vestigio() -> void:
+	if not _focus_vestigio.is_empty():
+		ui.show_toast(str(_focus_vestigio.texto), 4.0)
 
 
 ## O eco do cristal (o desafio da era da Fase 4): o cristal do platão ressoa
@@ -3231,10 +3195,16 @@ func _build_challenges() -> void:
 	}
 	for i in sites.size():
 		var ferroviario: bool = _fase.id_atual == 2 and _challenge_spec(i).get("type") == "sinais_trilhos"
-		var ch: Challenge = SinaisTrilhos.new() if ferroviario else Challenge.new()
+		var ch: Challenge
+		if ferroviario:
+			ch = SinaisTrilhos.new()
+		elif _fase.id_atual == 3 and _challenge_spec(i).get("type") == "ler_peabiru":
+			ch = LeituraPeabiru.new()
+		else:
+			ch = Challenge.new()
 		ch.name = "Desafio%02d" % (i + 1)
 		add_child(ch)
-		if ch is SinaisTrilhos:
+		if ch is SinaisTrilhos or ch is LeituraPeabiru:
 			ch.montar(self, sites[i], i, _challenge_spec(i), ctx)
 		else:
 			ch.build(world, sites[i], day, i, _challenge_spec(i), ctx)
@@ -3748,6 +3718,11 @@ func _rumor() -> String:
 			return "Ouvi gente no mato do lado do %s, depois do marco %d. Não era tropeiro, não." % [p["lado_prosa"], maxi(int(p["a"]), 1)]
 		if r < 0.35:
 			return "Vi uns homens entrarem na mata do lado do %s. Gente do Corvo, aposto." % p["lado_prosa"]
+	if _fase.id_atual == 3:
+		var pistas: Array = historia.get("rumores", [])
+		if pistas.size() >= 10:
+			# O primeiro viajante compara o desgaste da laje com a bota.
+			return str(pistas[clampi(collected.count(true), 0, 9)])
 	var fala := _fala_progresso()
 	if fala != "" and randf() < 0.35:
 		return fala
@@ -3856,7 +3831,7 @@ func _arrive(i: int) -> void:
 	_story_kind = "camp"
 	_set_state(State.NARRATION)
 	var recorded_intro := "abertura_1" if i == 0 else ("abertura_2" if i == 1 else "")
-	_say(str(c.get("narration", "")) + " " + instrucao, "" if _fase.id_atual == 2 else recorded_intro)
+	_say(str(c.get("narration", "")) + " " + instrucao, "" if _fase.id_atual in [2,3] else recorded_intro)
 
 
 ## A carta do Joaquim, no começo de um jogo novo: traz a pista do 1º pouso.
@@ -3879,7 +3854,7 @@ func _show_page(i: int) -> void:
 	_story_kind = "page"
 	_set_state(State.NARRATION)
 	var recorded_page := "pagina_1" if i == 0 else ("pagina_2" if i == 1 else "")
-	_say(text, "" if _fase.id_atual == 2 else recorded_page)
+	_say(text, "" if _fase.id_atual in [2,3] else recorded_page)
 
 
 func _close_story() -> void:
@@ -3943,12 +3918,12 @@ func _on_target_found(ch: Challenge, t: Dictionary) -> void:
 	var msg := "Você achou: %s!" % str(t["label"])
 	if c.y > 1:
 		msg = "Você achou: %s  (%d de %d)" % [str(t["label"]), c.x, c.y]
-	if ch.type != "sinais_trilhos":
+	if ch.type not in ["sinais_trilhos", "ler_peabiru"]:
 		ui.show_toast(msg, 2.5)
 	_save_progress()
 	if ch.is_done() and stage[ch.index] == 1:
 		if not _era_cumprida(ch.index):
-			# Falta o desafio da era desta toca (a travessia ou os vestigios).
+			# Falta o desafio da era desta toca.
 			ui.show_toast("Falta o desafio da era desta toca — a página só sai depois.", 4.0)
 			return
 		_tentar_concluir_toca(ch.index, 0.9)
@@ -3999,7 +3974,7 @@ func _complete(i: int) -> void:
 	ui.show_reward(str(b.get("icon", "🏅")), str(b.get("title", "")), resultado, aviso, next)
 	_set_state(State.REWARD)
 	var recorded_completion := "conclusao_1" if i == 0 else ("conclusao_2" if i == 1 else "")
-	_say(resultado, "" if _fase.id_atual == 2 else recorded_completion)
+	_say(resultado, "" if _fase.id_atual in [2,3] else recorded_completion)
 
 
 func _close_reward() -> void:
@@ -4275,9 +4250,10 @@ func _update_objective() -> void:
 		ui.set_objective("", [])
 		return
 	var em_luta := _tem_chefe() and _combate.em_luta()
-	ui.toast.anchor_top = 0.72 if em_luta else 0.16
-	if _fase.id_atual == 2:
-		# Em 1280 × 720 o painel encobria o nome e a barra de Caldeira.
+	var altura_aviso := 0.30 if _fase.id_atual == 3 else 0.16
+	ui.toast.anchor_top = 0.72 if em_luta else altura_aviso
+	if _fase.id_atual in [2,3]:
+		# Deixa livre a barra do chefe em 1280 × 720.
 		ui.objective.position.y = 218.0 if em_luta else 70.0
 	if em_luta:
 		var sinal := _combate.chefe.leitura_luta()
@@ -4319,7 +4295,7 @@ func _update_objective() -> void:
 		lines = ["☐  Organize as tocas na ordem da viagem (junto ao fogo)"] as Array[String]
 		if miss > 0:
 			lines = ["Faltam %d acampamentos antes" % miss] as Array[String]
-	# O desafio da era: a travessia da linha (Fase 2) ou os vestigios (Fase 3).
+	# Requisitos adicionais da era.
 	var era := _fase.desafio_era(_fase.id_atual)
 	if str(era.get("tipo", "")) == "travessia" and _cruzamento_da_toca(i) >= 0:
 		var feito := _era_cumprida(i)
@@ -4327,14 +4303,6 @@ func _update_objective() -> void:
 			var tabuado: Node3D = _cruzamentos[_cruzamento_da_toca(i)].node
 			var metros := roundi(player.global_position.distance_to(tabuado.global_position))
 			lines.append("Volte ao tabuado da entrada (%d m). Atravesse com [E]." % metros)
-	elif str(era.get("tipo", "")) == "achar_objetos":
-		var vs := _vestigios_da_toca(i)
-		if not vs.is_empty():
-			var feitos := 0
-			for v in vs:
-				if bool(v["feito"]):
-					feitos += 1
-			lines.append(("✓" if feitos >= vs.size() else "☐") + "  Ache os vestígios que os antigos deixaram (%d de %d)" % [feitos, vs.size()])
 	elif str(era.get("tipo", "")) == "cascata":
 		var kc := _cascata_da_toca(i)
 		if kc >= 0:
@@ -4390,7 +4358,7 @@ func _prompt_text() -> String:
 		"relogio":
 			return "[E]  Pegar o relógio de bolso"
 		"vestigio":
-			return "[E]  Pegar o vestígio dos antigos"
+			return "[E]  Examinar vestígio · pista opcional"
 		"cascata":
 			return "[E]  Ouvir o eco do cristal"
 		"fenda":
@@ -4600,6 +4568,8 @@ func _input(event: InputEvent) -> void:
 				_whistle_mule()
 			elif event.is_action_pressed("afagar"):
 				_afagar_mula()
+			elif event.is_action_pressed("golpe") and _focus_ch is LeituraPeabiru and _focus_ch.index == 7 and not (_tem_chefe() and _combate.em_luta()):
+				_focus_ch.estalar()
 			elif event.is_action_pressed("golpe") and _combate != null and _combate.em_luta():
 				_combate.golpear()
 			else:
@@ -4691,7 +4661,7 @@ Para descer, aperte [E].", 6.0)
 				_save_progress()
 			return
 		"vestigio":
-			await _pegar_vestigio()
+			_ler_vestigio()
 			return
 		"cascata":
 			await _pegar_eco()
@@ -5699,8 +5669,6 @@ func _process(delta: float) -> void:
 		# Os vestigios dos antigos (o desafio da era da Fase 3).
 		if _focus_kind == "" and not (montaria != null and montaria.ridden()):
 			for v in _vestigios:
-				if bool(v["feito"]):
-					continue
 				var n := v["node"] as Node3D
 				if not is_instance_valid(n):
 					continue
@@ -5842,11 +5810,6 @@ func _save_progress() -> void:
 		if bool(cz["feito"]):
 			cruzadas.append(int(cz["toca"]))
 	cfg.set_value("progresso", "cruzamentos", cruzadas)
-	var pegados := []
-	for v in _vestigios:
-		if bool(v["feito"]):
-			pegados.append(int(v["toca"]))
-	cfg.set_value("progresso", "vestigios", pegados)
 	# Os ecos dos cristais (o desafio da era da Fase 4).
 	var ecos := []
 	for c in _cascatas:
@@ -5978,15 +5941,6 @@ func _load_progress() -> bool:
 		var k := _cruzamento_da_toca(int(i))
 		if k >= 0:
 			_cruzamentos[k]["feito"] = true
-	for v in _vestigios:
-		v["feito"] = false
-	for i in cfg.get_value("progresso", "vestigios", []) as Array:
-		for v in _vestigios:
-			if int(v["toca"]) == int(i):
-				v["feito"] = true
-				var n := v["node"] as Node3D
-				if n != null and is_instance_valid(n):
-					n.visible = false
 	# Os ecos dos cristais já pegados (o desafio da era da Fase 4).
 	for c in _cascatas:
 		c["feito"] = false
@@ -6086,6 +6040,7 @@ func _run_selftest() -> void:
 			"chefe": r = await _test_chefe()
 			"caldeira": r = await _test_caldeira()
 			"peabiru": r = _test_peabiru()
+			"leitura": r = await preload("res://scripts/conferir_peabiru.gd").new().testar(self)
 			"furnas": r = await _test_furnas()
 			"iapo": r = _test_iapo()
 			"correnteza": r = await _test_correnteza()
@@ -6167,26 +6122,8 @@ func _run_selftest() -> void:
 			print("    sem foco em ", t["key"], " (", _focus_kind, ")")
 			ch0.mark_found(t, true)
 	all_ok = _check(looked, "olhou e pegou os %d objetos do desafio" % ch0.targets.size()) and all_ok
-	# O desafio da era da toca (na Fase 3, os vestígios dos antigos): a página
-	# do diário só sai depois dele.
-	for v in _vestigios_da_toca(0):
-		if bool(v["feito"]):
-			continue
-		var vn := v["node"] as Node3D
-		if vn == null or not is_instance_valid(vn):
-			continue
-		var vp := vn.global_position + Vector3(0, 0.16, 0)
-		var vaway := s.global_position - vp
-		vaway.y = 0.0
-		var vpos := vp + vaway.normalized() * 1.7
-		vpos.y = world.height_at(vpos.x, vpos.z) + 0.05
-		player.global_position = vpos
-		player.velocity = Vector3.ZERO
-		_look_from(vpos, vp)
-		for f in 4:
-			await get_tree().process_frame
-		if _focus_kind == "vestigio":
-			await _interact()
+	if _fase.id_atual == 3:
+		all_ok = _check(ch0.found_keys().size()==1 and _era_cumprida(0), "a laje basta, sem retirar os vestígios") and all_ok
 	await get_tree().create_timer(1.6).timeout
 	all_ok = _check(state == State.REWARD and stage[0] == 3 and collected[0], "medalha e página ao completar o desafio (sem obra)") and all_ok
 	all_ok = _check(plume0.emitting, "fumaça sobe do pouso depois de encontrado") and all_ok
@@ -6548,6 +6485,8 @@ func _test_peabiru() -> bool:
 		if int(por_toca[k]) != 3:
 			tocas_ok = false
 	ok = _check(tocas_ok, "3 vestígios em cada uma das 5 tocas do desafio da era") and ok
+	for i in 9:
+		ok = _check(challenges[i] is LeituraPeabiru and _era_cumprida(i), "toca %d sem coleta obrigatória" % (i+1)) and ok
 	# A pista fala a língua da era: a marca de mão e o caminho de pedras.
 	var chave := str(v3.get("entrada_chave", ""))
 	var rastro := str(v3.get("rastro_nome", ""))
