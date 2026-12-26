@@ -171,8 +171,9 @@ var _relogio_pegado := false
 var _travessia_tween: Tween
 ## De qual cruzamento o foco está olhando.
 var _focus_cruz := -1
-## Três pistas opcionais em cada uma das cinco clareiras. Permanecem no chão.
+const EcoFurnas := preload("res://scripts/eco_furnas.gd")
 const LeituraPeabiru := preload("res://scripts/leitura_peabiru.gd")
+## Três pistas opcionais em cada uma das cinco clareiras do Peabiru.
 var _vestigios: Array[Dictionary] = []
 ## O vestigio que esta em foco.
 var _focus_vestigio: Dictionary = {}
@@ -3072,7 +3073,7 @@ func _pegar_eco() -> void:
 		n.cristal.visible = false
 	_focus_cascata = -1
 	_play(_chime)
-	ui.show_toast("O eco do cristal: a voz do Joaquim, carregada pela água que sobe.", 4.5)
+	ui.show_toast(str(_camp(int(c.toca)).eco), 4.5)
 	_save_progress()
 	# O desafio da era desta toca pode ter acabado com o eco.
 	var i := int(c["toca"])
@@ -3200,11 +3201,13 @@ func _build_challenges() -> void:
 			ch = SinaisTrilhos.new()
 		elif _fase.id_atual == 3 and _challenge_spec(i).get("type") == "ler_peabiru":
 			ch = LeituraPeabiru.new()
+		elif _fase.id_atual == 4 and _challenge_spec(i).get("type") == "eco_furnas":
+			ch = EcoFurnas.new()
 		else:
 			ch = Challenge.new()
 		ch.name = "Desafio%02d" % (i + 1)
 		add_child(ch)
-		if ch is SinaisTrilhos or ch is LeituraPeabiru:
+		if ch is SinaisTrilhos or ch is LeituraPeabiru or ch is EcoFurnas:
 			ch.montar(self, sites[i], i, _challenge_spec(i), ctx)
 		else:
 			ch.build(world, sites[i], day, i, _challenge_spec(i), ctx)
@@ -3295,6 +3298,9 @@ func _build_pista_final() -> void:
 		j.modelo_nome = "joaquim"
 		j.build(_semente)
 		n = j
+	elif id == "cantil_metal" and _fase.id_atual == 4:
+		n = Node3D.new()
+		EcoFurnas.F.cantil(n,true)
 	else:
 		n = Props.make(id)
 	n.name = "PistaFinal"
@@ -3824,6 +3830,8 @@ func _arrive(i: int) -> void:
 	var ch := _challenge_spec(i)
 	var instrucao := str(ch.get("instruction", ""))
 	# O desafio da era (a travessia da linha) entra no painel da história.
+	if _fase.id_atual == 4 and not _era_cumprida(i):
+		instrucao = "Primeiro, suba pela água no ar leve. Use [E] no cristal do platô. " + instrucao
 	if _cruzamento_da_toca(i) >= 0 and not _era_cumprida(i):
 		instrucao += "\n\nDesafio da era: a linha de ferro separa esta toca do caminho. Pegue o relógio de bolso na estação e atravesse no cruzamento, na janela entre dois trens."
 	ui.show_story("Esconderijo %d de %d" % [i + 1, sites.size()], str(c.get("title", "")), str(c.get("narration", "")),
@@ -3831,7 +3839,7 @@ func _arrive(i: int) -> void:
 	_story_kind = "camp"
 	_set_state(State.NARRATION)
 	var recorded_intro := "abertura_1" if i == 0 else ("abertura_2" if i == 1 else "")
-	_say(str(c.get("narration", "")) + " " + instrucao, "" if _fase.id_atual in [2,3] else recorded_intro)
+	_say(str(c.get("narration", "")) + " " + instrucao, "" if _fase.id_atual in [2,3,4] else recorded_intro)
 
 
 ## A carta do Joaquim, no começo de um jogo novo: traz a pista do 1º pouso.
@@ -3854,7 +3862,7 @@ func _show_page(i: int) -> void:
 	_story_kind = "page"
 	_set_state(State.NARRATION)
 	var recorded_page := "pagina_1" if i == 0 else ("pagina_2" if i == 1 else "")
-	_say(text, "" if _fase.id_atual in [2,3] else recorded_page)
+	_say(text, "" if _fase.id_atual in [2,3,4] else recorded_page)
 
 
 func _close_story() -> void:
@@ -3918,7 +3926,7 @@ func _on_target_found(ch: Challenge, t: Dictionary) -> void:
 	var msg := "Você achou: %s!" % str(t["label"])
 	if c.y > 1:
 		msg = "Você achou: %s  (%d de %d)" % [str(t["label"]), c.x, c.y]
-	if ch.type not in ["sinais_trilhos", "ler_peabiru"]:
+	if ch.type not in ["sinais_trilhos", "ler_peabiru", "eco_furnas"]:
 		ui.show_toast(msg, 2.5)
 	_save_progress()
 	if ch.is_done() and stage[ch.index] == 1:
@@ -3966,7 +3974,7 @@ func _complete(i: int) -> void:
 	if page.has("title"):
 		aviso = {"title": str(page["title"]), "text": "Página nova no diário: leia quando quiser [Tab]."}
 	var resultado := str(c.get("completion_text", ""))
-	if _fase.id_atual == 2 and c.has("desfechos"):
+	if _fase.id_atual in [2,4] and c.has("desfechos"):
 		for alvo in challenges[i].targets:
 			if alvo.found:
 				resultado = str(c.desfechos.get(alvo.id, resultado))
@@ -3974,7 +3982,7 @@ func _complete(i: int) -> void:
 	ui.show_reward(str(b.get("icon", "🏅")), str(b.get("title", "")), resultado, aviso, next)
 	_set_state(State.REWARD)
 	var recorded_completion := "conclusao_1" if i == 0 else ("conclusao_2" if i == 1 else "")
-	_say(resultado, "" if _fase.id_atual in [2,3] else recorded_completion)
+	_say(resultado, "" if _fase.id_atual in [2,3,4] else recorded_completion)
 
 
 func _close_reward() -> void:
@@ -4250,9 +4258,9 @@ func _update_objective() -> void:
 		ui.set_objective("", [])
 		return
 	var em_luta := _tem_chefe() and _combate.em_luta()
-	var altura_aviso := 0.30 if _fase.id_atual == 3 else 0.16
+	var altura_aviso := 0.30 if _fase.id_atual in [3,4] else 0.16
 	ui.toast.anchor_top = 0.72 if em_luta else altura_aviso
-	if _fase.id_atual in [2,3]:
+	if _fase.id_atual in [2,3,4]:
 		# Deixa livre a barra do chefe em 1280 × 720.
 		ui.objective.position.y = 218.0 if em_luta else 70.0
 	if em_luta:
@@ -4306,7 +4314,8 @@ func _update_objective() -> void:
 	elif str(era.get("tipo", "")) == "cascata":
 		var kc := _cascata_da_toca(i)
 		if kc >= 0:
-			lines.append(("✓" if bool(_cascatas[kc]["feito"]) else "☐") + "  Suba na cascata (quando o ar estiver leve) e pegue o eco do cristal")
+			if not bool(_cascatas[kc]["feito"]):
+				lines.append("Ar leve · suba pela água e use [E] no cristal do platô.")
 	elif str(era.get("tipo", "")) == "corredeiras":
 		var feito := _era_cumprida(i)
 		lines.append(("✓" if feito else "☐") + "  Atravesse a corredeira nadando, na diagonal contra a corrente")
@@ -4568,6 +4577,8 @@ func _input(event: InputEvent) -> void:
 				_whistle_mule()
 			elif event.is_action_pressed("afagar"):
 				_afagar_mula()
+			elif event.is_action_pressed("golpe") and _focus_kind == "target" and _focus_ch is EcoFurnas and _focus_ch.index == 7 and not (_tem_chefe() and _combate.em_luta()):
+				_focus_ch.golpear()
 			elif event.is_action_pressed("golpe") and _focus_ch is LeituraPeabiru and _focus_ch.index == 7 and not (_tem_chefe() and _combate.em_luta()):
 				_focus_ch.estalar()
 			elif event.is_action_pressed("golpe") and _combate != null and _combate.em_luta():
@@ -6041,6 +6052,7 @@ func _run_selftest() -> void:
 			"caldeira": r = await _test_caldeira()
 			"peabiru": r = _test_peabiru()
 			"leitura": r = await preload("res://scripts/conferir_peabiru.gd").new().testar(self)
+			"ecos": r = await preload("res://scripts/conferir_furnas.gd").new().testar(self)
 			"furnas": r = await _test_furnas()
 			"iapo": r = _test_iapo()
 			"correnteza": r = await _test_correnteza()
@@ -8656,6 +8668,7 @@ func _test_reflexo() -> bool:
 	var saved_flags := _flags.duplicate(true)
 	var saved_dangers := dangers_on
 	var saved_grav := player.gravity_mult
+	var tempo_ar := gravidade.tempo if gravidade != null else 0.0
 	var li := sites.size() - 1
 	ok = _check(ch.rachaduras.size() == 3 and ch.pontos_restantes() == 3,
 		"o peito de espelho tem 3 rachaduras, todas acesas") and ok
@@ -8690,7 +8703,10 @@ func _test_reflexo() -> bool:
 
 	# Com o ar leve, o jogador pula, o Reflexo copia o pulo e o golpe abre uma
 	# rachadura do peito.
-	player.gravity_mult = 0.35
+	if gravidade != null:
+		gravidade.forcar("leve")
+	else:
+		player.gravity_mult = 0.35
 	ch.ia = true
 	_put_player(ch.global_position + c.rumo * 2.0)
 	_look_from(player.global_position, ch.global_position + Vector3(0, 1.4, 0))
@@ -8714,7 +8730,10 @@ func _test_reflexo() -> bool:
 
 	# Com o ar pesado, o salto é curto: o peito fica alto demais.
 	await _frames(90)
-	player.gravity_mult = 1.5
+	if gravidade != null:
+		gravidade.forcar("pesada")
+	else:
+		player.gravity_mult = 1.5
 	_put_player(ch.global_position + c.rumo * 2.0)
 	_look_from(player.global_position, ch.global_position + Vector3(0, 1.4, 0))
 	await _frames(4)
@@ -8749,7 +8768,7 @@ func _test_reflexo() -> bool:
 	await _frames(30)
 	vida = VIDA_MAX
 	_invuln = 0.0
-	_put_player(ch.global_position + c.rumo * 6.0)
+	_put_player(c.centro if _fase.id_atual == 4 else ch.global_position + c.rumo * 6.0)
 	await _frames(20)
 	ch.forcar("estilhaco", player.global_position)
 	t_end = Time.get_ticks_msec() + 9000
@@ -8761,7 +8780,7 @@ func _test_reflexo() -> bool:
 	await _frames(30)
 	vida = VIDA_MAX
 	_invuln = 0.0
-	_put_player(ch.global_position + c.rumo * 6.0)
+	_put_player(c.centro if _fase.id_atual == 4 else ch.global_position + c.rumo * 6.0)
 	await _frames(20)
 	ch.forcar("flutuacao", player.global_position)
 	t_end = Time.get_ticks_msec() + 9000
@@ -8770,7 +8789,10 @@ func _test_reflexo() -> bool:
 	ok = _check(vida == VIDA_MAX - 1, "a flutuação desce em cima de quem está no círculo: −1 coração") and ok
 
 	# A vitória: as outras duas rachaduras (no alto, com o ar leve).
-	player.gravity_mult = 0.35
+	if gravidade != null:
+		gravidade.forcar("leve")
+	else:
+		player.gravity_mult = 0.35
 	for k in 2:
 		ch._coberto = false
 		ch.estado = "pulando"
@@ -8800,6 +8822,9 @@ func _test_reflexo() -> bool:
 	stage = saved_stage
 	_flags = saved_flags
 	dangers_on = saved_dangers
+	if gravidade != null:
+		gravidade.tempo = tempo_ar
+		gravidade._calc()
 	player.gravity_mult = saved_grav
 	vida = VIDA_MAX
 	_invuln = 0.0
@@ -10360,6 +10385,8 @@ func _run_shot() -> void:
 			collected[6] = true
 			stage[6] = 3
 			_cruzamentos[_cruzamento_da_toca(ci)].feito = true
+		if ch is EcoFurnas and _cascata_da_toca(ci) >= 0:
+			_cascatas[_cascata_da_toca(ci)].feito = true
 		stage[ci] = 1
 		_current = ci
 		ch.activate()
